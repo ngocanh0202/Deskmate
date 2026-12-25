@@ -38,7 +38,7 @@ public sealed class PcViewModel : SessionViewModel
     public double Volume { get => S.LaptopVolume; set => Settings.Update(s => s with { LaptopVolume = (int)value }); }
     public string VolumeText => $"{S.LaptopVolume}%";
 
-    protected override IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool own) => own
+    protected override DeviceLine[] Lines(DeviceSnapshot d, bool own) => own
         ? Lines(d, Connected && S.InputEnabled && _session.LaptopAllowsControl, false)
         : Lines(d, false, Connected && S.AudioTarget != AudioTarget.Pc);
 }

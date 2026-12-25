@@ -9,6 +9,7 @@ public partial class App : Application
     static MainWindow? _window;
     static DispatcherQueue? _ui;
     static ElevationWindow? _elevation;
+    static Tray? _tray;
 
     public static AppHost Host { get; private set; } = null!;
 
@@ -20,7 +21,9 @@ public partial class App : Application
         Host = new AppHost(Program.DataDirectory);
         Host.ElevationWanted += () => OnUi(AskElevation);
         _window = new MainWindow();
-        _window.Activate();
+        _tray = new Tray();
+        Host.StatusChanged += () => OnUi(() => _tray?.Refresh());
+        if (!Program.StartHidden) _window.Activate();
         Host.ApplyRole();
     }
 
@@ -45,11 +48,14 @@ public partial class App : Application
     public static void Quit()
     {
         Host.StopSession();
+        _tray?.Dispose();
+        _tray = null;
         Current.Exit();
     }
 
     /// <summary>Runs on the UI thread. Safe to call from any thread.</summary>
     public static void OnUi(Action a) => _ui?.TryEnqueue(() => a());
 
+    public static void QuitFromAnyThread() => OnUi(Quit);
     public static void ShowMainWindow() => OnUi(() => _window?.BringToFront());
 }

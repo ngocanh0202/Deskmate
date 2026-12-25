@@ -52,18 +52,19 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
         _ => "",
     };
 
-    public IReadOnlyList<DeviceLine> OwnDevices => Lines(App.Host.Devices.Current, own: true);
-    public IReadOnlyList<DeviceLine> PeerDevices => _session.PeerDevices is { } d ? Lines(d, own: false) : [];
+    public DeviceLine[] OwnDevices => Lines(App.Host.Devices.Current, own: true);
+    public DeviceLine[] PeerDevices => _session.PeerDevices is { } d ? Lines(d, own: false) : [];
     public bool HasPeerDevices => _session.PeerDevices is not null;
 
-    protected abstract IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool own);
-    protected static IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool inputInUse, bool speakerInUse) =>
+    protected abstract DeviceLine[] Lines(DeviceSnapshot d, bool own);
+    protected static DeviceLine[] Lines(DeviceSnapshot d, bool inputInUse, bool speakerInUse) =>
     [
         .. d.Mice.Select(n => new DeviceLine(MouseGlyph, n, inputInUse)),
         .. d.Keyboards.Select(n => new DeviceLine(KeyboardGlyph, n, inputInUse)),
         .. d.Speakers.Select(n => new DeviceLine(SpeakerGlyph, n, speakerInUse)),
     ];
 
+    public bool StartWithWindows { get => S.StartWithWindows; set => Settings.Update(s => s with { StartWithWindows = value }); }
     public bool CanRunElevated => Elevation.UserCanElevate || Elevation.IsElevated;
     public bool RunElevated
     {

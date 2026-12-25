@@ -9,5 +9,5 @@ public sealed class LaptopViewModel(LaptopSession session) : SessionViewModel(se
     public bool AllowControl { get => S.AllowControl; set => Settings.Update(s => s with { AllowControl = value }); }
 
     // The laptop does not know the PC's own choices, so it only lists devices.
-    protected override IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool own) => Lines(d, false, false);
+    protected override DeviceLine[] Lines(DeviceSnapshot d, bool own) => Lines(d, false, false);
 }

@@ -1,0 +1,55 @@
+# Deskmate
+
+Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
+
+> Đang phát triển. Phần phát tiếng của PC ra loa laptop chưa có trong bản hiện tại.
+
+## Cài đặt
+
+Cần Windows 11 (64-bit) trên cả hai máy.
+
+1. Tải `Deskmate-Setup.exe`: mở tab **Actions** của repo này, chọn lần **Build** mới nhất có dấu xanh, rồi tải **Deskmate-Setup** ở mục Artifacts. Bạn cần đăng nhập GitHub.
+2. Chạy bộ cài trên **cả PC và laptop**. App chưa có chữ ký số nên Windows có thể cảnh báo: chọn **More info**, rồi **Run anyway**.
+
+## Ghép đôi
+
+1. Trên laptop, mở Deskmate và chọn **Laptop**.
+2. Trên PC, mở Deskmate, chọn **PC chính**, rồi chọn tên laptop trong danh sách.
+3. Hai máy hiện một mã 6 số. Nếu giống nhau, bấm **Khớp** trên cả hai máy.
+
+Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
+
+## Phím tắt
+
+| Phím | Tác dụng |
+|---|---|
+| `Ctrl+Alt+F12` | Đưa chuột về PC ngay, dùng khi chuột bị kẹt ở laptop |
+| `Ctrl+Alt+F11` | Khóa hoặc mở việc chuyển máy, tiện khi chơi game |
+
+`Ctrl+Alt+Del` và `Win+L` luôn tác động lên PC.
+
+## Cửa sổ quyền admin
+
+Windows không cho app thường điều khiển cửa sổ chạy quyền admin, ví dụ Task Manager. Khi gặp, Deskmate sẽ hỏi bạn có cho nó chạy quyền admin không. Từ chối thì chỉ việc dùng chung chuột, phím tạm dừng khi cửa sổ đó đang mở. Màn hình khóa và hộp thoại xin quyền của Windows trên laptop thì phải dùng bàn phím của laptop.
+
+## Không tìm thấy laptop?
+
+- Hai máy có cùng một mạng Wi-Fi không? Mạng dành cho khách thường không cho các máy thấy nhau.
+- Laptop có đang mở Deskmate không?
+- Trên PC, thử nhập địa chỉ IP mà Deskmate hiện trên laptop.
+- Hai máy phải dùng cùng một phiên bản Deskmate.
+
+## Bảo mật
+
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không gửi gì ra Internet và không ghi lại phím bạn gõ.
+
+## Dành cho người phát triển
+
+Cần .NET 10 SDK.
+
+```
+dotnet test --project tests/Connector.Tests
+dotnet run --project src/Connector.App
+```
+
+Trong bản Debug, thêm `--profile <thư mục>` để chạy hai bản trên cùng một máy. GitHub Actions tự chạy test và tạo bộ cài mỗi lần push. Đẩy một tag như `v1.0.0` sẽ tạo một bản phát hành.

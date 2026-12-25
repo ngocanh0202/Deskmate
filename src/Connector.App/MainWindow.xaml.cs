@@ -20,7 +20,8 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         if (Environment.GetCommandLineArgs().Contains("--light")) ((FrameworkElement)Content).RequestedTheme = ElementTheme.Light;
 #endif
-        Closed += (_, _) => App.Host.StopSession();
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Deskmate.ico"));
+        AppWindow.Closing += (window, e) => { e.Cancel = true; window.Hide(); }; // it stays in the tray
         App.Host.RouteChanged += () => App.OnUi(Navigate);
     }
 

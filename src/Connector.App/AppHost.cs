@@ -21,6 +21,8 @@ public sealed class AppHost
         Settings = new(new SettingsStore(directory));
         Prompt = new(Settings);
         _admin.Changed += OnAdminWindow;
+        ApplyAutoStart();
+        Settings.Changed += ApplyAutoStart;
     }
 
     public SettingsService Settings { get; }
@@ -39,6 +41,17 @@ public sealed class AppHost
 
     /// <summary>The page to show may have changed: role chosen, paired, or forgotten.</summary>
     public event Action? RouteChanged;
+    /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
+    public event Action? StatusChanged;
+
+    (bool, bool)? _autoStart;
+    void ApplyAutoStart()
+    {
+        var wanted = (Settings.Current.StartWithWindows, Settings.Current.RunElevated && Elevation.IsElevated);
+        if (wanted == _autoStart || (_autoStart is null && !wanted.StartWithWindows)) { _autoStart ??= wanted; return; }
+        _autoStart = wanted;
+        AutoStart.ForThisApp().Apply(wanted.StartWithWindows, wanted.Item2);
+    }
 
     void OnAdminWindow(bool active)
     {
@@ -73,9 +86,13 @@ public sealed class AppHost
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
                 break;
         }
+        void Status() => StatusChanged?.Invoke();
+        if (Session is { } session) session.Changed += Status;
+        if (Input is { } input) input.Changed += Status;
         try { Session?.Start(); }
         catch (SocketException) { StartError = "Cổng mạng của Deskmate đang bị phần mềm khác dùng. Hãy tắt phần mềm đó rồi mở lại Deskmate."; }
         RaiseRouteChanged();
+        Status();
     }
 
     /// <summary>Gives input back to the PC and disconnects. Also call it before the app exits.</summary>

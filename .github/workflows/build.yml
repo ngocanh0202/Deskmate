@@ -19,8 +19,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet test --project tests/Connector.Tests
@@ -29,20 +29,67 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet publish src/Connector.App -c Release -o publish/Deskmate
-      - name: Check the build is complete
+      - name: Choose the version
+        id: version
         shell: pwsh
         run: |
-          foreach ($f in 'Deskmate.exe', 'Deskmate.pri') {
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { "0.1.$env:GITHUB_RUN_NUMBER" }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+      - run: dotnet publish src/Connector.App -c Release -o publish/Deskmate -p:Version=${{ steps.version.outputs.value }}
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          foreach ($f in 'Deskmate.exe', 'Deskmate.pri', 'Assets/Deskmate.ico') {
             if (-not (Test-Path "publish/Deskmate/$f")) { throw "$f is missing" }
           }
-      - uses: actions/upload-artifact@v4
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.value }}" installer\Deskmate.iss
+          if ($LASTEXITCODE) { throw "The installer failed to build" }
+      - name: Try installing, starting and uninstalling
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $app = "$env:ProgramFiles\Deskmate\Deskmate.exe"
+          $p = Start-Process publish\Deskmate-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($p.ExitCode) { throw "Install failed: $($p.ExitCode)" }
+          $rules = netsh advfirewall firewall show rule name=Deskmate | Select-String 'LocalPort'
+          if ($rules.Count -ne 2) { throw "Expected 2 firewall rules, found $($rules.Count)" }
+          $run = Start-Process $app '--tray' -PassThru
+          Start-Sleep 8
+          if ($run.HasExited) { throw "The app stopped by itself: $($run.ExitCode)" }
+          # Installing over a running copy must close it.
+          $p = Start-Process publish\Deskmate-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($p.ExitCode) { throw "Upgrade failed: $($p.ExitCode)" }
+          if (-not $run.WaitForExit(2000)) { throw "The old copy is still running" }
+          Start-Process "$env:ProgramFiles\Deskmate\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path $app) { throw "Uninstall left the app behind" }
+          netsh advfirewall firewall show rule name=Deskmate | Out-Null
+          if (-not $LASTEXITCODE) { throw "Uninstall left the firewall rules behind" }
+          exit 0
+      - uses: actions/upload-artifact@v7
         with:
-          name: Deskmate
-          path: publish/Deskmate
+          name: Deskmate-Setup
+          path: publish/Deskmate-Setup.exe
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Deskmate-Setup
+      - run: gh release create "$GITHUB_REF_NAME" Deskmate-Setup.exe --repo "$GITHUB_REPOSITORY" --title "Deskmate $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

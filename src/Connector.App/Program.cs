@@ -19,6 +19,9 @@ public static class Program
     /// <summary>Arguments a restarted copy needs to use the same data.</summary>
     public static string[] ProfileArgs { get; private set; } = [];
 
+    /// <summary>Started by Windows: stay in the tray.</summary>
+    public static bool StartHidden { get; private set; }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -40,7 +43,21 @@ public static class Program
         using var showWindow = EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, id + "-show", out _, eventAccess);
         var mutexAccess = new MutexSecurity();
         mutexAccess.AddAccessRule(new(me, MutexRights.FullControl, AccessControlType.Allow));
+        using var quit = EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, id + "-quit", out _, eventAccess);
         using var single = MutexAcl.Create(false, id, out _, mutexAccess);
+        bool cleanup = args.Contains("--uninstall-cleanup");
+        if (cleanup || args.Contains("--quit"))
+        {
+            // Used by the installer: ends the running copy, waits for it, and optionally removes what we registered.
+            bool Free() { try { return single.WaitOne(0); } catch (AbandonedMutexException) { return true; } }
+            if (!Free()) { quit.Set(); try { if (!single.WaitOne(10_000)) return 1; } catch (AbandonedMutexException) { } }
+            single.ReleaseMutex();
+            quit.Reset();
+            if (cleanup) AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
+            return 0;
+        }
+
+        StartHidden = args.Contains("--tray");
         bool first;
         try { first = single.WaitOne(0); }
         catch (AbandonedMutexException) { first = true; } // the last run crashed
@@ -53,6 +70,7 @@ public static class Program
         }
 
         ThreadPool.RegisterWaitForSingleObject(showWindow, (_, _) => App.ShowMainWindow(), null, -1, executeOnlyOnce: false);
+        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => App.QuitFromAnyThread(), null, -1, executeOnlyOnce: false);
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(startup =>
         {
