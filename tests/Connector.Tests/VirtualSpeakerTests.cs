@@ -166,8 +166,10 @@ public sealed class VirtualSpeakerTests : IDisposable
 
         var settings = new Platform.Sessions.SettingsService(new Core.SettingsStore(_dir));
         var guard = new MicrophoneDefaults(devices, settings);
-        foreach (var microphone in Ids(NAudio.CoreAudioApi.DataFlow.Capture)) Assert.True(guard.Engage(microphone));
-        Assert.NotEqual(before, Now());
+        var own = devices.Get(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.Role.Console);
+        var others = Ids(NAudio.CoreAudioApi.DataFlow.Capture).Where(i => i != own).ToArray(); // Windows lists them in any order
+        Assert.NotEmpty(others);
+        foreach (var microphone in others) { Assert.True(guard.Engage(microphone)); Assert.NotEqual(before, Now()); }
         guard.Release();
         Assert.Equal(before, Now());
 
