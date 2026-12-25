@@ -17,10 +17,11 @@ public sealed class RealBrowserTests : SessionTestBase
     {
         public volatile string? Opened;
         public void Prepare() { }
-        public BrowserTab? At(PointI p, Func<bool> wanted) => null;
+        public BrowserTab? At(PointI p, nint front, Func<bool> wanted) => null;
         public bool Open(string browser, Uri url) { Opened = $"{browser} {url.AbsoluteUri}"; return real.Open(browser, new(url.AbsoluteUri.Replace("/b.html", "/z.html"))); }
         public void Close(BrowserTab tab) { }
         public PointI Cursor => default;
+        public nint Front => 0;
     }
 
     static string Serve()
@@ -61,7 +62,7 @@ public sealed class RealBrowserTests : SessionTestBase
         string[] own = browser == "firefox" ? [] : ["--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
         Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + "a.html"]));
         await Task.Delay(7000, Ct);
-        foreach (var page in (string[])["b.html?x=1#h", "c.html"]) { Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + page])); await Task.Delay(2500, Ct); }
+        foreach (var page in (string[])["b.html?x=1#h", "b.html?x=2"]) { Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + page])); await Task.Delay(2500, Ct); }
 
         var look = new BrowserTabs();
         string[] Tabs() => [.. Windows(browser).SelectMany(w => look.Parts(w).Tabs).Select(t => t.CachedName)];
@@ -80,7 +81,7 @@ public sealed class RealBrowserTests : SessionTestBase
             Say($"{browser} [{BrowserTabs.Title(w)}] under: {under.CurrentControlType} {under.CurrentName}, same: {tabs.FindIndex(t => a.CompareElements(t, under) != 0)}");
             foreach (var d in pages) Say($"   page [{d.CachedName}] {(d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue}");
         }
-        var since = Stopwatch.StartNew(); Say($"{browser} found {look.At(start, () => true)} in {since.ElapsedMilliseconds} ms");
+        var since = Stopwatch.StartNew(); Say($"{browser} found {look.At(start, look.Front, () => true)} in {since.ElapsedMilliseconds} ms");
         SetCursorPos(start.X, start.Y + 300); await Task.Delay(800, Ct); // or the next press is a double click
 
         PairDirectly();
@@ -107,12 +108,34 @@ public sealed class RealBrowserTests : SessionTestBase
             var after = Tabs();
             var front = GetForegroundWindow();
             Say($"{browser} after: {string.Join(" | ", after)}; in front: {BrowserTabs.BrowserOf(front)} {string.Join(" | ", BrowserTabs.BrowserOf(front) is null ? [] : look.Parts(front).Tabs.Select(t => t.CachedName))}");
-            Assert.DoesNotContain(after, t => t.StartsWith("Trang b"));
-            Assert.Contains(after, t => t.StartsWith("Trang a")); Assert.Contains(after, t => t.StartsWith("Trang c"));
+            Assert.Contains(after, t => t.StartsWith("Trang a"));
+            Assert.Single(after, t => t.StartsWith("Trang b")); // the look-alike is still there
+            var (home, rest) = Windows(browser).SelectMany(w => look.Parts(w).Tabs.Select(t => (w, t))).First(x => x.t.CachedName.StartsWith("Trang b"));
+            (rest.GetCurrentPattern(10010) as Interop.UIAutomationClient.IUIAutomationSelectionItemPattern)!.Select(); await Task.Delay(700, Ct);
+            Assert.Contains(look.Parts(home).Pages, d => (d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue == site + "b.html?x=2");
             Assert.Contains(after, t => t.StartsWith("Trang z"));
             Assert.True(engine.NothingHeld);
         }
         finally { hook.Invoke(() => hook.Apply(engine.ForceReturn())); foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
+    }
+
+    [Theory(Explicit = true), InlineData("msedge", "--inprivate"), InlineData("chrome", "--incognito"), InlineData("firefox", "-private-window")]
+    public async Task A_private_tab_is_left_alone(string browser, string option)
+    {
+        SetThreadDpi(-4);
+        string[] first = browser == "firefox" ? [] : ["--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
+        Process.Start(new ProcessStartInfo(BrowserTabs.ProgramPath(browser)!, (string[])[.. first, option, Serve() + "p.html"]));
+        var look = new BrowserTabs();
+        try
+        {
+            await Until(() => Windows(browser).SelectMany(w => look.Parts(w).Tabs).Any(t => t.CachedName.StartsWith("Trang p")), TimeSpan.FromSeconds(20));
+            await Task.Delay(1000, Ct);
+            var w = Windows(browser).First(w => look.Parts(w).Tabs.Any(t => t.CachedName.StartsWith("Trang p")));
+            var r = look.Parts(w).Tabs.First(t => t.CachedName.StartsWith("Trang p")).CurrentBoundingRectangle;
+            Say($"{browser} private: [{BrowserTabs.Title(w)}] [{look.Automation().ElementFromHandle(w).CurrentName}]");
+            Assert.Null(look.At(new(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2), look.Front, () => true));
+        }
+        finally { foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
     }
 
     static unsafe void Mouse(uint flags, int dx, int dy)

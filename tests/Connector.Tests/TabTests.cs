@@ -13,10 +13,11 @@ public sealed class TabSharingTests : SessionTestBase
         public bool CanOpen = true;
         public readonly ConcurrentQueue<string> Log = new();
         public void Prepare() { }
-        public BrowserTab? At(PointI p, Func<bool> wanted) => Under;
+        public BrowserTab? At(PointI p, nint front, Func<bool> wanted) => Under;
         public bool Open(string browser, Uri url) { Log.Enqueue($"open {browser} {url.AbsoluteUri}"); return CanOpen; }
         public void Close(BrowserTab tab) => Log.Enqueue("close " + tab.Url);
         public PointI Cursor => default;
+        public nint Front => 0;
     }
 
     static readonly BrowserTab Page = new("msedge", "https://example.com/a?b=1#c", "Example", 0, 0);
@@ -83,6 +84,18 @@ public sealed class TabSharingTests : SessionTestBase
     }
 
     [Fact]
+    public async Task An_address_too_long_to_send_stays_and_keeps_the_connection()
+    {
+        await Connect();
+        _pcTabs.Under = Page with { Url = "https://example.com/#" + new string('a', 20_000) };
+        Left(true); await Task.Delay(300, Ct);
+        Assert.False(Crosses(-500));
+        await Task.Delay(300, Ct);
+        Assert.True(BothConnected);
+        Done();
+    }
+
+    [Fact]
     public async Task Only_the_machine_the_tab_went_to_opens_it()
     {
         await Connect(third: true);
@@ -138,7 +151,7 @@ public class BrowserTabTextTests
     public void Knows_which_page_belongs_to_a_tab(string tab, string page, bool same) => Assert.Equal(same, BrowserTabs.Belongs(tab, page));
 
     [Theory]
-    [InlineData("Example - Google Chrome (Incognito)", true), InlineData("Example - Google Chrome (Ẩn danh)", true), InlineData("Example - [InPrivate] - Microsoft Edge", true)]
+    [InlineData("Example - Google Chrome (Incognito)", true), InlineData("Example - Google Chrome (Ẩn danh)", true), InlineData("Example - Google Chrome (Navigation privée)", true), InlineData("Chrome (web browser) - Google Chrome", false), InlineData("Example - [InPrivate] - Microsoft Edge", true)]
     [InlineData("Example — Mozilla Firefox Private Browsing", true), InlineData("Example - Microsoft Edge", false)]
     public void Knows_a_private_window(string title, bool isPrivate) => Assert.Equal(isPrivate, BrowserTabs.IsPrivate(title));
 }

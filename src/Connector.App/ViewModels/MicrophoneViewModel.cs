@@ -45,7 +45,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
         MicrophoneState.Asking => "Đang chờ máy kia…",
         MicrophoneState.Refused => "Máy kia chưa nhận được micro, nên micro ở đây chưa mở. Hãy mở Deskmate ở máy kia và xem mục Micro.",
         MicrophoneState.NoMicrophone => "Không mở được micro của máy này. Hãy xem lại micro, và quyền dùng micro trong Cài đặt Windows, mục Quyền riêng tư.",
-        MicrophoneState.On => "Micro của máy này đang mở và gửi sang máy kia.",
+        MicrophoneState.On => $"Micro của máy này đang mở và gửi sang {App.Host.Settings.Current.Peer?.Name ?? "máy kia"}.",
         _ => "",
     };
     public bool HasSendingText => SendingText.Length > 0;

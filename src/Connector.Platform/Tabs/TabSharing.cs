@@ -15,13 +15,15 @@ public interface IBrowserTabs
     /// <summary>Does the slow part of the first <see cref="At"/>.</summary>
     void Prepare();
     /// <summary>The browser tab at this point that shows a web page, or null.</summary>
+    /// <param name="front">The window that was in front when the button went down.</param>
     /// <param name="wanted">Stop looking when this is no longer true.</param>
-    BrowserTab? At(PointI p, Func<bool> wanted);
+    BrowserTab? At(PointI p, nint front, Func<bool> wanted);
     /// <summary>Opens the page in the same browser, or the usual one where that is not installed.</summary>
     bool Open(string browser, Uri url);
     /// <summary>Leaves everything as it is when it is not clear which tab it was.</summary>
     void Close(BrowserTab tab);
     PointI Cursor { get; }
+    nint Front { get; }
 }
 
 /// <summary>Moves browser tabs between machines: a tab dragged past the edge opens there, and closes here once it has.</summary>
@@ -34,6 +36,8 @@ public sealed class TabSharing : IDisposable
     readonly BlockingCollection<Action> _work = [];
     readonly List<Action> _unsubscribe = [];
     readonly Lock _gate = new();
+    /// <summary>Longer ones do not fit in a message.</summary>
+    const int MaxUrl = 5000;
     int _press;
     BrowserTab? _held;
     (Session To, BrowserTab Tab)? _sent;
@@ -75,10 +79,10 @@ public sealed class TabSharing : IDisposable
         int press;
         lock (_gate) { press = ++_press; _held = null; }
         if (!_settings.Current.ShareTabs || _sessions.All(s => s.State != LinkState.Connected)) return;
-        var p = where();
+        var (p, front) = (where(), _tabs.Front);
         Do(() =>
         {
-            if (!IsLatest(press) || _tabs.At(p, () => IsLatest(press)) is not { } tab) return;
+            if (!IsLatest(press) || _tabs.At(p, front, () => IsLatest(press)) is not { } tab || tab.Url.Length > MaxUrl) return;
             lock (_gate) { if (press != _press) return; _held = tab; }
             onTab(press);
         });

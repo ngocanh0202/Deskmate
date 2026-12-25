@@ -11,6 +11,7 @@ public sealed class MicrophoneReceiver : IDisposable
     readonly Func<VirtualCable?> _cable;
     readonly bool _play;
     readonly Lock _gate = new();
+    readonly Timer _check;
     AudioReceiver? _receiver;
     Session? _from, _refused;
 
@@ -25,6 +26,7 @@ public sealed class MicrophoneReceiver : IDisposable
             s.Message += Got; s.LinkDown += Down;
             _unsubscribe.Add(() => { s.Message -= Got; s.LinkDown -= Down; });
         }
+        _check = new(_ => CheckCable(), null, 1000, 1000);
     }
 
     /// <summary>Raised on any thread.</summary>
@@ -34,6 +36,22 @@ public sealed class MicrophoneReceiver : IDisposable
     /// <summary>Another machine offers its microphone, but there is no free virtual cable here.</summary>
     public bool NeedsCable { get { lock (_gate) return _refused is not null; } }
     internal Core.Audio.JitterBuffer? Buffer { get { lock (_gate) return _receiver?.Buffer; } }
+
+    /// <summary>The cable may be removed, or become the speaker Windows plays on. Then the other machine must close its microphone.</summary>
+    void CheckCable()
+    {
+        Session? from;
+        lock (_gate) from = _from;
+        if (from is null || _cable() is not null) return;
+        lock (_gate)
+        {
+            if (_from != from) return;
+            _receiver?.Dispose();
+            (_receiver, _from, _refused) = (null, null, from);
+        }
+        from.Send(new MicrophoneReady(false));
+        Changed?.Invoke();
+    }
 
     void Begin(Session session, MicrophoneStart start)
     {
@@ -72,6 +90,7 @@ public sealed class MicrophoneReceiver : IDisposable
     public void Dispose()
     {
         foreach (var u in _unsubscribe) u();
+        _check.Dispose();
         lock (_gate) { _receiver?.Dispose(); (_receiver, _from) = (null, null); }
     }
 }

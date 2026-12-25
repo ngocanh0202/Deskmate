@@ -24,7 +24,7 @@ public sealed record AppSettings
     public bool ShareClipboard { get; init; } = true;
     /// <summary>A browser tab dragged past the edge opens on the machine there.</summary>
     public bool ShareTabs { get; init; } = true;
-    /// <summary>The other machine may use this one's microphone. Off until the user asks for it.</summary>
+    /// <summary>The other machine may use this one's microphone. Off until the user asks for it, and again after any machine is forgotten. The PC sends it to the first machine only.</summary>
     public bool ShareMicrophone { get; init; }
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
@@ -43,7 +43,7 @@ public sealed record AppSettings
     public AppSettings Without(bool second)
     {
         var s = SoundToSecond == second ? this with { SoundTarget = SoundTarget.Here } : this;
-        s = s with { SoundToSecond = false, Peer2 = null };
+        s = s with { SoundToSecond = false, ShareMicrophone = false, Peer2 = null };
         if (second) return s;
         return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = LaptopSide.Opposite() };
     }

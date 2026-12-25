@@ -87,6 +87,18 @@ public sealed class ClipboardSharingTests : SessionTestBase
         Assert.Equal((1, 2), (_a.Writes, _b.Writes)); // nothing came back as an echo
     }
 
+    [Fact]
+    public async Task Copying_the_same_thing_again_replaces_what_the_other_machine_copied_since()
+    {
+        PairDirectly();
+        using var pc = new ClipboardSharing(_pc, _a); using var laptop = new ClipboardSharing(_laptop, _b);
+        _laptop.Start(); _pc.Start(); await Until(() => BothConnected);
+        _a.Copy("x"); await Until(() => _b.Text == "x");
+        _b.Content = null; // a file, which is not shared
+        await Task.Delay(1200, Ct);
+        _a.Copy("x"); await Until(() => _b.Text == "x");
+    }
+
     [Theory, InlineData(true), InlineData(false)]
     public async Task Turning_it_off_on_one_machine_stops_both_ways(bool onPc)
     {

@@ -91,6 +91,44 @@ public sealed class MicrophoneTests : SessionTestBase
     }
 
     [Fact]
+    public async Task It_closes_when_the_cable_is_taken_during_a_call()
+    {
+        PairDirectly();
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = Sender();
+        _laptop.Start(); _pc.Start(); await Until(() => laptop.State == MicrophoneState.On);
+        _cable = null;
+        await Until(() => laptop.State == MicrophoneState.Refused && !_mic.Running && pc.NeedsCable);
+        _cable = new("speaker", "Line 1");
+        await Until(() => laptop.State == MicrophoneState.On);
+    }
+
+    [Fact]
+    public async Task Sharing_it_with_one_machine_does_not_share_it_with_the_next()
+    {
+        PairDirectly();
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        _laptop.ForgetPeer();
+        Assert.False(_laptopSettings.Current.ShareMicrophone);
+        Assert.False(new AppSettings { ShareMicrophone = true, Peer = new("a", "1", null), Peer2 = new("b", "2", null) }.Without(second: false).ShareMicrophone);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task The_pcs_microphone_never_moves_to_the_second_machine_by_itself()
+    {
+        PairDirectly(); AddThird();
+        _pcSettings.Update(s => s with { ShareMicrophone = true });
+        using var there = new MicrophoneReceiver(_laptop, () => _cable, play: false); using var third = new MicrophoneReceiver(_third, () => _cable, play: false);
+        using var pc = new MicrophoneSender(_pc, _mic);
+        _laptop.Start(); _third.Start(); _pc.Start(); _pc2.Start(); await Until(() => pc.State == MicrophoneState.On && AllConnected);
+        await _laptop.DisposeAsync();
+        await Until(() => pc.State == MicrophoneState.NotConnected && !_mic.Running);
+        await Task.Delay(1200, Ct);
+        Assert.Null(third.Microphone);
+    }
+
+    [Fact]
     public async Task Of_two_machines_the_first_keeps_its_place()
     {
         PairDirectly(); AddThird();

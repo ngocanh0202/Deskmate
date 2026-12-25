@@ -22,6 +22,7 @@ public sealed class ClipboardSharing : IDisposable
     readonly List<Action> _unsubscribe = [];
     readonly Lock _gate = new();
     ClipboardContent? _last;
+    long _lastAt;
 
     public ClipboardSharing(Session session, IClipboard clipboard, Session? second = null)
     {
@@ -40,24 +41,24 @@ public sealed class ClipboardSharing : IDisposable
     void OnCopied()
     {
         if (!_settings.Current.ShareClipboard || _sessions.All(s => s.State != LinkState.Connected)) return;
-        if (_clipboard.Read() is { } c && IsNew(c)) SendTo(_sessions, c);
+        if (_clipboard.Read() is { } c && !JustCopied(c)) SendTo(_sessions, c);
     }
 
     void OnReceived(Session from, ClipboardContent c)
     {
-        if (!_settings.Current.ShareClipboard || !IsNew(c)) return;
+        if (!_settings.Current.ShareClipboard) return;
         _clipboard.Write(c);
         SendTo(_sessions.Where(s => s != from), c);
     }
 
-    /// <summary>Some programs copy the same thing several times in a row.</summary>
-    bool IsNew(ClipboardContent c)
+    /// <summary>Some programs copy the same thing several times in a row. Later it counts again: the other machine may hold something else by then.</summary>
+    bool JustCopied(ClipboardContent c)
     {
         lock (_gate)
         {
-            if (c.Same(_last)) return false;
-            _last = c;
-            return true;
+            bool again = c.Same(_last) && Environment.TickCount64 - _lastAt < 1000;
+            (_last, _lastAt) = (c, Environment.TickCount64);
+            return again;
         }
     }
 

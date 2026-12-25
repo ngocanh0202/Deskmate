@@ -22,6 +22,7 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
     IUIAutomationCondition _any = null!, _button = null!;
     IUIAutomationCacheRequest _basics = null!;
 
+    public nint Front => GetForegroundWindow();
     public PointI Cursor => GetCursorPos(out var p) ? new(p.X, p.Y) : default;
 
     internal IUIAutomation Automation()
@@ -39,13 +40,14 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
 
     public void Prepare() => Automation();
 
-    public BrowserTab? At(PointI p, Func<bool> wanted)
+    public BrowserTab? At(PointI p, nint before, Func<bool> wanted)
     {
         try
         {
             nint window = GetAncestor(WindowFromPoint(new() { X = p.X, Y = p.Y }), 2);
             if (BrowserOf(window) is not { } browser || IsPrivate(Title(window))) return null;
             var a = Automation();
+            if (IsPrivate(a.ElementFromHandle(window).CurrentName ?? "")) return null; // Chrome says so only here
             var under = a.ElementFromPointBuildCache(new tagPOINT { x = p.X, y = p.Y }, _basics);
             if (under.CachedControlType is not TypeTabItem and not TypeButton) under = a.ControlViewWalker.GetParentElementBuildCache(under, _basics);
             // Web pages can have things called tabs too, but those are inside the page and not among the parts.
@@ -56,7 +58,7 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
             {
                 // Some browsers give a dragged tab a window of its own at once. Then that is the tab, whatever is at the point by now.
                 nint front = GetForegroundWindow();
-                bool torn = front != window && BrowserOf(front) == browser;
+                bool torn = front != window && front != before && BrowserOf(front) == browser;
                 var (tabs, pages) = Parts(torn ? front : window);
                 if (torn ? tabs.Count != 1 : index < 0) continue;
                 string name = torn ? tabs[0].CachedName : under!.CachedName;
@@ -76,24 +78,34 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
 
     public void Close(BrowserTab tab)
     {
-        for (var since = Stopwatch.StartNew(); since.ElapsedMilliseconds < 3000; Thread.Sleep(100))
-            foreach (var w in new HashSet<nint> { tab.Window, GetForegroundWindow() })
-                try
-                {
-                    if (BrowserOf(w) != tab.Browser) continue;
-                    var tabs = Parts(w).Tabs;
-                    var same = tabs.Where(t => SameTab(t.CachedName, tab.Name)).ToArray();
-                    var it = same.Length == 1 ? same[0] : w == tab.Window && tab.Index >= 0 && tab.Index < tabs.Count ? same.FirstOrDefault(t => t == tabs[tab.Index]) : null;
-                    if (it is null) continue;
-                    var buttons = it.FindAll(TreeScope.TreeScope_Descendants, _button);
-                    if (buttons.Length == 0) // narrow tabs only have one while selected
-                    {
-                        (it.GetCurrentPattern(PatternSelectionItem) as IUIAutomationSelectionItemPattern)?.Select();
-                        continue;
-                    }
-                    if (buttons.GetElement(buttons.Length - 1).GetCurrentPattern(PatternInvoke) is IUIAutomationInvokePattern close) { close.Invoke(); return; }
-                }
-                catch (Exception e) when (IsGone(e)) { }
+        for (var since = Stopwatch.StartNew(); since.ElapsedMilliseconds < 4000; Thread.Sleep(100))
+            try
+            {
+                if (BrowserOf(tab.Window) != tab.Browser) return;
+                var tabs = Parts(tab.Window).Tabs;
+                // The one that was dragged is most likely back in its place. Others with a similar name come after.
+                foreach (var it in tabs.Where((t, i) => i == tab.Index || Belongs(t.CachedName, Title(tab.Name)) || Belongs(tab.Name, Title(t.CachedName)))
+                    .OrderBy(t => tab.Index < 0 || tab.Index >= tabs.Count || t != tabs[tab.Index]))
+                    if (Shows(it, tab)) { Press(it); return; }
+            }
+            catch (Exception e) when (IsGone(e)) { }
+
+        static string Title(string name) => MemoryUse().Replace(name, "");
+    }
+
+    /// <summary>Selects the tab and makes sure that it shows the page that was sent. A name alone is not enough to close anything.</summary>
+    bool Shows(IUIAutomationElement it, BrowserTab tab)
+    {
+        (it.GetCurrentPattern(PatternSelectionItem) as IUIAutomationSelectionItemPattern)?.Select();
+        for (var since = Stopwatch.StartNew(); since.ElapsedMilliseconds < 500; Thread.Sleep(50))
+            if (Parts(tab.Window).Pages.Any(d => Address(d, it.CurrentName) == tab.Url)) return true;
+        return false;
+    }
+
+    void Press(IUIAutomationElement it)
+    {
+        var buttons = it.FindAll(TreeScope.TreeScope_Descendants, _button);
+        if (buttons.Length > 0) (buttons.GetElement(buttons.Length - 1).GetCurrentPattern(PatternInvoke) as IUIAutomationInvokePattern)?.Invoke();
     }
 
     /// <summary>The tabs and pages of a browser window, without looking inside the pages.</summary>
@@ -137,8 +149,9 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
         return new(text, 0, GetWindowText(window, text, 1024));
     }
 
-    [GeneratedRegex(@"InPrivate|Incognito|Private Browsing|Ẩn danh|riêng tư|シークレット|プライベート", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"InPrivate|Incognito|Private Browsing|Ẩn danh|riêng tư|シークレット|プライベート|Chrome \(", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PrivateWords();
+    [GeneratedRegex(@" - [^-]*\d[^-]*(MB|GB|KB)$")] private static partial Regex MemoryUse();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
 
     /// <summary>A private window's pages must not end up in the other machine's history.</summary>
@@ -154,8 +167,6 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
         (tab, page) = (Spaces().Replace(tab, " ").Trim(), Spaces().Replace(page, " ").Trim());
         return page.Length > 0 && tab.StartsWith(page, StringComparison.Ordinal) && (tab.Length == page.Length || tab[page.Length] is ' ' or ',');
     }
-
-    static bool SameTab(string a, string b) => Belongs(a, b) || Belongs(b, a);
 
     public bool Open(string browser, Uri url)
     {

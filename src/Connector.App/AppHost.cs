@@ -111,7 +111,7 @@ public sealed class AppHost
         AddingSecond = false;
         Session?.ForgetPeer();
         Pc2?.ForgetPeer();
-        Settings.Update(s => s with { Role = role, Peer = null, Peer2 = null, SoundToSecond = false });
+        Settings.Update(s => s with { Role = role, Peer = null, Peer2 = null, SoundToSecond = false, ShareMicrophone = false });
         ApplyRole();
     }
 
@@ -143,7 +143,7 @@ public sealed class AppHost
             Sender.Silencing += StartWatchdog;
             Player = new(session, Sender.OtherStarts, Pc2);
             _clipboard = new(session, new WindowsClipboard(), Pc2);
-            MicrophoneOut = new(session, Pc2);
+            MicrophoneOut = new(session);
             MicrophoneIn = new(session, Pc2);
             _tabs = new(session, new BrowserTabs(), Input, Pc2);
             if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;

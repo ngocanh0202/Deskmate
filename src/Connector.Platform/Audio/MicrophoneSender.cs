@@ -19,14 +19,12 @@ public enum MicrophoneState
 /// <summary>Sends this machine's microphone to the machine it is connected to while the user wants that. The microphone is only opened once the other machine is ready.</summary>
 public sealed class MicrophoneSender : IDisposable
 {
-    readonly Session[] _sessions;
+    readonly Session _session;
     readonly SettingsService _settings;
     readonly IMicrophone _microphone;
-    readonly List<Action> _unsubscribe = [];
     readonly AutoResetEvent _wake = new(true);
     readonly Thread _worker;
     volatile bool _stop, _linkChanged;
-    volatile Session? _to;
     /// <summary>The other machine's last answer. Null until it comes.</summary>
     volatile object? _answer;
     AudioFrameSender? _sender;
@@ -34,18 +32,11 @@ public sealed class MicrophoneSender : IDisposable
     string? _device;
     long _askedAt;
 
-    public MicrophoneSender(Session session, Session? second = null) : this(session, new WindowsMicrophone(), second) { }
-    internal MicrophoneSender(Session session, IMicrophone microphone, Session? second = null)
+    public MicrophoneSender(Session session) : this(session, new WindowsMicrophone()) { }
+    internal MicrophoneSender(Session session, IMicrophone microphone)
     {
-        (_settings, _microphone) = (session.Settings, microphone);
-        _sessions = second is null ? [session] : [session, second];
-        foreach (var s in _sessions)
-        {
-            void Got(ControlMessage m) { if (m is MicrophoneReady r && s == _to) { _answer = r.Ok; Wake(); } }
-            void Down() { if (s == _to) _linkChanged = true; Wake(); }
-            s.Message += Got; s.LinkDown += Down; s.Changed += Wake;
-            _unsubscribe.Add(() => { s.Message -= Got; s.LinkDown -= Down; s.Changed -= Wake; });
-        }
+        (_session, _settings, _microphone) = (session, session.Settings, microphone);
+        session.Message += Got; session.LinkDown += Down; session.Changed += Wake;
         _settings.Changed += Wake;
         _worker = new(Work) { IsBackground = true, Name = "Microphone sender" };
         _worker.SetApartmentState(ApartmentState.MTA);
@@ -57,6 +48,8 @@ public sealed class MicrophoneSender : IDisposable
     public MicrophoneState State { get; private set; }
     public event Action? Changed;
 
+    void Got(ControlMessage m) { if (m is MicrophoneReady r) { _answer = r.Ok; Wake(); } }
+    void Down() { _linkChanged = true; Wake(); }
     void Wake() => _wake.Set();
 
     void Work()
@@ -75,18 +68,17 @@ public sealed class MicrophoneSender : IDisposable
     MicrophoneState Step()
     {
         if (!_settings.Current.ShareMicrophone) { End(); return MicrophoneState.Off; }
-        var target = _sessions.FirstOrDefault(s => s.State == LinkState.Connected && s.PeerAddress is not null);
-        if (target?.PeerAddress is not { } address) { End(); return MicrophoneState.NotConnected; }
+        if (_session.State != LinkState.Connected || _session.PeerAddress is not { } address) { End(); return MicrophoneState.NotConnected; }
 
         bool refused = _answer is false, late = Environment.TickCount64 - _askedAt > AskAgain.TotalMilliseconds;
-        if (_sender is null || target != _to || !address.Equals(_address) || _linkChanged || (_answer is not true && late))
+        if (_sender is null || !address.Equals(_address) || _linkChanged || (_answer is not true && late))
         {
-            End(tell: target != _to); // a new offer replaces the one before
+            End(tell: false); // a new offer replaces the one before
             _linkChanged = false;
             var key = RandomNumberGenerator.GetBytes(32);
-            _sender = new(new(address, target.Ports.Microphone), key);
-            (_to, _address, _askedAt) = (target, address, Environment.TickCount64);
-            target.Send(new MicrophoneStart(key));
+            _sender = new(new(address, _session.Ports.Microphone), key);
+            (_address, _askedAt) = (address, Environment.TickCount64);
+            _session.Send(new MicrophoneStart(key));
             return refused ? MicrophoneState.Refused : MicrophoneState.Asking;
         }
         if (_answer is not true) { _microphone.Stop(); return refused ? MicrophoneState.Refused : State == MicrophoneState.Refused ? State : MicrophoneState.Asking; }
@@ -104,13 +96,12 @@ public sealed class MicrophoneSender : IDisposable
         if (_sender is null) return;
         _sender.Dispose();
         _sender = null;
-        if (tell) _to?.Send(new MicrophoneStop());
-        _to = null;
+        if (tell) _session.Send(new MicrophoneStop());
     }
 
     public void Dispose()
     {
-        foreach (var u in _unsubscribe) u();
+        _session.Message -= Got; _session.LinkDown -= Down; _session.Changed -= Wake;
         _settings.Changed -= Wake;
         _stop = true;
         _wake.Set();
