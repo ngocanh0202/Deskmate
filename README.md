@@ -52,6 +52,8 @@ Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord t
 
 Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy.
 
+Nút **Thử micro** thu 5 giây rồi phát lại, và cho biết tiếng bị kẹt ở đâu. Bấm ở PC thì thử cả đường đi từ laptop sang, đúng như Discord nhận được. Bấm ở laptop thì thử riêng micro của laptop.
+
 Micro chỉ mở khi bạn bật mục này và máy kia đã sẵn sàng nhận. Mặc định là tắt.
 
 PC có loa thật thì chỉ cần VB-CABLE. PC đang dùng VB-CABLE làm loa ảo thì cần thêm một cáp nữa: Deskmate gợi ý [Virtual Audio Cable Lite](https://vac.muzychenko.net/en/) của Eugene Muzychenko, miễn phí nhưng chỉ được dùng ở nhà, không dùng cho công việc kiếm tiền. Trong cửa sổ cài, bấm **Yes**, **I accept**, **Install**; khi nó hỏi về thiết bị mặc định thì bấm **No**.

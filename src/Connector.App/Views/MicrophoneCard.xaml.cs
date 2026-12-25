@@ -28,6 +28,8 @@ public sealed partial class MicrophoneCard : UserControl
         catch (System.Runtime.InteropServices.COMException) { } // another question is open; the button is still there
     }
 
+    async void OnTest(object s, RoutedEventArgs e) => await Vm.TestAsync();
+
     async void OnCable(object s, RoutedEventArgs e) => await Ask();
 
     async Task<bool> Ask()

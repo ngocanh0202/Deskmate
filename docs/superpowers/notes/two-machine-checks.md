@@ -28,6 +28,7 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 26 | Kéo tab Edge, Chrome qua mép sang laptop, rồi kéo về | Trang mở ở máy kia, tab ở máy cũ đóng | |
 | 27 | Kéo một cửa sổ thường tới mép màn hình | Windows vẫn xếp cửa sổ như bình thường, chuột không sang máy kia | |
 | 28 | PC không có loa: bật micro ở laptop, cài cáp ảo thứ hai trên PC khi được hỏi, để Discord ở Default | Bạn bè nghe rõ, không nghe lẫn tiếng PC hay tiếng của chính họ | |
+| 30 | Bật micro ở laptop, bấm Thử micro ở PC rồi nói vào laptop | PC báo tốt và phát lại đúng tiếng vừa nói | |
 | 29 | Đang gọi thì tắt mục Micro ở laptop | Bạn bè không nghe nữa, micro và loa mặc định của Windows trên PC như trước khi bật, biểu tượng micro của Windows trên laptop tắt | |
 
 Cần ba máy:

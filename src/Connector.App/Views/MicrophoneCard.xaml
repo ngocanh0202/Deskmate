@@ -9,6 +9,9 @@
     <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
     <ProgressBar Value="{x:Bind Vm.ReceivingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của micro máy kia"/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsCable, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.NeedsText, Mode=OneWay}"/>
+    <Button Content="Thử micro" IsEnabled="{x:Bind Vm.CanTest, Mode=OneWay}" Click="OnTest"/>
+    <ProgressBar Value="{x:Bind Vm.TestLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsRecording, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của tiếng đang thu"/>
+    <TextBlock Text="{x:Bind Vm.TestText, Mode=OneWay}" Visibility="{x:Bind Vm.HasTestText, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <TextBlock Text="Ví dụ: bật ở laptop để nói vào micro của laptop khi gọi Discord trên PC. Khi nói, vạch âm lượng phải nhảy ở cả hai máy." Style="{StaticResource Hint}"/>
     <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowCable, Mode=OneWay}">
       <TextBlock Text="{x:Bind Vm.CableText, Mode=OneWay}" Style="{StaticResource Hint}"/>

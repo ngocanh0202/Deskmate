@@ -138,6 +138,15 @@ public sealed class VirtualSpeakerTests : IDisposable
             recorder.StartRecording();
             await Task.Delay(2000, Ct);
         }
+        double loudest = 0;
+        var tried = await MicrophoneTest.RecordAsync(cable.MicrophoneId, TimeSpan.FromSeconds(1.5), l => loudest = Math.Max(loudest, l), Ct);
+        Assert.Equal(MicrophoneVerdict.Good, MicrophoneTest.Judge(tried, receiver.Level.Take()));
+        Assert.InRange(loudest, 50, 100);
+        Assert.InRange(tried!.Length, 96000, 192000);
+        Assert.True(await MicrophoneTest.PlayAsync(tried, Ct));
+        talking.Change(Timeout.Infinite, Timeout.Infinite); await Task.Delay(500, Ct); receiver.Level.Take();
+        Assert.Equal(MicrophoneVerdict.NothingArrived, MicrophoneTest.Judge(await MicrophoneTest.RecordAsync(cable.MicrophoneId, TimeSpan.FromSeconds(1), _ => { }, Ct), receiver.Level.Take()));
+
         short[] left; lock (heard) left = [.. heard.Where((_, i) => i % 2 == 0).Skip(24000).Take(24000)];
         double voice = Level(left, 1000), own = Level(left, 440);
         TestContext.Current.SendDiagnosticMessage($"Voice {voice:F0}, this machine's sound {own:F0}");

@@ -45,6 +45,8 @@ public sealed class MicrophoneReceiver : IDisposable
     public event Action? Changed;
     /// <summary>The name of the microphone to choose in other programs, while another machine's microphone is coming in.</summary>
     public string? Microphone { get { lock (_gate) if (_receiver is null) return null; return _cable()?.Microphone; } }
+    /// <summary>The device id of that microphone.</summary>
+    public string? MicrophoneId { get { lock (_gate) if (_receiver is null) return null; return _cable()?.MicrophoneId; } }
     /// <summary>Another machine offers its microphone, but there is no free virtual cable here.</summary>
     public bool NeedsCable { get { lock (_gate) return _refused is not null; } }
     internal Core.Audio.JitterBuffer? Buffer { get { lock (_gate) return _receiver?.Buffer; } }

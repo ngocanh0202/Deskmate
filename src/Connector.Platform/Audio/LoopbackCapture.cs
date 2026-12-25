@@ -60,7 +60,10 @@ public abstract class Recorder
 
     public bool Running { get; private set; }
 
-    public void Start(string device, AudioFrameSender to)
+    public void Start(string device, AudioFrameSender to) => Start(device, to.Feed);
+
+    internal delegate void Heard(ReadOnlySpan<byte> pcm);
+    internal void Start(string device, Heard to)
     {
         Stop();
         try
@@ -71,8 +74,8 @@ public abstract class Recorder
             _recorder = r;
             r.DataAvailable += (buffer, flags, _, _) =>
             {
-                if ((flags & AudioClientBufferFlags.Silent) != 0) to.Feed(new byte[buffer.Length]);
-                else to.Feed(buffer);
+                if ((flags & AudioClientBufferFlags.Silent) != 0) to(new byte[buffer.Length]);
+                else to(buffer);
             };
             r.RecordingStopped += (_, _) => { if (_recorder == r) Running = false; };
             r.StartRecording();

@@ -45,6 +45,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_disposed) return;
             (SendingLevel, ReceivingLevel) = (sending, receiving);
+            _loudest = Math.Max(_loudest, receiving);
             PropertyChanged?.Invoke(this, new(nameof(SendingLevel)));
             PropertyChanged?.Invoke(this, new(nameof(ReceivingLevel)));
         });
@@ -53,6 +54,61 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     public double SendingLevel { get; private set; }
     public double ReceivingLevel { get; private set; }
     public bool IsSending => _out?.State == MicrophoneState.On;
+
+    double _loudest; // that arrived since the test began
+    public bool IsTesting { get; private set; }
+    public bool IsRecording { get; private set; }
+    public bool CanTest => !IsTesting;
+    public double TestLevel { get; private set; }
+    public string TestText { get; private set; } = "";
+    public bool HasTestText => TestText.Length > 0;
+
+    /// <summary>Lets the user speak, tells what was heard, and plays it back.</summary>
+    public async Task TestAsync()
+    {
+        if (IsTesting) return;
+        var cable = await Task.Run(() => _in?.MicrophoneId);
+        void Show(string text, bool recording = false) { (TestText, IsRecording) = (text, recording); Refresh(); }
+        IsTesting = true;
+        try
+        {
+            if (cable is null && NeedsCable) { Show("Máy kia đang chờ gửi micro, nhưng máy này chưa có cáp ảo dùng được. Hãy làm theo thông báo ở trên rồi thử lại."); return; }
+            var peer = App.Host.Settings.Current.Peer?.Name ?? "máy kia";
+            _loudest = 0;
+            const int seconds = 5;
+            Show($"Hãy nói vào {(cable is null ? "máy này" : "máy đang gửi micro")} trong {seconds} giây…", recording: true);
+            var heard = await MicrophoneTest.RecordAsync(cable, TimeSpan.FromSeconds(seconds), level => App.OnUi(() =>
+            {
+                TestLevel = Math.Max(level, TestLevel - 8);
+                PropertyChanged?.Invoke(this, new(nameof(TestLevel)));
+            }));
+            TestLevel = 0;
+            var verdict = MicrophoneTest.Judge(heard, cable is null ? null : _loudest);
+            var text = verdict switch
+            {
+                MicrophoneVerdict.Good when cable is null => "Micro của máy này thu tốt." + (_out?.State switch
+                {
+                    MicrophoneState.On => $" Nó đang gửi sang {peer}. Hãy bấm Thử micro ở máy đó để kiểm tra cả đường đi.",
+                    MicrophoneState.Off => " Muốn máy kia dùng được, hãy bật công tắc ở trên.",
+                    _ => " Nhưng nó chưa gửi được sang máy kia: " + SendingText,
+                }),
+                MicrophoneVerdict.Good => "Tốt: tiếng từ máy kia đã vào tới micro của máy này. " + (_isDefault
+                    ? "Nếu Discord vẫn không nghe, hãy để thiết bị đầu vào của Discord là Default, rồi tắt hẳn và mở lại Discord."
+                    : $"Trong Discord, hãy chọn micro tên là “{_incoming}”."),
+                MicrophoneVerdict.Quiet => "Có tiếng nhưng nhỏ quá. Hãy nói gần micro hơn, hoặc tăng âm lượng micro trong Cài đặt Windows, mục Âm thanh, ở máy có micro.",
+                MicrophoneVerdict.Silent => "Micro đã mở nhưng không nghe thấy bạn nói. Hãy xem micro có bị tắt tiếng không (phím tắt micro trên bàn phím), và chọn đúng micro trong Cài đặt Windows, mục Âm thanh.",
+                MicrophoneVerdict.NothingArrived => "Máy kia đang gửi micro nhưng không có tiếng nói. Hãy bấm Thử micro ở máy kia để xem micro của nó.",
+                MicrophoneVerdict.LostInCable => "Tiếng đã sang tới máy này nhưng không ra khỏi cáp ảo. Hãy khởi động lại máy này rồi thử lại.",
+                _ => "Không mở được micro của máy này. Hãy xem lại micro, và quyền dùng micro trong Cài đặt Windows, mục Quyền riêng tư."
+                    + (_in is not null && !IsSending ? " Nếu bạn muốn thử micro của máy kia, hãy bật chia sẻ micro ở máy kia trước." : ""),
+            };
+            if (heard is null || verdict is not (MicrophoneVerdict.Good or MicrophoneVerdict.Quiet)) { Show(text); return; }
+            Show(text + " Đang phát lại tiếng vừa thu…");
+            bool played = await MicrophoneTest.PlayAsync(heard);
+            Show(played ? text : text + " Máy này không có loa để phát lại.");
+        }
+        finally { (IsTesting, IsRecording) = (false, false); Refresh(); }
+    }
 
     static VirtualSpeakerViewModel First => App.Host.VirtualSpeaker;
     static VirtualSpeakerViewModel Second => App.Host.SecondCable;
