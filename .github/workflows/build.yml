@@ -37,6 +37,22 @@ jobs:
           if ($LASTEXITCODE) { throw "It failed" }
           if (-not (Select-String -Path out.txt 'Total: 1,')) { throw "The test did not run" }
 
+  browsers:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Connector.Tests
+      - name: Drag tabs out of real browsers
+        shell: pwsh
+        run: |
+          tests\Connector.Tests\bin\Debug\net10.0-windows10.0.22621.0\Connector.Tests.exe -explicit only -class Connector.Tests.RealBrowserTests -diagnostics | Tee-Object out.txt
+          if ($LASTEXITCODE) { throw "It failed" }
+          if (-not (Select-String -Path out.txt 'Total: 3,')) { throw "The tests did not run" }
+
   app:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -97,7 +113,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, app]
+    needs: [test, app, browsers]
     runs-on: ubuntu-latest
     permissions:
       contents: write

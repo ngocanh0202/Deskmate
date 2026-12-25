@@ -7,6 +7,7 @@
     <ProjectReference Include="../Connector.Core/Connector.Core.csproj" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
     <InternalsVisibleTo Include="Connector.Tests" />
   </ItemGroup>

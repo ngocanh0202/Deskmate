@@ -16,7 +16,7 @@ public static class MessageCodec
     {
         Hello = 1, Layout, Devices, ControlAllowed, AdminWindowActive, AudioStart, AudioStop, Ping,
         PairCommit, PairNonce, PairConfirm, MouseMoveTo, MouseButton, MouseWheel, Key, ReleaseAll,
-        ClipboardStart, ClipboardPart,
+        ClipboardStart, ClipboardPart, TabGrabbed, TabCarry, TabOpen, TabOpened,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -58,6 +58,10 @@ public static class MessageCodec
             case ReleaseAll: return T.ReleaseAll;
             case ClipboardStart c: w.Write((byte)c.Kind); w.Write(c.Length); return T.ClipboardStart;
             case ClipboardPart c: w.Write((ushort)c.Data.Length); w.Write(c.Data); return T.ClipboardPart;
+            case TabGrabbed: return T.TabGrabbed;
+            case TabCarry: return T.TabCarry;
+            case TabOpen o: Str(w, o.Browser); Str(w, o.Url); return T.TabOpen;
+            case TabOpened o: w.Write(o.Ok); return T.TabOpened;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -94,6 +98,10 @@ public static class MessageCodec
             T.ReleaseAll => new ReleaseAll(),
             T.ClipboardStart => ReadClipboardStart(ref r),
             T.ClipboardPart => new ClipboardPart(r.Bytes(r.U16()).ToArray()),
+            T.TabGrabbed => new TabGrabbed(),
+            T.TabCarry => new TabCarry(),
+            T.TabOpen => new TabOpen(r.Str(), r.Str()),
+            T.TabOpened => new TabOpened(r.Bool()),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();

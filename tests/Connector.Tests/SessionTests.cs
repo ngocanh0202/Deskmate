@@ -50,7 +50,9 @@ public abstract class SessionTestBase : IAsyncLifetime
     {
         await _pc.DisposeAsync(); await _laptop.DisposeAsync();
         if (_pc2 is not null) { await _pc2.DisposeAsync(); await _third.DisposeAsync(); }
-        Directory.Delete(_dir, true);
+        for (int i = 0; ; i++) // a virus scanner may still be reading a file just written
+            try { Directory.Delete(_dir, true); return; }
+            catch (IOException) when (i < 20) { await Task.Delay(100); }
     }
 
     protected void PairDirectly(string? lastAddress = "127.0.0.1")
@@ -332,11 +334,17 @@ public class SessionWatcherTests
 public sealed class SharedInputTests : SessionTestBase
 {
     /// <summary>Runs everything at once on the calling thread and records what would reach Windows.</summary>
-    sealed class FakeHook(SwitchEngine engine, Action<InputMessage, bool> toLaptop) : IInputHook
+    internal sealed class FakeHook(SwitchEngine engine, Action<InputMessage, bool> toLaptop) : IInputHook
     {
         public SwitchEngine Engine => engine;
         public void Invoke(Action a) { lock (engine) a(); }
-        public void Apply(EngineResult r) { foreach (var m in r.ToLaptop) toLaptop(m, r.ToSecond); }
+        public Action<int, int>? LeftDown { get; set; }
+        public Action<bool>? TabCarried { get; set; }
+        public void Apply(EngineResult r)
+        {
+            foreach (var m in r.ToLaptop) toLaptop(m, r.ToSecond);
+            if (r.Carried && engine.Owner == Owner.Laptop) TabCarried?.Invoke(r.ToSecond);
+        }
         public void Dispose() { }
     }
 

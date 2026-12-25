@@ -9,6 +9,8 @@ public sealed record EngineResult(
 {
     /// <summary>The messages are for the second machine, not the first.</summary>
     public bool ToSecond { get; init; }
+    /// <summary>The input moved to the other machine while dragging a tab, which should follow.</summary>
+    public bool Carried { get; init; }
     public static readonly EngineResult Pass = new(false, [], [], null);
     public static readonly EngineResult Drop = new(true, [], [], null);
     public static EngineResult Send(InputMessage m) => new(true, [m], [], null);
@@ -20,7 +22,9 @@ public sealed record EngineResult(
 /// </summary>
 public sealed class SwitchEngine(ScreenLayout pc)
 {
-    const ushort ScanCtrl = 0x1D, ScanAlt = 0x38, ScanF11 = 0x57, ScanF12 = 0x58;
+    /// <summary>How far, in pixels, a dragged tab is pushed past the edge before it crosses. Windows uses the edge itself to arrange windows.</summary>
+    const int TabPush = 200;
+    const ushort ScanEsc = 0x01, ScanCtrl = 0x1D, ScanAlt = 0x38, ScanF11 = 0x57, ScanF12 = 0x58;
 
     /// <summary>Tracks which machine saw each press, so the release goes to the same one.</summary>
     sealed class Held<T>
@@ -37,6 +41,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
     readonly Held<MouseButton> _buttons = new();
     readonly HashSet<(ushort Scan, bool Extended)> _modifiers = [];
     PointI _laptopPos;
+    bool _tabHeld;
+    int _pushed;
 
     public Side LaptopSide { get; set; }
     public ScreenLayout PcLayout { get; set; } = pc;
@@ -61,18 +67,23 @@ public sealed class SwitchEngine(ScreenLayout pc)
     /// <param name="cursor">Where the PC cursor was before this move. Null means at <see cref="Park"/>.</param>
     public EngineResult MouseMove(int x, int y, PointI? cursor = null)
     {
-        bool maySwitch = !Locked && !_buttons.Any;
+        bool carry = MayCarry, maySwitch = !Locked && (!_buttons.Any || carry);
         if (Owner == Owner.Pc)
         {
             bool first = Enabled && LaptopLayout is not null && PcLayout.IsBeyond(LaptopSide, x);
             bool second = SecondLayout is not null && PcLayout.IsBeyond(LaptopSide.Opposite(), x);
+            if (!(first || second)) _pushed = 0;
             if (!maySwitch || !(first || second)) return EngineResult.Pass;
+            if (carry && !Pushed(PcLayout, x)) return EngineResult.Pass;
             OnSecond = second;
             _laptopPos = There.Entry(ThereSide.Opposite(), PcLayout.FractionY(y));
-            InputMessage[] release = [.. _keys.Pc.Select(k => new KeyMsg(k.Scan, k.Extended, false))];
+            InputMessage[] release = carry ? [.. LetGo, new MouseButtonMsg(MouseButton.Left, false)]
+                : [.. _keys.Pc.Select(k => new KeyMsg(k.Scan, k.Extended, false))];
             _keys.Orphan(_keys.Pc);
+            _buttons.Orphan(_buttons.Pc);
+            _tabHeld = false;
             SetOwner(Owner.Laptop);
-            return new(true, [new MouseMoveTo(_laptopPos.X, _laptopPos.Y)], release, Park) { ToSecond = OnSecond };
+            return new(true, [new MouseMoveTo(_laptopPos.X, _laptopPos.Y)], release, Park) { ToSecond = OnSecond, Carried = carry };
         }
 
         // Another program, a game or a new monitor layout can move the cursor away from its place.
@@ -81,16 +92,35 @@ public sealed class SwitchEngine(ScreenLayout pc)
         int dx = x - from.X, dy = y - from.Y;
         if (dx == 0 && dy == 0) return EngineResult.Drop with { SetPcCursor = putBack };
         var target = new PointI(_laptopPos.X + dx, _laptopPos.Y + dy);
-        if (maySwitch && There.IsBeyond(ThereSide.Opposite(), target.X))
-        {
-            _laptopPos = There.Clamp(target);
-            return ForceReturn();
-        }
+        bool leaving = There.IsBeyond(ThereSide.Opposite(), target.X);
+        if (!leaving) _pushed = 0;
+        bool back = maySwitch && leaving && (!carry || Pushed(There, target.X));
         _laptopPos = There.Clamp(target);
+        if (back)
+        {
+            var r = ForceReturn();
+            return carry ? r with { ToLaptop = [new TabCarry(), .. LetGo, .. r.ToLaptop], Carried = true } : r;
+        }
         return Send(new MouseMoveTo(_laptopPos.X, _laptopPos.Y)) with { SetPcCursor = putBack };
     }
 
-    public EngineResult Button(MouseButton b, bool down) => Press(_buttons, b, down, new MouseButtonMsg(b, down));
+    /// <summary>Ends the drag, which puts the tab back in its window.</summary>
+    static readonly InputMessage[] LetGo = [new KeyMsg(ScanEsc, false, true), new KeyMsg(ScanEsc, false, false)];
+
+    /// <summary>Nothing but the left button is held. With a key, letting go would mean something else, such as Ctrl+Esc.</summary>
+    bool MayCarry => _tabHeld && !_keys.Any && _buttons.Orphans.Count == 0 && _buttons.Pc.Count + _buttons.Laptop.Count == 1;
+
+    bool Pushed(ScreenLayout from, int x)
+    {
+        _pushed += Math.Abs(x - Math.Clamp(x, from.Bounds.Left, from.Bounds.Right - 1));
+        return _pushed >= TabPush;
+    }
+
+    public EngineResult Button(MouseButton b, bool down)
+    {
+        if (b == MouseButton.Left) (_tabHeld, _pushed) = (false, 0);
+        return Press(_buttons, b, down, new MouseButtonMsg(b, down));
+    }
 
     public EngineResult Wheel(int delta, bool horizontal) =>
         Owner == Owner.Pc ? EngineResult.Pass : Send(new MouseWheel(delta, horizontal));
@@ -124,12 +154,16 @@ public sealed class SwitchEngine(ScreenLayout pc)
         if (Owner == Owner.Pc) return EngineResult.Pass;
         _keys.Orphan(_keys.Laptop);
         _buttons.Orphan(_buttons.Laptop);
+        _tabHeld = false;
         var cursor = PcLayout.Entry(ThereSide, There.FractionY(_laptopPos.Y));
         var result = new EngineResult(true, [new ReleaseAll()], [], cursor) { ToSecond = OnSecond };
         OnSecond = false;
         SetOwner(Owner.Pc);
         return result;
     }
+
+    /// <summary>The left button is down on a browser tab, so dragging may cross.</summary>
+    public void TabHeld() => _tabHeld = (Owner == Owner.Pc ? _buttons.Pc : _buttons.Laptop).Contains(MouseButton.Left);
 
     public bool NothingHeld => !_keys.Any && !_buttons.Any && _modifiers.Count == 0;
 

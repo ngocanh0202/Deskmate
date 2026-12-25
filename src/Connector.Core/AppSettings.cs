@@ -22,6 +22,8 @@ public sealed record AppSettings
     public bool LowDelay { get; init; }
     /// <summary>What is copied on this machine can be pasted on the others, and the other way round.</summary>
     public bool ShareClipboard { get; init; } = true;
+    /// <summary>A browser tab dragged past the edge opens on the machine there.</summary>
+    public bool ShareTabs { get; init; } = true;
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

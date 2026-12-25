@@ -5,10 +5,15 @@ namespace Connector.Platform.Input;
 
 internal interface IInputSink { void Send(INPUT input); }
 
-internal sealed unsafe class WindowsInputSink : IInputSink
+/// <param name="mark">Goes with every event, for a hook to recognise.</param>
+internal sealed unsafe class WindowsInputSink(nint mark = 0) : IInputSink
 {
     // Fails quietly when an admin window or the lock screen has focus; nothing useful can be done here.
-    public void Send(INPUT input) => SendInput(1, &input, sizeof(INPUT));
+    public void Send(INPUT input)
+    {
+        if (input.Type == INPUT_MOUSE) input.Mouse.Extra = mark; else input.Keyboard.Extra = mark;
+        SendInput(1, &input, sizeof(INPUT));
+    }
 }
 
 /// <summary>Plays messages as real mouse and keyboard input on this machine, and remembers what it is holding down.</summary>

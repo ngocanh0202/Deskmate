@@ -49,6 +49,14 @@ public sealed class PcInput : IDisposable
     /// <summary>The owner or the lock changed. Raised on the hook thread: return quickly.</summary>
     public event Action? Changed;
 
+    /// <summary>The left button went down on a tab and dragging it may cross. The check runs where no new press can come in between.</summary>
+    /// <param name="there">Null for this machine; otherwise whether the press was on the second machine.</param>
+    public void TabHeld(bool? there, Func<bool> stillPressed) => Hook.Invoke(() =>
+    {
+        bool sameMachine = there is null ? _engine.Owner == Owner.Pc : _engine.Owner == Owner.Laptop && _engine.OnSecond == there;
+        if (sameMachine && stillPressed()) _engine.TabHeld();
+    });
+
     void Update() => Hook.Invoke(() =>
     {
         var s = _session.Settings.Current;

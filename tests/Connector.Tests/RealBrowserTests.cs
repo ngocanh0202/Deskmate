@@ -1,0 +1,115 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Connector.Core;
+using Connector.Platform.Input;
+using Connector.Platform.Sessions;
+using Connector.Platform.Tabs;
+using static Connector.Platform.Native;
+namespace Connector.Tests;
+
+/// <summary>Drags a tab out of a real browser with the real mouse. GitHub runs it; never run it on a machine somebody is using.</summary>
+public sealed class RealBrowserTests : SessionTestBase
+{
+    /// <summary>The other machine: its pages open in the usual window of the same browser.</summary>
+    sealed class Opening(BrowserTabs real) : IBrowserTabs
+    {
+        public volatile string? Opened;
+        public BrowserTab? At(PointI p, Func<bool> wanted) => null;
+        public bool Open(string browser, Uri url) { Opened = $"{browser} {url.AbsoluteUri}"; return real.Open(browser, new(url.AbsoluteUri.Replace("/b.html", "/z.html"))); }
+        public void Close(BrowserTab tab) { }
+        public PointI Cursor => default;
+    }
+
+    static string Serve()
+    {
+        int port; using (var free = new TcpListener(IPAddress.Loopback, 0)) { free.Start(); port = ((IPEndPoint)free.LocalEndpoint).Port; }
+        var server = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
+        server.Start();
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var c = await server.GetContextAsync();
+                var name = Path.GetFileNameWithoutExtension(c.Request.Url!.AbsolutePath);
+                c.Response.ContentType = "text/html";
+                c.Response.Close(Encoding.UTF8.GetBytes($"<title>Trang {name}</title><div role=tab>Trang {name}</div>"), false);
+            }
+        }, Ct);
+        return $"http://127.0.0.1:{port}/";
+    }
+
+    static void Say(string s) => TestContext.Current.SendDiagnosticMessage(s);
+
+    static List<nint> Windows(string browser)
+    {
+        var found = new List<nint>();
+        for (nint w = FindWindowEx(0, 0, null, null); w != 0; w = FindWindowEx(0, w, null, null))
+            if (IsWindowVisible(w) && BrowserTabs.BrowserOf(w) == browser) found.Add(w);
+        return found;
+    }
+
+    [Theory(Explicit = true), InlineData("msedge"), InlineData("chrome"), InlineData("firefox")]
+    public async Task A_dragged_tab_opens_there_and_closes_here(string browser)
+    {
+        SetThreadDpi(-4);
+        var site = Serve();
+        var program = BrowserTabs.ProgramPath(browser)!;
+        var profile = Path.Combine(Path.GetTempPath(), "deskmate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(profile);
+        File.WriteAllText(Path.Combine(profile, "user.js"), string.Concat(((string[])["browser.aboutwelcome.enabled", "datareporting.policy.dataSubmissionEnabled",
+            "browser.shell.checkDefaultBrowser", "browser.preonboarding.enabled"]).Select(p => $"user_pref(\"{p}\",false);")) + "user_pref(\"termsofuse.bypassNotification\",true);user_pref(\"browser.startup.homepage_override.mstone\",\"ignore\");");
+        string[] own = browser == "firefox" ? ["-profile", profile] : ["--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
+        Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + "a.html"]));
+        await Task.Delay(7000, Ct);
+        foreach (var page in (string[])["b.html?x=1#h", "c.html"]) { Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + page])); await Task.Delay(2500, Ct); }
+
+        var look = new BrowserTabs();
+        string[] Tabs() => [.. Windows(browser).SelectMany(w => look.Parts(w).Tabs).Select(t => t.CachedName)];
+        await Until(() => Tabs().Any(t => t.StartsWith("Trang b")), TimeSpan.FromSeconds(20));
+        Say($"{browser} before: {string.Join(" | ", Tabs())}");
+        var tab = Windows(browser).SelectMany(w => look.Parts(w).Tabs).First(t => t.CachedName.StartsWith("Trang b"));
+        var r = tab.CurrentBoundingRectangle;
+        var start = new PointI(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2);
+
+        PairDirectly();
+        InputHook hook = null!; SwitchEngine engine = null!;
+        var there = new Opening(new());
+        using var laptopInput = new LaptopInput(_laptop, new InputInjector(new FakeSink(), () => LaptopScreen), () => default);
+        using var input = new PcInput(_pc, new MonitorReader(), (e, send) => hook = new(engine = e, send) { AcceptInjected = true });
+        using var here = new TabSharing(_pc, new BrowserTabs(), input); using var other = new TabSharing(_laptop, there);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && engine is { LaptopLayout: not null, Enabled: true });
+        try
+        {
+            SetCursorPos(start.X, start.Y); await Task.Delay(300, Ct);
+            Mouse(MOUSEEVENTF_LEFTDOWN, 0, 0);
+            for (int i = 0; i < 400 && engine.Owner == Owner.Pc; i++) { Mouse(MOUSEEVENTF_MOVE, -12, i < 20 ? 6 : 0); await Task.Delay(12, Ct); }
+            Assert.Equal(Owner.Laptop, engine.Owner);
+            await Task.Delay(200, Ct);
+            Mouse(MOUSEEVENTF_LEFTUP, 0, 0);
+            await Until(() => there.Opened is not null);
+            Assert.Equal($"{browser} {site}b.html?x=1#h", there.Opened);
+            await Task.Delay(6000, Ct);
+            var after = Tabs();
+            var front = GetForegroundWindow();
+            Say($"{browser} after: {string.Join(" | ", after)}; in front: {BrowserTabs.BrowserOf(front)} {string.Join(" | ", BrowserTabs.BrowserOf(front) is null ? [] : look.Parts(front).Tabs.Select(t => t.CachedName))}");
+            Assert.DoesNotContain(after, t => t.StartsWith("Trang b"));
+            Assert.Contains(after, t => t.StartsWith("Trang a")); Assert.Contains(after, t => t.StartsWith("Trang c"));
+            Assert.Contains(after, t => t.StartsWith("Trang z"));
+            Assert.True(engine.NothingHeld);
+        }
+        finally { hook.Invoke(() => hook.Apply(engine.ForceReturn())); foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
+    }
+
+    static unsafe void Mouse(uint flags, int dx, int dy)
+    {
+        var i = new INPUT { Type = INPUT_MOUSE, Mouse = new() { Dx = dx, Dy = dy, Flags = flags } };
+        SendInput(1, &i, sizeof(INPUT));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetThreadDpiAwarenessContext")] static extern nint SetThreadDpi(nint context);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern nint FindWindowEx(nint parent, nint after, string? cls, string? name);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(nint window);
+}

@@ -12,6 +12,10 @@ public interface IInputHook : IDisposable
     void Invoke(Action a);
     /// <summary>Carries out an engine result. Call it only inside <see cref="Invoke"/>.</summary>
     void Apply(EngineResult r);
+    /// <summary>The left button went down on this machine, here. Called on the hook thread: return quickly.</summary>
+    Action<int, int>? LeftDown { get; set; }
+    /// <summary>A drag of a tab left this machine, for the second machine when true. Called on the hook thread.</summary>
+    Action<bool>? TabCarried { get; set; }
 }
 
 /// <summary>
@@ -21,6 +25,8 @@ public interface IInputHook : IDisposable
 public sealed unsafe class InputHook : IInputHook
 {
     const uint LLMHF_INJECTED = 1, LLKHF_EXTENDED = 1, LLKHF_INJECTED = 0x10, LLKHF_UP = 0x80;
+    /// <summary>Marks input made by this class, which must never come back to the engine.</summary>
+    internal const nint Own = 0x6B53_4D44;
     const uint ReinstallMs = 10_000, NudgeMs = 20_000;
     static InputHook? _current;
 
@@ -39,13 +45,16 @@ public sealed unsafe class InputHook : IInputHook
     /// <summary>Given a volume key (VK 0xAD mute, 0xAE down, 0xAF up). True means it was used and Windows must not see it.</summary>
     public Func<ushort, bool>? VolumeKey { get; set; }
 
+    public Action<int, int>? LeftDown { get; set; }
+    public Action<bool>? TabCarried { get; set; }
+
     /// <param name="toLaptop">Sends a message, to the second machine when true.</param>
     /// <exception cref="Win32Exception">Windows refused the hooks.</exception>
     public InputHook(SwitchEngine engine, Action<InputMessage, bool> toLaptop)
     {
         if (Interlocked.CompareExchange(ref _current, this, null) is not null) throw new InvalidOperationException("Only one input hook can run.");
         (_engine, _toLaptop) = (engine, toLaptop);
-        _local = new(() => engine.PcLayout);
+        _local = new(new WindowsInputSink(Own), () => engine.PcLayout);
         using var ready = new ManualResetEventSlim();
         Exception? error = null;
         _thread = new(() => Loop(ready, ref error)) { IsBackground = true, Name = "Input hook", Priority = ThreadPriority.Highest };
@@ -121,6 +130,7 @@ public sealed unsafe class InputHook : IInputHook
         foreach (var m in r.ToLaptop) _toLaptop(m, r.ToSecond);
         // After the callback returns: injecting calls the hooks again.
         if (r.InjectOnPc.Count > 0) Post(() => { foreach (var m in r.InjectOnPc) _local.Apply(m); });
+        if (r.Carried && _engine.Owner == Owner.Laptop) TabCarried?.Invoke(r.ToSecond);
     }
 
     /// <summary>Input that is kept from Windows does not count as activity, and this PC would lock or sleep while its user works on the laptop.</summary>
@@ -152,6 +162,7 @@ public sealed unsafe class InputHook : IInputHook
     {
         // Mouse software often takes over the wheel and makes its own scrolling, which must follow the mouse too.
         bool scrolling = message is 0x20A or 0x20E;
+        if (e.Extra == unchecked((nuint)Own)) return false;
         if ((e.Flags & LLMHF_INJECTED) != 0 && !AcceptInjected && !scrolling) return false;
         short high = (short)(e.MouseData >> 16);
         var x = high == 1 ? MouseButton.X1 : MouseButton.X2;
@@ -172,11 +183,13 @@ public sealed unsafe class InputHook : IInputHook
             _ => EngineResult.Pass,
         };
         Apply(r);
+        if (message == 0x201 && !r.Swallow) LeftDown?.Invoke(e.Point.X, e.Point.Y);
         return Swallowed(r.Swallow);
     }
 
     bool Keyboard(in KBDLLHOOKSTRUCT e)
     {
+        if (e.Extra == unchecked((nuint)Own)) return false;
         if ((e.Flags & LLKHF_INJECTED) != 0 && !AcceptInjected) return false;
         if (e.Vk is >= 0xAD and <= 0xAF && VolumeKey is { } volume)
             return (e.Flags & LLKHF_UP) != 0 ? false : volume((ushort)e.Vk);

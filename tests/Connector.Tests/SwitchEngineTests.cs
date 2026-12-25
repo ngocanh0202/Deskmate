@@ -237,6 +237,76 @@ public class SwitchEngineTests
         var r = Crossed().ForceReturn();
         Assert.Equal(new PointI(0, 540), r.SetPcCursor);
     }
+
+    // ---- Dragging a browser tab
+    const ushort Esc = 0x01;
+    static SwitchEngine Dragging() { var e = New(); e.Button(MouseButton.Left, true); e.TabHeld(); return e; }
+
+    [Fact]
+    public void A_dragged_tab_crosses_after_a_firm_push_and_is_let_go_here()
+    {
+        var e = Dragging();
+        Assert.False(e.MouseMove(-120, 540).Swallow); // dragging a tab to the edge has a meaning in Windows too
+        var r = e.MouseMove(-120, 540);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        Assert.True(r.Carried);
+        Assert.Equal([new KeyMsg(Esc, false, true), new KeyMsg(Esc, false, false), new MouseButtonMsg(MouseButton.Left, false)], r.InjectOnPc);
+        Assert.Equal(new MouseMoveTo(1599, 450), Assert.Single(r.ToLaptop));
+        Assert.Equal(EngineResult.Drop, e.Button(MouseButton.Left, false)); // already let go on the PC, never pressed on the laptop
+        Assert.True(e.NothingHeld);
+    }
+
+    [Fact]
+    public void Moving_back_from_the_edge_starts_the_push_again()
+    {
+        var e = Dragging();
+        e.MouseMove(-150, 540); e.MouseMove(20, 540);
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-150, 540));
+    }
+
+    [Fact]
+    public void A_dragged_tab_comes_back_from_the_laptop()
+    {
+        var e = Crossed();
+        e.MouseMove(e.Park.X - 50, e.Park.Y);
+        e.Button(MouseButton.Left, true); e.TabHeld();
+        e.MouseMove(e.Park.X + 150, e.Park.Y);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        var r = e.MouseMove(e.Park.X + 150, e.Park.Y);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.True(r.Carried);
+        Assert.Equal([new TabCarry(), new KeyMsg(Esc, false, true), new KeyMsg(Esc, false, false), new ReleaseAll()], r.ToLaptop);
+        Assert.Equal(EngineResult.Drop, e.Button(MouseButton.Left, false));
+    }
+
+    [Fact]
+    public void A_tab_is_carried_to_the_second_machine_too()
+    {
+        var e = New(); e.SecondLayout = Second;
+        e.Button(MouseButton.Left, true); e.TabHeld();
+        var r = e.MouseMove(1919 + 300, 540);
+        Assert.True(r.Carried); Assert.True(r.ToSecond);
+    }
+
+    [Fact]
+    public void Only_a_plain_drag_of_a_tab_crosses()
+    {
+        var e = New();
+        e.TabHeld(); // too late: the button is already up
+        e.Button(MouseButton.Left, true);
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+        e.TabHeld(); e.Button(MouseButton.Left, false); e.Button(MouseButton.Left, true);
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540)); // another press, not of a tab
+
+        e = Dragging(); e.Button(MouseButton.Right, true);
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+        e = Dragging(); e.Key(Ctrl, false, true); // Ctrl+Esc would open the Start menu
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+        e = Dragging(); e.ToggleLock();
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+        e = Dragging(); e.Enabled = false;
+        Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+    }
 }
 
 public class SwitchEngineForgetTests

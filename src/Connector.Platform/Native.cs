@@ -79,6 +79,21 @@ internal static unsafe partial class Native
     [LibraryImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetTokenInformation(SafeAccessTokenHandle token, int what, void* data, int length, out int needed);
 
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(uint pid);
+    [LibraryImport("user32.dll")] public static partial nint WindowFromPoint(POINT p);
+    [LibraryImport("user32.dll")] public static partial nint GetAncestor(nint window, uint which);
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")] public static partial int GetClassName(nint window, char* text, int length);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")] public static partial int GetWindowText(nint window, char* text, int length);
+    [LibraryImport("user32.dll")] public static partial nint GetShellWindow();
+    [LibraryImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DuplicateTokenEx(SafeAccessTokenHandle token, uint access, nint attributes, int level, int type, out SafeAccessTokenHandle copy);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct STARTUPINFO { public int Size; public nint Reserved, Desktop, Title; public int X, Y, Width, Height, CharsX, CharsY, Fill, Flags; public short Show, Reserved2; public nint Reserved3, In, Out, Error; }
+    [StructLayout(LayoutKind.Sequential)] public struct PROCESS_INFORMATION { public nint Process, Thread; public uint Pid, Tid; }
+    [LibraryImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CreateProcessWithTokenW(SafeAccessTokenHandle token, uint logon, char* application, char* commandLine, uint flags, nint environment, char* directory, in STARTUPINFO startup, out PROCESS_INFORMATION process);
+    [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseHandle(nint handle);
+
     // ---- Clipboard ----
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial nint CreateWindowEx(uint exStyle, string className, string? name, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
