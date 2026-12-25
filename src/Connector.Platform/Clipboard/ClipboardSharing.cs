@@ -1,0 +1,76 @@
+using Connector.Core;
+using Connector.Platform.Sessions;
+
+namespace Connector.Platform.Clipboard;
+
+public interface IClipboard : IDisposable
+{
+    /// <summary>Another program copied something. Raised on the clipboard's own thread.</summary>
+    event Action? Changed;
+    /// <summary>Null when it holds nothing that can be shared, or its owner asked for it to be left alone.</summary>
+    ClipboardContent? Read();
+    /// <summary>Does not raise <see cref="Changed"/>.</summary>
+    void Write(ClipboardContent content);
+}
+
+/// <summary>Keeps the clipboards of connected machines the same. The PC also passes content on between two machines beside it.</summary>
+public sealed class ClipboardSharing : IDisposable
+{
+    readonly Session[] _sessions;
+    readonly SettingsService _settings;
+    readonly IClipboard _clipboard;
+    readonly List<Action> _unsubscribe = [];
+    readonly Lock _gate = new();
+    ClipboardContent? _last;
+
+    public ClipboardSharing(Session session, IClipboard clipboard, Session? second = null)
+    {
+        (_settings, _clipboard) = (session.Settings, clipboard);
+        _sessions = second is null ? [session] : [session, second];
+        _clipboard.Changed += OnCopied;
+        foreach (var s in _sessions)
+        {
+            var receiver = new ClipboardPacking.Receiver();
+            void Got(ControlMessage m) { if (receiver.Add(m) is { } c) OnReceived(s, c); }
+            s.Message += Got;
+            _unsubscribe.Add(() => s.Message -= Got);
+        }
+    }
+
+    void OnCopied()
+    {
+        if (!_settings.Current.ShareClipboard || _sessions.All(s => s.State != LinkState.Connected)) return;
+        if (_clipboard.Read() is { } c && IsNew(c)) SendTo(_sessions, c);
+    }
+
+    void OnReceived(Session from, ClipboardContent c)
+    {
+        if (!_settings.Current.ShareClipboard || !IsNew(c)) return;
+        _clipboard.Write(c);
+        SendTo(_sessions.Where(s => s != from), c);
+    }
+
+    /// <summary>Some programs copy the same thing several times in a row.</summary>
+    bool IsNew(ClipboardContent c)
+    {
+        lock (_gate)
+        {
+            if (c.Same(_last)) return false;
+            _last = c;
+            return true;
+        }
+    }
+
+    static void SendTo(IEnumerable<Session> sessions, ClipboardContent c)
+    {
+        var to = sessions.Where(s => s.State == LinkState.Connected).ToArray();
+        if (to.Length > 0 && ClipboardPacking.Pack(c) is { } messages) foreach (var s in to) s.SendBulk(messages);
+    }
+
+    public void Dispose()
+    {
+        _clipboard.Changed -= OnCopied;
+        foreach (var u in _unsubscribe) u();
+        _clipboard.Dispose();
+    }
+}

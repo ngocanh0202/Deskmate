@@ -20,6 +20,8 @@ public sealed record AppSettings
     [JsonPropertyName("LaptopVolume")] public int OtherVolume { get; init; } = 100;
     /// <summary>While playing the other machine's sound here: less delay rather than fewer dropouts.</summary>
     public bool LowDelay { get; init; }
+    /// <summary>What is copied on this machine can be pasted on the others, and the other way round.</summary>
+    public bool ShareClipboard { get; init; } = true;
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

@@ -17,6 +17,7 @@ public sealed class ControlChannel : IAsyncDisposable
     readonly CancellationTokenSource _stop = new();
     readonly Lock _gate = new();
     List<ControlMessage> _queue = [];
+    Queue<ControlMessage> _bulk = [];
     readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     int _closed;
 
@@ -49,6 +50,14 @@ public sealed class ControlChannel : IAsyncDisposable
         _wake.Writer.TryWrite(true);
     }
 
+    /// <summary>Queues something large that waits whenever anything else is to be sent. It takes the place of what is left of the one before.</summary>
+    public void SendBulk(IEnumerable<ControlMessage> messages)
+    {
+        var bulk = new Queue<ControlMessage>(messages);
+        lock (_gate) _bulk = bulk;
+        _wake.Writer.TryWrite(true);
+    }
+
     async Task ReadLoop()
     {
         try
@@ -71,7 +80,12 @@ public sealed class ControlChannel : IAsyncDisposable
             {
                 _wake.Reader.TryRead(out _);
                 List<ControlMessage> batch;
-                lock (_gate) { batch = _queue; _queue = []; }
+                lock (_gate)
+                {
+                    batch = _queue; _queue = [];
+                    if (_bulk.TryDequeue(out var part)) batch.Add(part);
+                    if (_bulk.Count > 0) _wake.Writer.TryWrite(true);
+                }
                 if (batch.Count == 0) continue;
                 byte[] bytes = [.. batch.SelectMany(MessageCodec.Encode)];
                 await _link.Stream.WriteAsync(bytes, _stop.Token).ConfigureAwait(false);

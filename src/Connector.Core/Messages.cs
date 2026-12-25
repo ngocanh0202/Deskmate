@@ -1,5 +1,6 @@
 namespace Connector.Core;
 
+public enum ClipboardKind : byte { Text, Image }
 public enum MouseButton : byte { Left, Right, Middle, X1, X2 }
 
 public abstract record ControlMessage;
@@ -14,6 +15,9 @@ public sealed record AdminWindowActive(bool Active) : ControlMessage;
 public sealed record AudioStart(byte[] Key) : ControlMessage;
 public sealed record AudioStop : ControlMessage;
 public sealed record Ping : ControlMessage;
+/// <summary>Something was copied: this many packed bytes follow in <see cref="ClipboardPart"/>s. It replaces one that is not complete yet.</summary>
+public sealed record ClipboardStart(ClipboardKind Kind, int Length) : ControlMessage;
+public sealed record ClipboardPart(byte[] Data) : ControlMessage;
 public sealed record PairCommit(byte[] Hash) : ControlMessage;
 public sealed record PairNonce(byte[] Nonce) : ControlMessage;
 public sealed record PairConfirm(bool Accepted) : ControlMessage;

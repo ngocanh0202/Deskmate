@@ -72,6 +72,9 @@ public abstract class Session : IAsyncDisposable
     /// <summary>Does nothing while disconnected.</summary>
     public void Send(ControlMessage m) { lock (_gate) _channel?.Send(m); }
 
+    /// <summary>For something large: see <see cref="ControlChannel.SendBulk"/>.</summary>
+    public void SendBulk(IEnumerable<ControlMessage> messages) { lock (_gate) _channel?.SendBulk(messages); }
+
     protected void RaiseChanged() => Changed?.Invoke();
     protected virtual void OnLinkUp() { }
     protected virtual bool Handle(ControlMessage m) => false;

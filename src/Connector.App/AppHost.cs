@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Connector.Core;
 using Connector.Platform.Audio;
+using Connector.Platform.Clipboard;
 using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Os;
@@ -45,6 +46,7 @@ public sealed class AppHost
     public SoundPlayer? Player { get; private set; }
     public ViewModels.VirtualSpeakerViewModel VirtualSpeaker { get; }
     LaptopInput? _laptopInput;
+    ClipboardSharing? _clipboard;
     bool _watchdog;
     public Session? Session => (Session?)Pc ?? Laptop;
     /// <summary>Why the session could not start, for the user. Null when all is well.</summary>
@@ -133,6 +135,7 @@ public sealed class AppHost
             Sender = new(session, Pc2);
             Sender.Silencing += StartWatchdog;
             Player = new(session, Sender.OtherStarts, Pc2);
+            _clipboard = new(session, new WindowsClipboard(), Pc2);
             if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;
         }
         if (Input is { } input) input.Changed += Status;
@@ -149,6 +152,7 @@ public sealed class AppHost
         Sender?.Dispose(); Sender = null;
         Player?.Dispose(); Player = null;
         _laptopInput?.Dispose(); _laptopInput = null;
+        _clipboard?.Dispose(); _clipboard = null;
         Session?.DisposeAsync().AsTask().Wait();
         Pc2?.DisposeAsync().AsTask().Wait();
         Pc = null; Pc2 = null; Laptop = null;

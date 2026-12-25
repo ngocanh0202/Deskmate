@@ -75,6 +75,7 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>-1 comes from the control while it is being built or taken down.</summary>
     public int ThemeIndex { get => (int)S.Theme; set { if (value >= 0) Settings.Update(s => s with { Theme = (AppTheme)value }); } }
+    public bool ShareClipboard { get => S.ShareClipboard; set => Settings.Update(s => s with { ShareClipboard = value }); }
     public bool StartWithWindows { get => S.StartWithWindows; set => Settings.Update(s => s with { StartWithWindows = value }); }
     public bool CanRunElevated => Elevation.UserCanElevate || Elevation.IsElevated;
     public bool RunElevated

@@ -11,6 +11,8 @@ public sealed class SoundPlayer : IDisposable
     readonly List<Action> _unsubscribe = [];
     readonly Func<Session, Session?, bool> _otherStarts;
     readonly bool _play;
+    /// <summary>Two machines may ask at the same moment, on two threads. One must be playing before the other is judged.</summary>
+    readonly Lock _deciding = new();
     readonly Lock _gate = new();
     AudioReceiver? _receiver;
     Session? _from;
@@ -39,9 +41,15 @@ public sealed class SoundPlayer : IDisposable
     {
         if (m is AudioStop) Stop(session);
         if (m is not AudioStart start || session.PeerAddress is not { } from) return;
+        lock (_deciding) if (!Begin(session, start, from)) return;
+        Changed?.Invoke();
+    }
+
+    bool Begin(Session session, AudioStart start, System.Net.IPAddress from)
+    {
         Session? playing;
         lock (_gate) playing = _from;
-        if (!_otherStarts(session, playing)) return;
+        if (!_otherStarts(session, playing)) return false;
         lock (_gate)
         {
             _receiver?.Dispose();
@@ -49,7 +57,7 @@ public sealed class SoundPlayer : IDisposable
             try { _receiver = new(session.Ports.Audio, start.Key, from, _play) { LowDelay = _settings.Current.LowDelay }; _from = session; }
             catch (SocketException) { } // another program has the port
         }
-        Changed?.Invoke();
+        return true;
     }
 
     void OnSettings() { lock (_gate) if (_receiver is not null) _receiver.LowDelay = _settings.Current.LowDelay; }

@@ -13,6 +13,7 @@ public class MessageCodecTests
         new PairCommit(B32), new PairNonce(B32), new PairConfirm(true),
         new MouseMoveTo(-5, 70000), new MouseButtonMsg(MouseButton.X2, true), new MouseWheel(-120, true),
         new KeyMsg(0x1D, true, false), new ReleaseAll(),
+        new ClipboardStart(ClipboardKind.Image, 123456), new ClipboardPart([1, 2, 3]),
     ];
 
     static ControlMessage RoundTrip(ControlMessage m) => MessageCodec.Decode(MessageCodec.Encode(m).AsSpan(2));

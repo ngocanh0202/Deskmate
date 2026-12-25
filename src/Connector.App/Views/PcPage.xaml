@@ -63,6 +63,11 @@
       </StackPanel>
       <views:SoundCard/>
       <StackPanel Style="{StaticResource Card}">
+        <TextBlock Text="Sao chép và dán" Style="{StaticResource CardTitle}"/>
+        <ToggleSwitch Header="Dùng chung clipboard" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.ShareClipboard, Mode=TwoWay}"/>
+        <TextBlock Text="Sao chép chữ hoặc ảnh ở máy này rồi dán ở máy kia, và ngược lại. Mật khẩu mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi." Style="{StaticResource Hint}"/>
+      </StackPanel>
+      <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Thiết bị" Style="{StaticResource CardTitle}"/>
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>

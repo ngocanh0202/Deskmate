@@ -6,7 +6,7 @@ namespace Connector.Core;
 /// <summary>Frame: u16 LE body length, u8 type, body. The type byte is not counted in the length.</summary>
 public static class MessageCodec
 {
-    public const int ProtocolVersion = 2;
+    public const int ProtocolVersion = 3;
     public const int MaxFrame = 16 * 1024;
     const int MaxMonitors = 64, MaxCoordinate = 1_000_000;
 
@@ -16,6 +16,7 @@ public static class MessageCodec
     {
         Hello = 1, Layout, Devices, ControlAllowed, AdminWindowActive, AudioStart, AudioStop, Ping,
         PairCommit, PairNonce, PairConfirm, MouseMoveTo, MouseButton, MouseWheel, Key, ReleaseAll,
+        ClipboardStart, ClipboardPart,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -55,6 +56,8 @@ public static class MessageCodec
             case MouseWheel v: w.Write(v.Delta); w.Write(v.Horizontal); return T.MouseWheel;
             case KeyMsg k: w.Write(k.Scan); w.Write(k.Extended); w.Write(k.Down); return T.Key;
             case ReleaseAll: return T.ReleaseAll;
+            case ClipboardStart c: w.Write((byte)c.Kind); w.Write(c.Length); return T.ClipboardStart;
+            case ClipboardPart c: w.Write((ushort)c.Data.Length); w.Write(c.Data); return T.ClipboardPart;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -89,6 +92,8 @@ public static class MessageCodec
             T.MouseWheel => new MouseWheel(r.I32(), r.Bool()),
             T.Key => new KeyMsg(r.U16(), r.Bool(), r.Bool()),
             T.ReleaseAll => new ReleaseAll(),
+            T.ClipboardStart => ReadClipboardStart(ref r),
+            T.ClipboardPart => new ClipboardPart(r.Bytes(r.U16()).ToArray()),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();
@@ -99,6 +104,12 @@ public static class MessageCodec
     {
         var b = (MouseButton)r.U8();
         return b <= MouseButton.X2 ? b : throw new InvalidDataException("Unknown mouse button.");
+    }
+
+    static ClipboardStart ReadClipboardStart(ref Reader r)
+    {
+        var m = new ClipboardStart((ClipboardKind)r.U8(), r.I32());
+        return m.Kind <= ClipboardKind.Image && m.Length is > 0 and <= ClipboardPacking.MaxPacked ? m : throw new InvalidDataException("Bad clipboard.");
     }
 
     static LayoutMsg ReadLayout(ref Reader r)
