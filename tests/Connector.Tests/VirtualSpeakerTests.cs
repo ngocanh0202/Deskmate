@@ -41,19 +41,44 @@ public sealed class VirtualSpeakerTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_dir));
     }
 
+    /// <summary>VAC Lite's setup opens its files with sharing off, so it fails if we keep any of them open.</summary>
     [Fact]
-    public void Unpacked_files_cannot_be_changed_before_the_setup_reads_them()
+    public void The_setup_has_its_files_to_itself()
     {
-        var bytes = Zip();
-        Directory.CreateDirectory(_dir);
-        var zip = Path.Combine(_dir, "p.zip");
-        File.WriteAllBytes(zip, bytes);
-        var held = new List<FileStream>();
-        var setup = new VirtualSpeaker(new Site(bytes), _dir, CableDriver.VbCable with { Sha256 = Convert.ToHexString(SHA256.HashData(bytes)) }).Unpack(zip, Path.Combine(_dir, "files"), held);
+        var zip = Path.Combine(Directory.CreateDirectory(_dir).FullName, "p.zip");
+        File.WriteAllBytes(zip, Zip());
+        var setup = VirtualSpeaker.Unpack(zip, Path.Combine(_dir, "files"), CableDriver.VbCable with { Sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(zip))) });
         Assert.Equal("not a program: VBCABLE_Setup_x64.exe", File.ReadAllText(setup));
-        Assert.Throws<IOException>(() => File.WriteAllText(setup, "changed"));
-        Assert.Throws<IOException>(() => File.Delete(Path.Combine(_dir, "files", "driver.sys")));
-        held.ForEach(f => f.Dispose());
+        foreach (var f in Directory.GetFiles(_dir, "*", SearchOption.AllDirectories)) using (File.Open(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+    }
+
+    [Theory, MemberData(nameof(Drivers))]
+    public void The_admin_copy_refuses_a_package_changed_after_the_download(CableDriver driver)
+    {
+        var zip = Path.Combine(Directory.CreateDirectory(_dir).FullName, "p.zip");
+        File.WriteAllBytes(zip, Zip());
+        Assert.Throws<DownloadException>(() => VirtualSpeaker.Unpack(zip, Path.Combine(_dir, "files"), driver));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "files")));
+    }
+
+    [Fact]
+    public void The_admin_copy_knows_only_our_two_drivers()
+    {
+        Assert.Same(CableDriver.VbCable, CableDriver.Named("VbCable"));
+        Assert.Same(CableDriver.VacLite, CableDriver.Named("VacLite"));
+        Assert.Null(CableDriver.Named("Other"));
+        Assert.Equal(["VbCable", "VacLite"], [CableDriver.VbCable.Name, CableDriver.VacLite.Name]);
+    }
+
+    /// <summary>The whole way a user takes, with the real app as the admin copy. install-vac.ps1 presses the buttons.</summary>
+    [Fact(Explicit = true)]
+    public async Task The_app_opens_the_setup_of_the_second_cable()
+    {
+        var app = Environment.GetEnvironmentVariable("DESKMATE_EXE")!;
+        Assert.True(await new VirtualSpeaker(new HttpClientHandler(), _dir, CableDriver.VacLite, app).OpenSetupAsync(_ => { }, Ct));
+        Assert.True(CableDriver.VacLite.IsInstalled);
+        Assert.Empty(Directory.GetFileSystemEntries(_dir));
+        Assert.Empty(Directory.GetDirectories(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), VirtualSpeaker.AdminFolder + "*"));
     }
 
     /// <summary>For a machine without speakers where VB-CABLE was just installed. GitHub runs it; see virtual-speaker.yml.</summary>

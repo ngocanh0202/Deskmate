@@ -20,6 +20,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build tests/Connector.Tests
+      - run: dotnet build src/Connector.App
       - name: Install VB-CABLE
         shell: pwsh
         run: |

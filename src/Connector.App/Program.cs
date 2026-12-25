@@ -68,6 +68,8 @@ public static class Program
             return 0;
         }
 
+        if (Array.IndexOf(args, VirtualSpeaker.Argument) is >= 0 and var c && c + 2 < args.Length) return VirtualSpeaker.RunSetup(args[c + 1], args[c + 2]);
+
         var id = "Deskmate-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataDirectory.ToLowerInvariant())))[..16];
         // Open to this user by name: an admin copy's objects would otherwise be closed to a normal second launch.
         var me = WindowsIdentity.GetCurrent().User!;

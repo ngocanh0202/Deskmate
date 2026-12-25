@@ -17,6 +17,10 @@ public sealed record CableDriver(string Package, string Sha256, string SetupName
     public static readonly CableDriver VacLite = new("https://software.muzychenko.net/freeware/vac471lite.zip",
         "1ED42A7E763BF6237438FB62191AE88B2922F014B37658B29D7801D72C9D5357", "setup64.exe", "{83ed7f0e-2028-4956-b0b4-39c76fdaef1d}", "-u");
 
+    /// <summary>What the admin copy of the app is told, so that it looks up the checksum itself.</summary>
+    public string Name => this == VbCable ? nameof(VbCable) : nameof(VacLite);
+    public static CableDriver? Named(string name) => name switch { nameof(VbCable) => VbCable, nameof(VacLite) => VacLite, _ => null };
+
     /// <summary>The program an earlier installation left for removing it, or null. Only an admin can write that entry.</summary>
     internal string? Uninstaller()
     {
@@ -36,8 +40,12 @@ public sealed record CableDriver(string Package, string Sha256, string SetupName
 /// Speakers that exist only in software. A machine without speakers needs one,
 /// because Windows plays nothing, so there is nothing to send, when it has nowhere to play.
 /// </summary>
-public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, CableDriver driver)
+public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, CableDriver driver, string? app = null)
 {
+    /// <summary>Starts this app as admin for <see cref="RunSetup"/>, followed by the driver's name and the package.</summary>
+    public const string Argument = "--cable-setup";
+    internal const string AdminFolder = "Deskmate setup ";
+
     readonly HttpClient _client = new(http) { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "Deskmate" } } };
 
     /// <summary>Whether a speaker with this name is a virtual one, which nobody can hear.</summary>
@@ -65,44 +73,49 @@ public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, Ca
     /// <exception cref="DownloadException"/>
     public async Task<bool> OpenSetupAsync(Action<double> progress, CancellationToken ct)
     {
-        // A new folder each time, so nothing can be waiting in it.
         var work = Path.Combine(directory, Guid.NewGuid().ToString("N"));
-        var held = new List<FileStream>();
         try
         {
             var zip = Path.Combine(work, "package.zip");
             await VerifiedDownload.GetAsync(_client, driver.Package, driver.Sha256, zip, TimeSpan.FromSeconds(30), progress, ct).ConfigureAwait(false);
-            var setup = Unpack(zip, Path.Combine(work, "files"), held);
-            return await RunAsync(setup, null, ct).ConfigureAwait(false);
+            var start = new ProcessStartInfo(app ?? Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" };
+            foreach (var a in (string[])[Argument, driver.Name, zip]) start.ArgumentList.Add(a);
+            using var p = Process.Start(start) ?? throw new DownloadException("The setup did not start.");
+            await p.WaitForExitAsync(ct).ConfigureAwait(false);
+            return p.ExitCode == 0 ? true : throw new DownloadException("The package cannot be opened.");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { throw new DownloadException("The package cannot be opened.", e); }
-        finally
-        {
-            held.ForEach(f => f.Dispose());
-            try { Directory.Delete(work, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
+        catch (Win32Exception) { return false; }
+        finally { Delete(work); }
     }
 
-    /// <summary>Unpacks and leaves every file open, checked and locked against changes, until the admin setup has read them.</summary>
-    internal string Unpack(string zip, string to, List<FileStream> held)
+    /// <summary>
+    /// The admin copy's part: unpacks where only an admin can write, so that no other program can change what then runs as admin,
+    /// and shows the setup until it closes. Keeping the files open instead would stop a setup that wants them for itself.
+    /// </summary>
+    /// <returns>The exit code: 0 once the setup was shown.</returns>
+    public static int RunSetup(string name, string zip)
     {
-        var package = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read);
-        held.Add(package);
+        if (!Elevation.IsElevated || CableDriver.Named(name) is not { } driver) return 1;
+        var work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminFolder + Guid.NewGuid().ToString("N"));
+        try { return RunAsync(Unpack(zip, work, driver), null, CancellationToken.None).GetAwaiter().GetResult() ? 0 : 1; }
+        catch (Exception e) when (e is DownloadException or IOException or UnauthorizedAccessException or InvalidDataException) { return 1; }
+        finally { Delete(work); }
+    }
+
+    /// <summary>Checks and unpacks the same bytes, so a change to the file in between does nothing.</summary>
+    internal static string Unpack(string zip, string to, CableDriver driver)
+    {
+        using var package = new MemoryStream(File.ReadAllBytes(zip));
         if (!VerifiedDownload.Matches(package, driver.Sha256)) throw new DownloadException("The package was changed after the download.");
         package.Position = 0;
-        using var archive = new ZipArchive(package, ZipArchiveMode.Read, leaveOpen: true);
+        using var archive = new ZipArchive(package, ZipArchiveMode.Read);
         archive.ExtractToDirectory(to);
-        foreach (var entry in archive.Entries.Where(e => e.Name.Length > 0))
-        {
-            var file = new FileStream(Path.Combine(to, entry.FullName), FileMode.Open, FileAccess.Read, FileShare.Read);
-            held.Add(file);
-            using var original = entry.Open();
-            using var expected = new MemoryStream();
-            original.CopyTo(expected);
-            if (!VerifiedDownload.Matches(file, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expected.ToArray()))))
-                throw new DownloadException("The package was changed while unpacking.");
-        }
         return Path.Combine(to, driver.SetupName);
+    }
+
+    static void Delete(string folder)
+    {
+        try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     static async Task<bool> RunAsync(string setup, string? arguments, CancellationToken ct)
