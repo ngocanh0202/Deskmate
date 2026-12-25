@@ -90,6 +90,8 @@ public sealed class SoundSender : IDisposable
             if (!sending || from != target) Silence(from); // the target hears our own AudioStart
             return false;
         }
+        // Our own sound waits for a machine that is not here yet. Until then this one may play; its start must not undo the user's choice.
+        if (together && sending && from != target && target.PeerDevices is null) return true;
         foreach (var s in _sessions) if (s != from) Silence(s);
         if (sending) _settings.Update(s => s with { SoundTarget = SoundTarget.Here });
         return true;

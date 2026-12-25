@@ -148,9 +148,11 @@ public sealed unsafe class InputHook : IInputHook
         return CallNextHookEx(0, code, message, data);
     }
 
-    bool Mouse(uint message, in MSLLHOOKSTRUCT e)
+    internal bool Mouse(uint message, in MSLLHOOKSTRUCT e)
     {
-        if ((e.Flags & LLMHF_INJECTED) != 0 && !AcceptInjected) return false;
+        // Mouse software often takes over the wheel and makes its own scrolling, which must follow the mouse too.
+        bool scrolling = message is 0x20A or 0x20E;
+        if ((e.Flags & LLMHF_INJECTED) != 0 && !AcceptInjected && !scrolling) return false;
         short high = (short)(e.MouseData >> 16);
         var x = high == 1 ? MouseButton.X1 : MouseButton.X2;
         var r = message switch

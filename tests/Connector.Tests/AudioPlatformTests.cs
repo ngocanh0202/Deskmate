@@ -348,4 +348,20 @@ public sealed class SharedAudioTests : SessionTestBase
         await Task.Delay(1000, Ct);
         Assert.True(pcIn.IsReceiving && aOut.IsSending != bOut.IsSending);
     }, () => { foreach (var s in new[] { _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
+
+    [Fact]
+    public async Task The_pcs_choice_survives_the_third_machine_arriving_first()
+    {
+        PairDirectly(); AddThird();
+        foreach (var s in new[] { _pcSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other });
+        using var pcOut = new SoundSender(_pc, _mute, _capture, _pc2);
+        using var bOut = new SoundSender(_third, new NoMute(), new FakeCapture());
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false, _pc2);
+        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, play: false);
+        _third.Start(); _pc.Start(); _pc2.Start();
+        await Until(() => bOut.IsSending && pcIn.IsReceiving); // nobody else is there, so it plays
+        Assert.Equal(SoundTarget.Other, _pcSettings.Current.SoundTarget);
+        _laptop.Start();
+        await Until(() => pcOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving);
+    }
 }

@@ -27,6 +27,10 @@ public class RealHookTests
             Assert.Equal(10, sent.Skip(n).Count(m => m is MouseMoveTo));
             GetCursorPos(out parked);
             Assert.Equal((engine.Park.X, engine.Park.Y), (parked.X, parked.Y));
+            var wheel = new INPUT { Type = INPUT_MOUSE, Mouse = new() { Data = -120, Flags = MOUSEEVENTF_WHEEL } };
+            SendInput(1, &wheel, sizeof(INPUT));
+            Thread.Sleep(50);
+            Assert.Contains(new MouseWheel(-120, false), sent);
             var key = new INPUT { Type = INPUT_KEYBOARD, Keyboard = new() { Vk = 0x87, Scan = 0x76 } }; // F24
             SendInput(1, &key, sizeof(INPUT));
             Thread.Sleep(50);
@@ -64,6 +68,25 @@ public class HarmlessHookTests
             Assert.NotEqual(before.Mouse, after.Mouse); Assert.NotEqual(before.Keyboard, after.Keyboard);
             Assert.NotEqual(0, after.Mouse); Assert.NotEqual(0, after.Keyboard);
         });
+    }
+
+    [Fact]
+    public void Scrolling_made_by_mouse_software_goes_to_the_machine_in_use()
+    {
+        var sent = new List<InputMessage>();
+        var engine = new SwitchEngine(new([new(0, 0, 1920, 1080)])) { LaptopLayout = new([new(0, 0, 1600, 900)]), Enabled = true };
+        using var hook = new InputHook(engine, (m, _) => sent.Add(m));
+        hook.Invoke(() =>
+        {
+            const uint injected = 1, wheel = 0x20A, move = 0x200;
+            var down = new MSLLHOOKSTRUCT { MouseData = unchecked((uint)(-120 << 16)), Flags = injected };
+            Assert.False(hook.Mouse(wheel, down)); // this machine is in use: Windows scrolls here
+            engine.MouseMove(-1, 500);
+            Assert.True(hook.Mouse(wheel, down));
+            Assert.False(hook.Mouse(move, new() { Flags = injected })); // anything else made by programs stays here
+            engine.ForceReturn(); engine.Enabled = false;
+        });
+        Assert.Equal([new MouseWheel(-120, false)], sent);
     }
 
     [Fact(Explicit = true)] // needs a normal, unlocked desktop
