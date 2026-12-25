@@ -47,7 +47,7 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
             nint window = GetAncestor(WindowFromPoint(new() { X = p.X, Y = p.Y }), 2);
             if (BrowserOf(window) is not { } browser || IsPrivate(Title(window))) return null;
             var a = Automation();
-            if (IsPrivate(a.ElementFromHandle(window).CurrentName ?? "")) return null; // Chrome says so only here
+            if (IsMarkedPrivate(window)) return null;
             var under = a.ElementFromPointBuildCache(new tagPOINT { x = p.X, y = p.Y }, _basics);
             if (under.CachedControlType is not TypeTabItem and not TypeButton) under = a.ControlViewWalker.GetParentElementBuildCache(under, _basics);
             // Web pages can have things called tabs too, but those are inside the page and not among the parts.
@@ -69,6 +69,19 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
         catch (Exception e) when (IsGone(e)) { }
         return null;
     }
+
+    /// <summary>Chrome leaves its "(Incognito)", in the user's language, out of the window's title and only tells screen readers, one level down.</summary>
+    internal bool IsMarkedPrivate(nint window)
+    {
+        var root = Automation().ElementFromHandle(window);
+        string title = root.CurrentName ?? "";
+        var parts = root.FindAllBuildCache(TreeScope.TreeScope_Children, _any, _basics);
+        for (int i = 0; i < parts.Length; i++)
+            if (parts.GetElement(i).CachedName is { Length: > 0 } name && (IsPrivate(name) || AddsRemark(title, name))) return true;
+        return IsPrivate(title);
+    }
+
+    internal static bool AddsRemark(string title, string name) => title.Length > 0 && name.StartsWith(title + " (", StringComparison.Ordinal);
 
     /// <summary>The address of a web page if it belongs to that tab.</summary>
     static string? Address(IUIAutomationElement page, string tab) =>

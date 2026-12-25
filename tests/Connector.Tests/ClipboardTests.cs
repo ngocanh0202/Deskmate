@@ -126,13 +126,16 @@ public sealed class ClipboardSharingTests : SessionTestBase
     {
         PairDirectly();
         var order = new List<ControlMessage>();
-        _laptop.Message += m => { lock (order) order.Add(m); };
+        _laptop.Message += m =>
+        {
+            int n; lock (order) { order.Add(m); n = order.Count; }
+            if (n == 5) _pc.Send(new KeyMsg(0x1E, false, true)); // at once: a fast machine sends the whole picture in a moment
+        };
         _laptop.Start(); _pc.Start(); await Until(() => BothConnected);
         var rng = new Random(1);
         _pc.SendBulk(ClipboardPacking.Pack(new(ClipboardKind.Image, ClipboardPackingTests.Dib(1500, 1000, _ => (byte)rng.Next(256))))!);
-        await Until(() => { lock (order) return order.Count > 5; });
-        _pc.Send(new KeyMsg(0x1E, false, true));
         await Until(() => { lock (order) return order.OfType<ClipboardPart>().Sum(p => p.Data.Length) >= order.OfType<ClipboardStart>().Single().Length; });
+        lock (order) Assert.InRange(order.FindIndex(m => m is KeyMsg), 0, int.MaxValue);
         lock (order) Assert.True(order.FindIndex(m => m is KeyMsg) < order.Count - 50, "The key waited for the picture.");
     }
 }

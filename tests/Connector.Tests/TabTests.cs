@@ -150,6 +150,14 @@ public class BrowserTabTextTests
     [InlineData("Docs", "Mail", false), InlineData("Docs", "", false), InlineData("Docsify", "Docs", false)]
     public void Knows_which_page_belongs_to_a_tab(string tab, string page, bool same) => Assert.Equal(same, BrowserTabs.Belongs(tab, page));
 
+    [Fact]
+    public void A_remark_after_the_title_means_a_private_window_in_any_language()
+    {
+        Assert.True(BrowserTabs.AddsRemark("Example - Brave", "Example - Brave (Privé)"));
+        Assert.False(BrowserTabs.AddsRemark("Example - Google Chrome", "Example - Google Chrome"));
+        Assert.False(BrowserTabs.AddsRemark("Example - Google Chrome", "Example - Google Chrome - Ánh"));
+    }
+
     [Theory]
     [InlineData("Example - Google Chrome (Incognito)", true), InlineData("Example - Google Chrome (Ẩn danh)", true), InlineData("Example - Google Chrome (Navigation privée)", true), InlineData("Chrome (web browser) - Google Chrome", false), InlineData("Example - [InPrivate] - Microsoft Edge", true)]
     [InlineData("Example — Mozilla Firefox Private Browsing", true), InlineData("Example - Microsoft Edge", false)]

@@ -81,7 +81,8 @@ public sealed class RealBrowserTests : SessionTestBase
             Say($"{browser} [{BrowserTabs.Title(w)}] under: {under.CurrentControlType} {under.CurrentName}, same: {tabs.FindIndex(t => a.CompareElements(t, under) != 0)}");
             foreach (var d in pages) Say($"   page [{d.CachedName}] {(d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue}");
         }
-        var since = Stopwatch.StartNew(); Say($"{browser} found {look.At(start, look.Front, () => true)} in {since.ElapsedMilliseconds} ms");
+        var since = Stopwatch.StartNew(); Assert.All(Windows(browser), w => Assert.False(look.IsMarkedPrivate(w)));
+        Say($"{browser} found {look.At(start, look.Front, () => true)} in {since.ElapsedMilliseconds} ms");
         SetCursorPos(start.X, start.Y + 300); await Task.Delay(800, Ct); // or the next press is a double click
 
         PairDirectly();
@@ -119,12 +120,12 @@ public sealed class RealBrowserTests : SessionTestBase
         finally { hook.Invoke(() => hook.Apply(engine.ForceReturn())); foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
     }
 
-    [Theory(Explicit = true), InlineData("msedge", "--inprivate"), InlineData("chrome", "--incognito"), InlineData("firefox", "-private-window")]
+    [Theory(Explicit = true), InlineData("msedge", "--inprivate"), InlineData("chrome", "--incognito"), InlineData("chrome", "--incognito --lang=vi"), InlineData("firefox", "-private-window")]
     public async Task A_private_tab_is_left_alone(string browser, string option)
     {
         SetThreadDpi(-4);
         string[] first = browser == "firefox" ? [] : ["--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
-        Process.Start(new ProcessStartInfo(BrowserTabs.ProgramPath(browser)!, (string[])[.. first, option, Serve() + "p.html"]));
+        Process.Start(new ProcessStartInfo(BrowserTabs.ProgramPath(browser)!, (string[])[.. first, .. option.Split(' '), Serve() + "p.html"]));
         var look = new BrowserTabs();
         try
         {
@@ -142,7 +143,7 @@ public sealed class RealBrowserTests : SessionTestBase
             }, TimeSpan.FromSeconds(30));
             Say($"{browser} private: [{BrowserTabs.Title(w)}] [{look.Automation().ElementFromHandle(w).CurrentName}]");
             await Until(() => { try { return look.Parts(w).Pages.Any(d => (d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue?.EndsWith("p.html") == true); } catch (System.Runtime.InteropServices.COMException) { return false; } });
-            Assert.True(BrowserTabs.IsPrivate(BrowserTabs.Title(w)) || BrowserTabs.IsPrivate(look.Automation().ElementFromHandle(w).CurrentName));
+            Assert.True(BrowserTabs.IsPrivate(BrowserTabs.Title(w)) || look.IsMarkedPrivate(w));
             Assert.Null(look.At(new(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2), look.Front, () => true));
         }
         finally { foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
