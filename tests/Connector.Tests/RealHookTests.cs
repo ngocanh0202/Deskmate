@@ -45,3 +45,40 @@ public class RealHookTests
 
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetThreadDpiAwarenessContext")] static extern nint SetThreadDpi(nint context);
 }
+
+/// <summary>These touch real Windows input but never hold anything back or move the cursor.</summary>
+public class HarmlessHookTests
+{
+    [Fact]
+    public void Hooks_are_renewed_even_while_the_laptop_has_input()
+    {
+        var engine = new SwitchEngine(new([new(0, 0, 1920, 1080)])) { LaptopLayout = new([new(0, 0, 1600, 900)]), Enabled = true };
+        using var hook = new InputHook(engine, _ => { });
+        hook.Invoke(() => // real input waits these few milliseconds, so it never meets the crossed engine
+        {
+            engine.MouseMove(-1, 500);
+            var before = hook.Handles;
+            hook.Reinstall();
+            var after = hook.Handles;
+            engine.ForceReturn(); engine.Enabled = false;
+            Assert.NotEqual(before.Mouse, after.Mouse); Assert.NotEqual(before.Keyboard, after.Keyboard);
+            Assert.NotEqual(0, after.Mouse); Assert.NotEqual(0, after.Keyboard);
+        });
+    }
+
+    [Fact(Explicit = true)] // needs a normal, unlocked desktop
+    public void A_nudge_resets_the_idle_time()
+    {
+        var info = new LastInput { Size = 8 };
+        GetLastInputInfo(ref info);
+        uint before = info.Time;
+        Thread.Sleep(100);
+        new InputInjector(() => new([new(0, 0, 1920, 1080)])).Nudge();
+        Thread.Sleep(50);
+        GetLastInputInfo(ref info);
+        Assert.InRange(info.Time - before, 90u, uint.MaxValue / 2);
+    }
+
+    struct LastInput { public uint Size, Time; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+}

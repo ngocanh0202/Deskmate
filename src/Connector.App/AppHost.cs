@@ -69,7 +69,8 @@ public sealed class AppHost
         var wanted = (Settings.Current.StartWithWindows, Settings.Current.RunElevated && Elevation.IsElevated);
         if (wanted == _autoStart || (_autoStart is null && !wanted.StartWithWindows)) { _autoStart ??= wanted; return; }
         _autoStart = wanted;
-        AutoStart.ForThisApp().Apply(wanted.StartWithWindows, wanted.Item2);
+        bool made = AutoStart.ForThisApp().Apply(wanted.StartWithWindows, wanted.Item2, taskOutOfReach: Settings.Current.LogonTaskMade && !Elevation.IsElevated);
+        Settings.Update(s => s with { LogonTaskMade = made });
     }
 
     void OnAdminWindow(bool active)

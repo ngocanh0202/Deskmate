@@ -184,6 +184,21 @@ public sealed class SharedAudioTests : SessionTestBase
     }
 
     [Fact]
+    public async Task Sound_comes_back_when_a_shutdown_is_cancelled()
+    {
+        PairDirectly();
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        using var pc = new PcAudio(_pc, _mute, _capture);
+        _laptop.Start(); _pc.Start();
+        await Until(() => _mute.Muted);
+        pc.PauseFor(TimeSpan.FromSeconds(1));
+        Assert.False(_mute.Muted); // before Windows can go on shutting down
+        await Task.Delay(300, Ct);
+        Assert.False(_mute.Muted);
+        await Until(() => _mute.Muted && _capture.Running);
+    }
+
+    [Fact]
     public async Task Sound_starts_after_an_unexpected_error()
     {
         PairDirectly();

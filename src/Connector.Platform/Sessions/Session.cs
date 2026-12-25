@@ -19,7 +19,8 @@ public sealed record Ports(int Control, int Discovery, int Audio)
 public abstract class Session : IAsyncDisposable
 {
     readonly IDeviceSource _devices;
-    readonly Lock _gate = new();
+    readonly Lock _gate = new(), _adopting = new();
+    Task _lastClosed = Task.CompletedTask;
     ControlChannel? _channel;
     LinkState _state;
 
@@ -38,7 +39,18 @@ public abstract class Session : IAsyncDisposable
     public LinkState State
     {
         get => _state;
-        protected set { if (_state == value) return; _state = value; RaiseChanged(); }
+        protected set => SetState(value, default);
+    }
+
+    /// <summary>Does nothing once <paramref name="ct"/> is cancelled, so work that was stopped cannot overwrite a newer state.</summary>
+    protected void SetState(LinkState value, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            if (ct.IsCancellationRequested || _state == value) return;
+            _state = value;
+        }
+        RaiseChanged();
     }
     public string? PeerName => Settings.Current.Peer?.Name;
     public DeviceSnapshot? PeerDevices { get; private set; }
@@ -59,13 +71,14 @@ public abstract class Session : IAsyncDisposable
     protected virtual void OnLinkUp() { }
     protected virtual bool Handle(ControlMessage m) => false;
 
-    /// <summary>Makes this the live channel, closing any earlier one. Completes when it closes.</summary>
-    protected Task Adopt(ControlChannel channel)
+    /// <summary>Makes this the live channel, closing any earlier one. Completes when it closes. Closes it at once if already cancelled.</summary>
+    protected Task Adopt(ControlChannel channel, CancellationToken ct = default) { lock (_adopting) return AdoptNext(channel, ct); }
+
+    Task AdoptNext(ControlChannel channel, CancellationToken ct)
     {
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        ControlChannel? old;
-        lock (_gate) old = _channel;
-        old?.DisposeAsync().AsTask().Wait();
+        CloseChannel();
+        _lastClosed.Wait(2000); // it may have been closing already; its LinkDown must come before our LinkUp
 
         channel.Received += m =>
         {
@@ -74,14 +87,30 @@ public abstract class Session : IAsyncDisposable
         };
         channel.Closed += _ =>
         {
-            lock (_gate) { if (_channel == channel) _channel = null; }
-            PeerDevices = null;
-            if (!Stop.IsCancellationRequested) State = Settings.Current.Peer is null ? LinkState.Disconnected : LinkState.Searching;
-            LinkDown?.Invoke();
-            closed.TrySetResult();
+            try
+            {
+                bool changed = false;
+                lock (_gate)
+                {
+                    if (_channel != channel) return;
+                    _channel = null;
+                    PeerDevices = null;
+                    var next = Settings.Current.Peer is null ? LinkState.Disconnected : LinkState.Searching;
+                    if (!Stop.IsCancellationRequested && !ct.IsCancellationRequested) { changed = _state != next; _state = next; }
+                }
+                if (changed) RaiseChanged();
+                LinkDown?.Invoke();
+            }
+            finally { closed.TrySetResult(); }
         };
-        lock (_gate) _channel = channel;
-        State = LinkState.Connected;
+        bool refused;
+        lock (_gate)
+        {
+            refused = ct.IsCancellationRequested || Stop.IsCancellationRequested;
+            if (!refused) (_channel, _state, _lastClosed) = (channel, LinkState.Connected, closed.Task);
+        }
+        if (refused) { channel.DisposeAsync().AsTask().Wait(); return closed.Task; }
+        RaiseChanged();
         SendDevices();
         OnLinkUp();
         LinkUp?.Invoke();

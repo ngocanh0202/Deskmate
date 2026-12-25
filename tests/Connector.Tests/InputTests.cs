@@ -46,6 +46,14 @@ public class InputInjectorTests
     }
 
     [Fact]
+    public unsafe void A_nudge_counts_as_activity_without_moving_anything()
+    {
+        New().Nudge();
+        var m = Assert.Single(_sink.Sent).Mouse;
+        Assert.Equal((MOUSEEVENTF_MOVE, 0, 0), (m.Flags, m.Dx, m.Dy));
+    }
+
+    [Fact]
     public void Pause_and_num_lock_are_told_apart()
     {
         var i = New();

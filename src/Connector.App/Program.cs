@@ -6,6 +6,7 @@ using System.Text;
 using Connector.Core;
 using Connector.Platform.Audio;
 using Connector.Platform.Os;
+using Connector.Platform.Sessions;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -25,6 +26,22 @@ public static class Program
 
     static void RestoreSound() => new PcMuteGuard(new WindowsEndpointMute(), new(new SettingsStore(DataDirectory))).RestorePending();
 
+    /// <summary>The installer cannot replace files while the sound watchdog or the closing app still uses them.</summary>
+    static void WaitForOthers()
+    {
+        var end = DateTime.UtcNow.AddSeconds(5);
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath!)))
+            using (p)
+            {
+                try
+                {
+                    if (p.Id == Environment.ProcessId || p.MainModule?.FileName != Environment.ProcessPath) continue;
+                    p.WaitForExit(Math.Max(0, (int)(end - DateTime.UtcNow).TotalMilliseconds));
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { } // gone, or not ours to look at
+            }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -40,6 +57,12 @@ public static class Program
 
         if (Array.IndexOf(args, "--watchdog") is >= 0 and var d && d + 1 < args.Length && int.TryParse(args[d + 1], out int watched))
         {
+            // Started again by a copy that ends at once, so it is no child of the app and ending the app's whole tree misses it.
+            if (!args.Contains("--detached"))
+            {
+                using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, (string[])[.. args, "--detached"]) { UseShellExecute = false });
+                return 0;
+            }
             try { using var app = Process.GetProcessById(watched); app.WaitForExit(); } catch (ArgumentException) { }
             RestoreSound();
             return 0;
@@ -63,12 +86,19 @@ public static class Program
             if (!Free()) { quit.Set(); try { if (!single.WaitOne(10_000)) return 1; } catch (AbandonedMutexException) { } }
             single.ReleaseMutex();
             quit.Reset();
+            WaitForOthers();
             if (cleanup) RestoreSound();
-            if (cleanup) AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
+            if (cleanup)
+            {
+                AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
+                new SettingsService(new SettingsStore(DataDirectory)).Update(s => s with { LogonTaskMade = false });
+            }
             return 0;
         }
 
         StartHidden = args.Contains("--tray");
+        // An admin logon task that a normal copy could not remove when the user turned this off.
+        if (StartHidden && new SettingsStore(DataDirectory).Load() is { LogonTaskMade: true, StartWithWindows: false }) return 0;
         bool first;
         try { first = single.WaitOne(0); }
         catch (AbandonedMutexException) { first = true; } // the last run crashed

@@ -16,6 +16,8 @@ public sealed record AppSettings
     public int LaptopVolume { get; init; } = 100;
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
+    /// <summary>The logon task exists. Only an admin copy can change it.</summary>
+    public bool LogonTaskMade { get; init; }
     public bool AskElevation { get; init; } = true;
     public bool AutoCheckUpdates { get; init; } = true;
     public PairedMachine? Peer { get; init; }

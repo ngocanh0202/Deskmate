@@ -21,7 +21,7 @@ public interface IInputHook : IDisposable
 public sealed unsafe class InputHook : IInputHook
 {
     const uint LLMHF_INJECTED = 1, LLKHF_EXTENDED = 1, LLKHF_INJECTED = 0x10, LLKHF_UP = 0x80;
-    const uint ReinstallMs = 30_000;
+    const uint ReinstallMs = 10_000, NudgeMs = 20_000;
     static InputHook? _current;
 
     readonly SwitchEngine _engine;
@@ -31,6 +31,7 @@ public sealed unsafe class InputHook : IInputHook
     readonly Thread _thread;
     uint _threadId;
     nint _mouse, _keyboard;
+    long _nudged;
 
     /// <summary>For the manual hook test only: treat input made by programs like real input.</summary>
     internal bool AcceptInjected { get; init; }
@@ -56,7 +57,7 @@ public sealed unsafe class InputHook : IInputHook
     {
         _threadId = GetCurrentThreadId();
         PeekMessage(out _, 0, 0, 0, 0); // creates the message queue before anyone posts to it
-        if (!Install()) error = new Win32Exception();
+        if (!Install()) { error = new Win32Exception(); Uninstall(); }
         ready.Set();
         if (error is not null) return;
         SetTimer(0, 0, ReinstallMs, 0);
@@ -84,10 +85,21 @@ public sealed unsafe class InputHook : IInputHook
     }
 
     /// <summary>Windows drops a hook that was ever too slow, without saying so. Installing it again costs nothing.</summary>
-    void Reinstall()
+    internal void Reinstall()
     {
-        if (_engine.Owner == Owner.Pc && _engine.NothingHeld) { Uninstall(); Install(); }
+        // The new ones go in before the old ones leave, so no input slips past while the laptop has it.
+        var (mouse, keyboard) = (_mouse, _keyboard);
+        if (!Install())
+        {
+            Uninstall();
+            (_mouse, _keyboard) = (mouse, keyboard);
+            return;
+        }
+        UnhookWindowsHookEx(mouse);
+        UnhookWindowsHookEx(keyboard);
     }
+
+    internal (nint Mouse, nint Keyboard) Handles => (_mouse, _keyboard);
 
     public void Invoke(Action a)
     {
@@ -108,6 +120,17 @@ public sealed unsafe class InputHook : IInputHook
         foreach (var m in r.ToLaptop) _toLaptop(m);
         // After the callback returns: injecting calls the hooks again.
         if (r.InjectOnPc.Count > 0) Post(() => { foreach (var m in r.InjectOnPc) _local.Apply(m); });
+    }
+
+    /// <summary>Input that is kept from Windows does not count as activity, and this PC would lock or sleep while its user works on the laptop.</summary>
+    bool Swallowed(bool swallow)
+    {
+        if (swallow && _engine.Owner == Owner.Laptop && Environment.TickCount64 - _nudged > NudgeMs)
+        {
+            _nudged = Environment.TickCount64;
+            Post(_local.Nudge);
+        }
+        return swallow;
     }
 
     [UnmanagedCallersOnly]
@@ -146,7 +169,7 @@ public sealed unsafe class InputHook : IInputHook
             _ => EngineResult.Pass,
         };
         Apply(r);
-        return r.Swallow;
+        return Swallowed(r.Swallow);
     }
 
     bool Keyboard(in KBDLLHOOKSTRUCT e)
@@ -159,7 +182,7 @@ public sealed unsafe class InputHook : IInputHook
         const uint rightShift = 0x36; // reported as extended here, but it is not
         var r = _engine.Key((ushort)e.Scan, (e.Flags & LLKHF_EXTENDED) != 0 && e.Scan != rightShift, (e.Flags & LLKHF_UP) == 0);
         Apply(r);
-        return r.Swallow;
+        return Swallowed(r.Swallow);
     }
 
     public void Dispose()

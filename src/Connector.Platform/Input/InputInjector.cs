@@ -35,6 +35,9 @@ public sealed class InputInjector
         }
     }
 
+    /// <summary>Counts as activity on this machine without moving anything.</summary>
+    public void Nudge() => Mouse(MOUSEEVENTF_MOVE, 0);
+
     public void ReleaseAll()
     {
         foreach (var m in _held)

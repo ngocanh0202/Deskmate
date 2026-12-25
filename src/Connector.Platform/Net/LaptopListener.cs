@@ -8,11 +8,12 @@ namespace Connector.Platform.Net;
 /// <summary>The laptop's end: accepts the paired PC, and pairing requests while <see cref="PairingOpen"/>.</summary>
 public sealed class LaptopListener(X509Certificate2 cert, string machineName, int port) : IDisposable
 {
-    const int MaxUnauthenticated = 4;
+    const int MaxUnauthenticated = 32, MaxPerAddress = 4;
     static readonly TimeSpan PairingLimit = TimeSpan.FromMinutes(2);
 
     readonly TcpListener _tcp = new(IPAddress.Any, port);
-    readonly SemaphoreSlim _slots = new(MaxUnauthenticated);
+    /// <summary>Connections that have not proved who they are, by address, so one machine cannot use up the room of the others.</summary>
+    readonly Dictionary<IPAddress, int> _waiting = [];
     readonly CancellationTokenSource _stop = new();
     int _pairing;
 
@@ -40,7 +41,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
             try
             {
                 var tcp = await _tcp.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false);
-                if (_slots.Wait(0)) _ = Task.Run(() => Handle(tcp));
+                if (tcp.Client.RemoteEndPoint is IPEndPoint { Address: var from } && Enter(from)) _ = Task.Run(() => Handle(tcp, from));
                 else tcp.Dispose();
             }
             catch (SocketException) { } // that one connection died before it was accepted
@@ -48,7 +49,20 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
         }
     }
 
-    async Task Handle(TcpClient tcp)
+    bool Enter(IPAddress from)
+    {
+        lock (_waiting)
+        {
+            int n = _waiting.GetValueOrDefault(from);
+            if (n >= MaxPerAddress || _waiting.Values.Sum() >= MaxUnauthenticated) return false;
+            _waiting[from] = n + 1;
+            return true;
+        }
+    }
+
+    void Leave(IPAddress from) { lock (_waiting) if (--_waiting[from] == 0) _waiting.Remove(from); }
+
+    async Task Handle(TcpClient tcp, IPAddress from)
     {
         PairingSession? pairing = null;
         bool handedOver = false, known = false;
@@ -81,7 +95,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
         catch (Exception) { } // whatever a stranger sends, the listener carries on
         finally
         {
-            _slots.Release();
+            Leave(from);
             if (!handedOver) tcp.Dispose();
         }
 

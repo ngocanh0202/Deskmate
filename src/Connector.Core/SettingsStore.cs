@@ -33,7 +33,11 @@ public sealed class SettingsStore(string directory)
         var temp = FilePath + ".tmp";
         Patiently(6, () =>
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(s, Json));
+            using (var file = File.Create(temp))
+            {
+                JsonSerializer.Serialize(file, s, Json);
+                file.Flush(flushToDisk: true); // otherwise a power cut can leave the new name on an empty file
+            }
             File.Move(temp, FilePath, overwrite: true);
             return true;
         });

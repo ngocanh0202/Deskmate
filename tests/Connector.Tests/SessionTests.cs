@@ -147,6 +147,22 @@ public sealed class SessionTests : SessionTestBase
     }
 
     [Fact]
+    public async Task Pausing_wins_over_a_connection_that_is_just_starting()
+    {
+        PairDirectly(); _laptop.Start();
+        for (int i = 0; i < 25; i++)
+        {
+            _pc.Start();
+            if (i > 0) await Task.Delay(i * 2, Ct);
+            _pc.Pause();
+            await Task.Delay(40, Ct);
+            Assert.Equal(LinkState.Disconnected, _pc.State);
+        }
+        _pc.Start();
+        await Until(() => BothConnected);
+    }
+
+    [Fact]
     public async Task Forgetting_the_peer_stops_reconnecting()
     {
         PairDirectly(); _laptop.Start(); _pc.Start();

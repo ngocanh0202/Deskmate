@@ -46,7 +46,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     {
         int failures = 0;
         long since = Environment.TickCount64;
-        State = LinkState.Searching;
+        SetState(LinkState.Searching, ct);
         try
         {
             while (Settings.Current.Peer is { } peer)
@@ -62,7 +62,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
                             var address = channel.PeerAddress.ToString();
                             var name = channel.PeerName;
                             Settings.Update(s => s.Peer is null ? s : s with { Peer = s.Peer with { Name = name, LastAddress = address } });
-                            await Adopt(channel).WaitAsync(ct).ConfigureAwait(false);
+                            await Adopt(channel, ct).WaitAsync(ct).ConfigureAwait(false);
                         }
                         finally { await channel.DisposeAsync().ConfigureAwait(false); } // also when cancelled just before adopting
                         failures = 0;
@@ -72,8 +72,8 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
                 }
                 // Such as the network changing in the middle of a search. Ending here would never connect again.
                 catch (Exception e) when (e is not OperationCanceledException) { Trace.TraceError("Connecting: " + e); }
-                if (wrongVersion) State = LinkState.VersionMismatch;
-                else if (Environment.TickCount64 - since > GiveUpHint.TotalMilliseconds) State = LinkState.Unreachable;
+                if (wrongVersion) SetState(LinkState.VersionMismatch, ct);
+                else if (Environment.TickCount64 - since > GiveUpHint.TotalMilliseconds) SetState(LinkState.Unreachable, ct);
                 await Task.Delay(RetryDelays[Math.Min(failures++, RetryDelays.Length - 1)], ct).ConfigureAwait(false);
             }
         }

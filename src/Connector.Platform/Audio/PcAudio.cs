@@ -22,7 +22,8 @@ public sealed class PcAudio : IDisposable
     readonly PcMuteGuard _guard;
     readonly AutoResetEvent _wake = new(true);
     readonly Thread _worker;
-    volatile bool _stop, _pcSilent, _linkChanged;
+    volatile bool _stop, _pcSilent, _linkChanged, _resting;
+    long _restUntil;
     AudioFrameSender? _sender;
     IPAddress? _laptop;
     string? _device;
@@ -36,6 +37,7 @@ public sealed class PcAudio : IDisposable
         _session.Changed += Wake;
         _session.Settings.Changed += Wake;
         SystemEvents.SessionEnding += OnWindowsEnding;
+        SystemEvents.SessionEnded += OnWindowsEnded;
         _worker = new(Work) { IsBackground = true, Name = "PC audio" };
         _worker.SetApartmentState(ApartmentState.MTA);
         _worker.Start();
@@ -56,7 +58,9 @@ public sealed class PcAudio : IDisposable
         while (!_stop)
         {
             // Whatever goes wrong, the PC keeps its sound and the next round tries again.
-            if (!Try(Step)) { Try(StopSending); Try(Speak); }
+            bool rest = Environment.TickCount64 < Interlocked.Read(ref _restUntil);
+            if (rest || !Try(Step)) { Try(StopSending); Try(Speak); }
+            _resting = rest;
             _wake.WaitOne(500);
         }
         Try(StopSending);
@@ -125,7 +129,18 @@ public sealed class PcAudio : IDisposable
     }
 
     // Windows remembers the mute across a restart, when nothing may be running to undo it.
-    void OnWindowsEnding(object s, SessionEndingEventArgs e) => Shut();
+    // The user or another program can still cancel, and nobody tells us, so this only pauses.
+    void OnWindowsEnding(object s, SessionEndingEventArgs e) => PauseFor(TimeSpan.FromMinutes(1));
+    void OnWindowsEnded(object s, SessionEndedEventArgs e) => Shut();
+
+    /// <summary>Gives the PC its sound back for a while. Returns once that is done.</summary>
+    internal void PauseFor(TimeSpan time)
+    {
+        _resting = false;
+        Interlocked.Exchange(ref _restUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
+        Wake();
+        SpinWait.SpinUntil(() => _resting || _stop, 3000);
+    }
 
     void Shut()
     {
@@ -140,6 +155,7 @@ public sealed class PcAudio : IDisposable
         _session.Changed -= Wake;
         _session.Settings.Changed -= Wake;
         SystemEvents.SessionEnding -= OnWindowsEnding;
+        SystemEvents.SessionEnded -= OnWindowsEnded;
         Shut();
     }
 }

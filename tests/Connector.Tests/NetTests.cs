@@ -172,6 +172,22 @@ public sealed class ChannelNetTests : NetTestBase
     }
 
     [Fact]
+    public async Task One_machine_cannot_keep_the_others_out()
+    {
+        var ep = StartListener();
+        var hogs = new List<TcpClient>();
+        for (int i = 0; i < 12; i++)
+        {
+            var hog = new TcpClient(new IPEndPoint(IPAddress.Parse("127.0.0.2"), 0));
+            await hog.ConnectAsync(ep, Ct);
+            hogs.Add(hog);
+        }
+        await Task.Delay(100, Ct);
+        await using (await _pc.ConnectAsync(ep, LaptopHash, Ct).WaitAsync(Wait, Ct)) { }
+        hogs.ForEach(h => h.Dispose());
+    }
+
+    [Fact]
     public async Task Junk_is_dropped_and_the_pc_can_still_connect()
     {
         var ep = StartListener();
