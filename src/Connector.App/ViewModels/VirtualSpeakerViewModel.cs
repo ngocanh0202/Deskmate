@@ -15,6 +15,9 @@ public sealed partial class VirtualSpeakerViewModel : ObservableObject
     bool First => _driver == CableDriver.VbCable;
     string Name => First ? "loa ảo" : "cáp ảo thứ hai";
     readonly Timer _timer;
+    /// <summary>What to do if the setup turns out to have worked after all: it can hand over to another program and close first.</summary>
+    Action? _late;
+    bool _before;
 
     public VirtualSpeakerViewModel(SettingsService settings, string directory, CableDriver? driver = null)
     {
@@ -24,7 +27,11 @@ public sealed partial class VirtualSpeakerViewModel : ObservableObject
         _timer = new(_ =>
         {
             var (installed, output) = (_driver.IsInstalled, VirtualSpeaker.AnyOutput());
-            App.OnUi(() => (Installed, HasOutput) = (installed, output));
+            App.OnUi(() =>
+            {
+                (Installed, HasOutput) = (installed, output);
+                if (_late is { } finish && !IsBusy && Installed != _before) { _late = null; finish(); }
+            });
         }, null, 3000, 3000);
     }
 
@@ -58,20 +65,27 @@ public sealed partial class VirtualSpeakerViewModel : ObservableObject
         if (IsBusy) return;
         bool was = Installed;
         IsBusy = true;
+        _late = null;
         var before = new DefaultsBefore(new WindowsDefaultDevices());
         Message = was && !First ? Steps(true) : "Đang tải bộ cài…";
         try
         {
             bool allowed = was && !First ? await _speaker.RemoveAsync(CancellationToken.None)
                 : await _speaker.OpenSetupAsync(p => { if (p >= 1) App.OnUi(() => Message = Steps(was)); }, CancellationToken.None);
+            if (!allowed) { Message = "Windows chưa được cho phép mở bộ cài. Bạn có thể thử lại."; return; }
+            for (int i = 0; i < 10 && _driver.IsInstalled == was; i++) await Task.Delay(500);
             Installed = _driver.IsInstalled;
-            if (Installed && !was) _ = PutBackDefaults(before);
-            Message = !allowed ? "Windows chưa được cho phép mở bộ cài. Bạn có thể thử lại."
-                : Installed == was ? $"{char.ToUpper(Name[0])}{Name[1..]} {(was ? "vẫn còn trên máy" : "chưa được cài")}."
-                : !First ? (Installed ? "Đã cài cáp ảo thứ hai." : "Đã gỡ cáp ảo thứ hai.")
-                : Installed ? "Đã cài loa ảo. Hãy khởi động lại máy này để dùng." : "Đã gỡ loa ảo. Hãy khởi động lại máy này để hoàn tất.";
-            // It can only be meant for the other machine when this one has no real speaker.
-            if (First && Installed && !was && App.Host.Devices.Current.Speakers.Count == 0) _settings.Update(s => s with { SoundTarget = SoundTarget.Other });
+            void Finish()
+            {
+                if (Installed) _ = PutBackDefaults(before);
+                Message = !First ? (Installed ? "Đã cài cáp ảo thứ hai." : "Đã gỡ cáp ảo thứ hai.")
+                    : Installed ? "Đã cài loa ảo. Hãy khởi động lại máy này để dùng." : "Đã gỡ loa ảo. Hãy khởi động lại máy này để hoàn tất.";
+                // It can only be meant for the other machine when this one has no real speaker.
+                if (First && Installed && App.Host.Devices.Current.Speakers.Count == 0) _settings.Update(s => s with { SoundTarget = SoundTarget.Other });
+            }
+            if (Installed != was) { Finish(); return; }
+            Message = $"{char.ToUpper(Name[0])}{Name[1..]} {(was ? "vẫn còn trên máy" : "chưa được cài")}.";
+            (_before, _late) = (was, Finish);
         }
         catch (DownloadException) { Message = "Không tải được bộ cài. Hãy xem lại kết nối Internet, hoặc tự tải ở trang của hãng."; }
         finally { IsBusy = false; }
