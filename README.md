@@ -21,11 +21,17 @@ Cần Windows 11 (64-bit) trên cả hai máy.
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
 
-## Phát tiếng của PC ra loa laptop
+## Nhờ máy kia phát tiếng
 
-Trên PC, ở mục **Tiếng của PC**, chọn **Loa laptop** hoặc **Cả hai**. Khi chọn **Loa laptop**, loa PC im và phím âm lượng của PC chỉnh tiếng trên laptop. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại PC.
+Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên PC, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.
 
-Tiếng tới laptop trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Wi-Fi 5 GHz hoặc mạng dây cho kết quả tốt nhất.
+Tiếng tới trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Wi-Fi 5 GHz hoặc mạng dây cho kết quả tốt nhất.
+
+### Máy không có loa
+
+Windows không phát gì khi máy không có loa nào, nên cũng không có tiếng để gửi. Deskmate sẽ gợi ý cài một loa ảo: bấm **Cài loa ảo**, bấm **Install Driver** trong cửa sổ hiện ra, rồi khởi động lại máy. Muốn gỡ thì bấm **Gỡ loa ảo**, rồi **Remove Driver**. Gỡ Deskmate không gỡ loa ảo.
+
+Loa ảo là [VB-CABLE](https://www.vb-cable.com) của VB-Audio, không phải của Deskmate. Đây là donationware: miễn phí cho cá nhân, và hãng mời bạn ủng hộ nếu thấy hữu ích. Deskmate tải nó từ trang của hãng, không kèm nó trong bộ cài.
 
 ## Cập nhật
 

@@ -28,6 +28,7 @@ public abstract class SessionTestBase : IAsyncLifetime
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "connector-tests", "session-" + Guid.NewGuid().ToString("N"));
     readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp());
+    readonly int _laptopAudio = FreeUdp(); // two real machines never compete for one port
     protected readonly FakeDevices _laptopDevices = new("Loa laptop");
     protected SettingsService _pcSettings = null!, _laptopSettings = null!;
     protected PcSession _pc = null!;
@@ -43,7 +44,7 @@ public abstract class SessionTestBase : IAsyncLifetime
     }
 
     protected LaptopSession NewLaptop() => new(_laptopSettings, MachineCertificate.LoadOrCreate(Path.Combine(_dir, "laptop")), "Laptop",
-        _laptopDevices, new FakeLayout(LaptopScreen), _ports);
+        _laptopDevices, new FakeLayout(LaptopScreen), _ports with { Audio = _laptopAudio });
 
     public async ValueTask DisposeAsync()
     {

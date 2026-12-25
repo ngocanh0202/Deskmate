@@ -10,10 +10,13 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 4 | Đang ở laptop, bấm Ctrl+Alt+Del trên PC rồi chọn Hủy | Chuột về PC, laptop không bị kẹt Ctrl hay Alt | |
 | 5 | Mở Task Manager trên PC khi Deskmate chạy quyền thường | Deskmate hỏi có cho chạy quyền admin không | |
 | 6 | Đang ở laptop thì đổi độ phân giải hoặc rút màn hình phụ của PC | Chuột trên laptop không tự chạy | |
-| 7 | Chọn "Loa laptop", nghe nhạc 30 phút | Không rè, không trễ dần | |
+| 7 | Chọn "Máy kia", nghe nhạc 30 phút | Không rè, không trễ dần | |
 | 8 | Bấm phím tăng, giảm, tắt tiếng trên PC khi đang phát ở laptop | Âm lượng trên laptop đổi theo | |
 | 9 | Đang phát ở laptop thì tắt Deskmate trên PC bằng End task trong Task Manager | Loa PC có tiếng lại sau vài giây | |
-| 10 | Đang phát ở laptop thì tắt tai nghe Bluetooth của PC, sau đó bật lại | Tai nghe có tiếng lại khi chọn "Loa PC" | |
+| 10 | Đang phát ở laptop thì tắt tai nghe Bluetooth của PC, sau đó bật lại | Tai nghe có tiếng lại khi chọn "Máy này" | |
 | 11 | Dùng laptop bằng chuột PC lâu hơn thời gian tự khóa hoặc tự ngủ của PC | PC không tự khóa hay ngủ giữa chừng | |
 | 12 | Bật "Khởi động cùng Windows" rồi khởi động lại cả hai máy | Deskmate tự chạy ở khay và tự kết nối | |
 | 13 | Khi có bản phát hành mới, bấm cập nhật trong app | Deskmate tự mở lại, không ở quyền admin nếu trước đó không bật | |
+| 14 | Trên PC không có loa, bấm "Cài loa ảo", cài xong khởi động lại, chọn "Máy kia" rồi mở nhạc | Nghe nhạc ở laptop | |
+| 15 | Đang nghe tiếng PC ở laptop thì chọn "Máy kia" trên laptop (PC cần có loa thật) | Chuyển chiều, không bị hú | |
+| 16 | Bấm "Gỡ loa ảo" rồi khởi động lại | App lại gợi ý cài loa ảo | |

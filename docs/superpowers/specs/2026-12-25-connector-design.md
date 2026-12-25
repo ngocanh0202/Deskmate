@@ -164,3 +164,15 @@ Trạng thái kết nối, tên PC, địa chỉ IP, công tắc "Cho phép đi�
 ## 12. Để người làm quyết định
 
 Định dạng gói tin, thư viện âm thanh và khay hệ thống, cổng mạng, kích thước bộ đệm, cách đóng gói (ưu tiên không bắt cài thêm runtime), chi tiết bố cục giao diện.
+
+## Bổ sung: tiếng hai chiều và loa ảo (sau v0.2.2)
+
+Phần này thay các chỗ nói về tiếng ở trên khi hai bên khác nhau.
+
+- **[Bạn]** Phần tiếng không phân biệt laptop hay PC. Máy nào cũng nhờ được máy kia phát, miễn là máy kia có loa.
+- **[Bạn]** PC đang dùng không có loa. App gợi ý cài loa ảo VB-CABLE, và cho cài, gỡ tùy ý.
+- **[Đề xuất]** Mỗi lúc một máy gửi, để tiếng không lặp vòng. Lựa chọn sau thắng; nếu cả hai cùng chọn lúc chưa kết nối thì PC gửi.
+- **[Đề xuất]** Loa ảo không tính là loa: máy chỉ có loa ảo thì máy kia không gửi tiếng sang được.
+- **[Đề xuất]** Không kèm VB-CABLE và không cài ngầm, vì giấy phép trong gói không cho tích hợp vào bộ cài khác. App tải từ trang của hãng, so SHA-256 với gói đã kiểm tra, rồi mở cửa sổ cài của hãng.
+- Phiên bản giao thức tăng lên 2, nên hai máy phải cùng cập nhật.
+- Giới hạn: khi laptop gửi tiếng sang PC, phím âm lượng của laptop không chỉnh tiếng ở PC; dùng thanh trượt trong app.
