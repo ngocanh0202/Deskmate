@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using Connector.Core;
+using Connector.Platform.Audio;
 using Connector.Platform.Os;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -22,6 +23,8 @@ public static class Program
     /// <summary>Started by Windows: stay in the tray.</summary>
     public static bool StartHidden { get; private set; }
 
+    static void RestoreSound() => new PcMuteGuard(new WindowsEndpointMute(), new(new SettingsStore(DataDirectory))).RestorePending();
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -33,6 +36,13 @@ public static class Program
         if (Array.IndexOf(args, "--wait-pid") is >= 0 and var w && w + 1 < args.Length && int.TryParse(args[w + 1], out int pid))
         {
             try { using var old = Process.GetProcessById(pid); old.WaitForExit(10_000); } catch (ArgumentException) { } // already gone
+        }
+
+        if (Array.IndexOf(args, "--watchdog") is >= 0 and var d && d + 1 < args.Length && int.TryParse(args[d + 1], out int watched))
+        {
+            try { using var app = Process.GetProcessById(watched); app.WaitForExit(); } catch (ArgumentException) { }
+            RestoreSound();
+            return 0;
         }
 
         var id = "Deskmate-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataDirectory.ToLowerInvariant())))[..16];
@@ -53,6 +63,7 @@ public static class Program
             if (!Free()) { quit.Set(); try { if (!single.WaitOne(10_000)) return 1; } catch (AbandonedMutexException) { } }
             single.ReleaseMutex();
             quit.Reset();
+            if (cleanup) RestoreSound();
             if (cleanup) AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
             return 0;
         }

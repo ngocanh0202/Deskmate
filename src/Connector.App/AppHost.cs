@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Connector.Core;
+using Connector.Platform.Audio;
 using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Os;
@@ -34,7 +36,10 @@ public sealed class AppHost
     public PcSession? Pc { get; private set; }
     public LaptopSession? Laptop { get; private set; }
     public PcInput? Input { get; private set; }
+    public PcAudio? PcAudio { get; private set; }
+    public LaptopAudio? LaptopAudio { get; private set; }
     LaptopInput? _laptopInput;
+    bool _watchdog;
     public Session? Session => (Session?)Pc ?? Laptop;
     /// <summary>Why the session could not start, for the user. Null when all is well.</summary>
     public string? StartError { get; private set; }
@@ -43,6 +48,18 @@ public sealed class AppHost
     public event Action? RouteChanged;
     /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
     public event Action? StatusChanged;
+
+    /// <summary>A second process gives the PC its sound back if this one dies while the speakers are silenced.</summary>
+    void StartWatchdog()
+    {
+        if (_watchdog) return;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--watchdog", Environment.ProcessId.ToString(), .. Program.ProfileArgs]) { UseShellExecute = false });
+            _watchdog = true;
+        }
+        catch (Win32Exception) { } // the state is also on disk for the next start
+    }
 
     (bool, bool)? _autoStart;
     void ApplyAutoStart()
@@ -80,10 +97,14 @@ public sealed class AppHost
                 Pc = new(Settings, _cert, name, Devices, Ports.Default);
                 try { Input = new(Pc, Monitors) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
+                PcAudio = new(Pc);
+                PcAudio.Silencing += StartWatchdog;
+                if (Input?.Hook is InputHook hook) hook.VolumeKey = PcAudio.OnVolumeKey;
                 break;
             case Role.Laptop:
                 Laptop = new(Settings, _cert, name, Devices, Monitors, Ports.Default);
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
+                LaptopAudio = new(Laptop);
                 break;
         }
         void Status() => StatusChanged?.Invoke();
@@ -99,6 +120,8 @@ public sealed class AppHost
     public void StopSession()
     {
         Input?.Dispose(); Input = null;
+        PcAudio?.Dispose(); PcAudio = null;
+        LaptopAudio?.Dispose(); LaptopAudio = null;
         _laptopInput?.Dispose(); _laptopInput = null;
         Session?.DisposeAsync().AsTask().Wait();
         Pc = null; Laptop = null;

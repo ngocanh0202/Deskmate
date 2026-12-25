@@ -1,0 +1,81 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Connector.Core.Audio;
+using NAudio.Wave;
+
+namespace Connector.Platform.Audio;
+
+/// <summary>Receives the PC's sound and plays it on this machine's default speaker, whichever that is at the moment.</summary>
+public sealed class AudioReceiver : IDisposable
+{
+    const int PlayerMs = 30;
+    readonly UdpClient _udp;
+    readonly CancellationTokenSource _stop = new();
+    readonly Task _playing = Task.CompletedTask;
+
+    /// <exception cref="SocketException">The port is in use.</exception>
+    public AudioReceiver(int port, byte[] key, IPAddress from, bool play = true)
+    {
+        _udp = new(new IPEndPoint(IPAddress.Any, port));
+        _udp.Client.ReceiveBufferSize = 1 << 20;
+        new Thread(() => Receive(key, from)) { IsBackground = true, Name = "Audio receive", Priority = ThreadPriority.AboveNormal }.Start();
+        if (play) _playing = Task.Run(PlayLoop);
+    }
+
+    internal JitterBuffer Buffer { get; } = new();
+    /// <summary>About how long sound takes from leaving the PC to being heard, without the network itself.</summary>
+    public double LatencyMs => Buffer.BufferedMs + PlayerMs;
+
+    void Receive(byte[] key, IPAddress from)
+    {
+        using var codec = new AudioPacketCodec(key);
+        var packet = new byte[2048];
+        var pcm = new byte[AudioPacketCodec.FrameBytes];
+        EndPoint sender = new IPEndPoint(IPAddress.Any, 0);
+        while (!_stop.IsCancellationRequested)
+        {
+            try
+            {
+                int n = _udp.Client.ReceiveFrom(packet, ref sender);
+                if (((IPEndPoint)sender).Address.Equals(from) && codec.TryOpen(packet.AsSpan(0, n), pcm, out uint seq))
+                    Buffer.Push(seq, MemoryMarshal.Cast<byte, short>(pcm.AsSpan()));
+            }
+            catch (SocketException) { } // too large, or closing
+            catch (ObjectDisposedException) { return; }
+        }
+    }
+
+    async Task PlayLoop()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            try
+            {
+                using var player = await new WasapiPlayerBuilder().WithDefaultDeviceStreamRouting().WithLatency(PlayerMs)
+                    .WithMmcssThreadPriority("Pro Audio").BuildAsync().ConfigureAwait(false);
+                var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                player.PlaybackStopped += (_, _) => ended.TrySetResult();
+                player.Init(new Source(Buffer));
+                player.Play();
+                await ended.Task.WaitAsync(_stop.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception) { } // no speaker right now
+            try { await Task.Delay(2000, _stop.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    sealed class Source(JitterBuffer buffer) : IWaveProvider
+    {
+        public WaveFormat WaveFormat { get; } = new(48000, 16, 2);
+        public int Read(Span<byte> b) { buffer.Read(MemoryMarshal.Cast<byte, short>(b)); return b.Length; }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _udp.Dispose();
+        _playing.Wait(2000);
+    }
+}

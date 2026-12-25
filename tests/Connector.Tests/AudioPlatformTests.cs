@@ -1,0 +1,181 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Connector.Core;
+using Connector.Core.Audio;
+using Connector.Platform.Audio;
+using Connector.Platform.Sessions;
+namespace Connector.Tests;
+
+public sealed class PcMuteGuardTests : IDisposable
+{
+    sealed class FakeMute(Func<MuteState?> pending) : IEndpointMute
+    {
+        public readonly Dictionary<string, bool> Muted = new() { ["a"] = false, ["b"] = false };
+        public string? Default = "a";
+        public bool SavedFirst = true;
+        public string? DefaultDeviceId() => Default;
+        public bool? GetMute(string id) => Muted.TryGetValue(id, out var m) ? m : null;
+        public void SetMute(string id, bool m)
+        {
+            if (m && pending()?.DeviceId != id) SavedFirst = false;
+            if (Muted.ContainsKey(id)) Muted[id] = m;
+        }
+    }
+
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "connector-tests", Guid.NewGuid().ToString("N"));
+    readonly SettingsService _settings;
+    readonly FakeMute _mute;
+    readonly PcMuteGuard _guard;
+    public PcMuteGuardTests()
+    {
+        _settings = new(new(_dir));
+        _mute = new(() => new SettingsStore(_dir).Load().PendingMuteRestore); // what is really on disk
+        _guard = new(_mute, _settings);
+    }
+    public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void Puts_the_original_state_back(bool original)
+    {
+        _mute.Muted["a"] = original;
+        _guard.Engage();
+        Assert.True(_mute.Muted["a"]);
+        Assert.True(_mute.SavedFirst);
+        _guard.Engage(); // again changes nothing
+        _guard.Release();
+        Assert.Equal(original, _mute.Muted["a"]);
+        Assert.Null(_settings.Current.PendingMuteRestore);
+    }
+
+    [Fact]
+    public void Mutes_again_when_something_else_unmutes()
+    {
+        _guard.Engage();
+        _mute.Muted["a"] = false;
+        _guard.Engage();
+        Assert.True(_mute.Muted["a"]);
+        _guard.Release();
+        Assert.False(_mute.Muted["a"]);
+    }
+
+    [Fact]
+    public void Follows_a_new_default_device()
+    {
+        _guard.Engage();
+        _mute.Default = "b";
+        _guard.Engage();
+        Assert.False(_mute.Muted["a"]);
+        Assert.True(_mute.Muted["b"]);
+        _guard.Release();
+        Assert.False(_mute.Muted["b"]);
+    }
+
+    [Fact]
+    public void A_new_process_restores_what_a_crashed_one_left()
+    {
+        _guard.Engage();
+        new PcMuteGuard(_mute, new SettingsService(new(_dir))).RestorePending();
+        Assert.False(_mute.Muted["a"]);
+        Assert.Null(new SettingsStore(_dir).Load().PendingMuteRestore);
+    }
+
+    [Fact]
+    public void An_unplugged_device_is_forgotten_quietly()
+    {
+        _guard.Engage();
+        _mute.Muted.Remove("a"); _mute.Default = null;
+        _guard.Engage();
+        _guard.Release();
+        Assert.Null(_settings.Current.PendingMuteRestore);
+    }
+}
+
+public sealed class AudioPipelineTests
+{
+    static readonly byte[] Key = [.. Enumerable.Range(0, 32).Select(i => (byte)i)];
+    static byte[] Sine(int ms, double amplitude)
+    {
+        var s = new short[48 * ms * 2];
+        for (int i = 0; i < s.Length; i++) s[i] = (short)(amplitude * Math.Sin(2 * Math.PI * 440 * (i / 2) / 48000));
+        return MemoryMarshal.AsBytes<short>(s).ToArray();
+    }
+    static int FreePort() { using var u = new UdpClient(0); return ((IPEndPoint)u.Client.LocalEndPoint!).Port; }
+
+    static async Task<double> Rms(byte[] sendKey, IPAddress allowed, int volume = 100, bool muted = false)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        int port = FreePort();
+        using var receiver = new AudioReceiver(port, Key, allowed, play: false);
+        using var sender = new AudioFrameSender(new(IPAddress.Loopback, port), sendKey) { VolumePercent = volume, Muted = muted };
+        var pcm = Sine(100, 10000);
+        for (int i = 0; i < pcm.Length; i += 700) sender.Feed(pcm.AsSpan(i, Math.Min(700, pcm.Length - i))); // uneven pieces, like Windows delivers
+        await Task.Delay(200, ct);
+        var o = new short[48 * 2 * 40];
+        receiver.Buffer.Read(o);
+        return Math.Sqrt(o.Skip(480).Average(s => (double)s * s));
+    }
+
+    [Fact] public async Task Sound_arrives_unchanged() => Assert.InRange(await Rms(Key, IPAddress.Loopback), 6900, 7250); // 10000 / sqrt 2
+    [Fact] public async Task Half_volume_is_quieter() => Assert.InRange(await Rms(Key, IPAddress.Loopback, volume: 50), 1650, 1900);
+    [Fact] public async Task Muted_is_silent() => Assert.Equal(0, await Rms(Key, IPAddress.Loopback, muted: true));
+    [Fact] public async Task Wrong_key_is_ignored() => Assert.Equal(0, await Rms(new byte[32], IPAddress.Loopback));
+    [Fact] public async Task Another_address_is_ignored() => Assert.Equal(0, await Rms(Key, IPAddress.Parse("192.0.2.1")));
+}
+
+public sealed class SharedAudioTests : SessionTestBase
+{
+    sealed class NoMute : IEndpointMute
+    {
+        public bool Muted;
+        public string? DefaultDeviceId() => "pc";
+        public bool? GetMute(string id) => Muted;
+        public void SetMute(string id, bool m) => Muted = m;
+    }
+    sealed class FakeCapture : ILoopbackCapture { public string? Device; public void Start(string device, AudioFrameSender to) => Device = device; public bool Running => Device is not null; public void Stop() => Device = null; }
+
+    readonly NoMute _mute = new();
+    readonly FakeCapture _capture = new();
+
+    [Fact]
+    public async Task Follows_the_setting_and_gives_sound_back_when_the_laptop_goes()
+    {
+        PairDirectly();
+        using var laptop = new LaptopAudio(_laptop, play: false);
+        using var pc = new PcAudio(_pc, _mute, _capture);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && _pc.PeerDevices is not null);
+        Assert.False(_mute.Muted);
+
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        await Until(() => _mute.Muted && _capture.Running && laptop.IsReceiving);
+        Assert.True(pc.OnVolumeKey(0xAE));
+        await Until(() => _pcSettings.Current.LaptopVolume == 98);
+        Assert.True(pc.OnVolumeKey(0xAD)); Assert.True(pc.Muted);
+
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Both });
+        await Until(() => !_mute.Muted);
+        Assert.True(_capture.Running);
+        Assert.False(pc.OnVolumeKey(0xAE)); // the PC speaker is audible, so the key is Windows' again
+
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        await Until(() => _mute.Muted);
+        await _laptop.DisposeAsync();
+        await Until(() => !_mute.Muted && !_capture.Running, TimeSpan.FromSeconds(4));
+        Assert.Equal(AudioTarget.Laptop, _pcSettings.Current.AudioTarget); // remembered for next time
+    }
+
+    [Fact]
+    public async Task A_laptop_without_speakers_never_silences_the_pc()
+    {
+        PairDirectly();
+        _laptopDevices.Set(new([], [], []));
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        using var pc = new PcAudio(_pc, _mute, _capture);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && _pc.PeerDevices is not null);
+        await Task.Delay(700, Ct);
+        Assert.False(_mute.Muted);
+        Assert.False(_capture.Running);
+    }
+}

@@ -43,12 +43,13 @@
       </StackPanel>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Tiếng của PC" Style="{StaticResource CardTitle}"/>
-        <RadioButtons Header="Phát ra" MaxColumns="3" IsEnabled="False" SelectedIndex="{x:Bind Vm.AudioIndex, Mode=TwoWay}">
-          <x:String>Loa PC</x:String>
-          <x:String>Loa laptop</x:String>
-          <x:String>Cả hai</x:String>
+        <RadioButtons Header="Phát ra" MaxColumns="3" SelectedIndex="{x:Bind Vm.AudioIndex, Mode=TwoWay}">
+          <RadioButton Content="Loa PC"/>
+          <RadioButton Content="Loa laptop" IsEnabled="{x:Bind Vm.CanUseLaptopSpeaker, Mode=OneWay}"/>
+          <RadioButton Content="Cả hai" IsEnabled="{x:Bind Vm.CanUseLaptopSpeaker, Mode=OneWay}"/>
         </RadioButtons>
-        <Slider Header="Âm lượng trên laptop" IsEnabled="False" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
+        <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasAudioNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.AudioNote, Mode=OneWay}"/>
+        <Slider Header="Âm lượng trên laptop" IsEnabled="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
       </StackPanel>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Thiết bị" Style="{StaticResource CardTitle}"/>

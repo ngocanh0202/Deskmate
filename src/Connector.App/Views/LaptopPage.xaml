@@ -36,6 +36,10 @@
         <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource Hint}"><Run Text="Địa chỉ IP của laptop này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses, Mode=OneWay}"/></TextBlock>
       </StackPanel>
       <StackPanel Style="{StaticResource Card}">
+        <TextBlock Text="Loa" Style="{StaticResource CardTitle}"/>
+        <TextBlock Text="{x:Bind Vm.SoundText, Mode=OneWay}" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Thiết bị" Style="{StaticResource CardTitle}"/>
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
