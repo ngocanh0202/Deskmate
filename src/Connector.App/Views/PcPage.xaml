@@ -33,11 +33,12 @@
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.ProblemText, Mode=OneWay}"/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Chuột và bàn phím" Style="{StaticResource CardTitle}"/>
-        <ToggleSwitch Header="Dùng chung với laptop" OnContent="Bật" OffContent="Tắt" IsEnabled="False" IsOn="{x:Bind Vm.InputEnabled, Mode=TwoWay}"/>
+        <ToggleSwitch Header="Dùng chung với laptop" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.InputEnabled, Mode=TwoWay}"/>
         <RadioButtons Header="Laptop nằm bên nào của PC?" MaxColumns="2" SelectedIndex="{x:Bind Vm.SideIndex, Mode=TwoWay}">
           <x:String>Bên trái</x:String>
           <x:String>Bên phải</x:String>
         </RadioButtons>
+        <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasInputNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.InputNote, Mode=OneWay}"/>
         <TextBlock Text="Rê chuột qua mép màn hình để sang laptop, rê ngược lại để về. Nếu chuột bị kẹt, bấm Ctrl+Alt+F12. Bấm Ctrl+Alt+F11 để khóa việc chuyển máy khi chơi game." Style="{StaticResource Hint}"/>
       </StackPanel>
       <StackPanel Style="{StaticResource Card}">

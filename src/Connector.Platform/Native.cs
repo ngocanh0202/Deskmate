@@ -30,4 +30,40 @@ internal static unsafe partial class Native
     public struct SYSTEM_POWER_STATUS { public byte AcLine, BatteryFlag, Percent, Saver; public int Life, FullLife; }
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+
+    // ---- Input ----
+    public const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
+    public const uint MOUSEEVENTF_MOVE = 1, MOUSEEVENTF_LEFTDOWN = 2, MOUSEEVENTF_LEFTUP = 4, MOUSEEVENTF_RIGHTDOWN = 8, MOUSEEVENTF_RIGHTUP = 0x10,
+        MOUSEEVENTF_MIDDLEDOWN = 0x20, MOUSEEVENTF_MIDDLEUP = 0x40, MOUSEEVENTF_XDOWN = 0x80, MOUSEEVENTF_XUP = 0x100,
+        MOUSEEVENTF_WHEEL = 0x800, MOUSEEVENTF_HWHEEL = 0x1000, MOUSEEVENTF_VIRTUALDESK = 0x4000, MOUSEEVENTF_ABSOLUTE = 0x8000;
+    public const uint KEYEVENTF_EXTENDEDKEY = 1, KEYEVENTF_KEYUP = 2, KEYEVENTF_SCANCODE = 8;
+
+    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int Dx, Dy, Data; public uint Flags, Time; public nint Extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public nint Extra; }
+    /// <summary>64-bit layout.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    public struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public MOUSEINPUT Mouse; [FieldOffset(8)] public KEYBDINPUT Keyboard; }
+
+    [LibraryImport("user32.dll", SetLastError = true)] public static partial uint SendInput(uint count, INPUT* inputs, int size);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetCursorPos(int x, int y);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetCursorPos(out POINT p);
+
+    // ---- Hooks and the message loop ----
+    public const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
+    public const uint WM_APP = 0x8000, WM_TIMER = 0x113, WM_QUIT = 0x12;
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] public struct MSLLHOOKSTRUCT { public POINT Point; public uint MouseData, Flags, Time; public nuint Extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct KBDLLHOOKSTRUCT { public uint Vk, Scan, Flags, Time; public nuint Extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct MSG { public nint Window; public uint Message; public nuint W; public nint L; public uint Time; public POINT Point; public uint Private; }
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    public static partial nint SetWindowsHookEx(int kind, delegate* unmanaged<int, nuint, nint, nint> callback, nint module, uint thread);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnhookWindowsHookEx(nint hook);
+    [LibraryImport("user32.dll")] public static partial nint CallNextHookEx(nint hook, int code, nuint w, nint l);
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)] public static partial nint GetModuleHandle(string? name);
+    [LibraryImport("kernel32.dll")] public static partial uint GetCurrentThreadId();
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageW")] public static partial int GetMessage(out MSG message, nint window, uint min, uint max);
+    [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PeekMessage(out MSG message, nint window, uint min, uint max, uint remove);
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostThreadMessage(uint thread, uint message, nuint w, nint l);
+    [LibraryImport("user32.dll")] public static partial nuint SetTimer(nint window, nuint id, uint ms, nint callback);
 }

@@ -1,0 +1,170 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Connector.Core;
+using static Connector.Platform.Native;
+
+namespace Connector.Platform.Input;
+
+public interface IInputHook : IDisposable
+{
+    /// <summary>Runs an action on the thread that owns the engine, and waits for it.</summary>
+    void Invoke(Action a);
+    /// <summary>Carries out an engine result. Call it only inside <see cref="Invoke"/>.</summary>
+    void Apply(EngineResult r);
+}
+
+/// <summary>
+/// Sees every mouse and keyboard event on this machine before other programs do, and asks the engine what to do.
+/// Windows waits for the callback, so it only runs the engine, moves the cursor and queues messages.
+/// </summary>
+public sealed unsafe class InputHook : IInputHook
+{
+    const uint LLMHF_INJECTED = 1, LLKHF_EXTENDED = 1, LLKHF_INJECTED = 0x10, LLKHF_UP = 0x80;
+    const uint ReinstallMs = 30_000;
+    static InputHook? _current;
+
+    readonly SwitchEngine _engine;
+    readonly Action<InputMessage> _toLaptop;
+    readonly InputInjector _local;
+    readonly ConcurrentQueue<Action> _work = new();
+    readonly Thread _thread;
+    uint _threadId;
+    nint _mouse, _keyboard;
+
+    /// <summary>For the manual hook test only: treat input made by programs like real input.</summary>
+    internal bool AcceptInjected { get; init; }
+
+    /// <summary>Given a volume key (VK 0xAD mute, 0xAE down, 0xAF up). True means it was used and Windows must not see it.</summary>
+    public Func<ushort, bool>? VolumeKey { get; set; }
+
+    /// <exception cref="Win32Exception">Windows refused the hooks.</exception>
+    public InputHook(SwitchEngine engine, Action<InputMessage> toLaptop)
+    {
+        if (Interlocked.CompareExchange(ref _current, this, null) is not null) throw new InvalidOperationException("Only one input hook can run.");
+        (_engine, _toLaptop) = (engine, toLaptop);
+        _local = new(() => engine.PcLayout);
+        using var ready = new ManualResetEventSlim();
+        Exception? error = null;
+        _thread = new(() => Loop(ready, ref error)) { IsBackground = true, Name = "Input hook", Priority = ThreadPriority.Highest };
+        _thread.Start();
+        ready.Wait();
+        if (error is not null) { _current = null; throw error; }
+    }
+
+    void Loop(ManualResetEventSlim ready, ref Exception? error)
+    {
+        _threadId = GetCurrentThreadId();
+        PeekMessage(out _, 0, 0, 0, 0); // creates the message queue before anyone posts to it
+        if (!Install()) error = new Win32Exception();
+        ready.Set();
+        if (error is not null) return;
+        SetTimer(0, 0, ReinstallMs, 0);
+        while (GetMessage(out var m, 0, 0, 0) > 0)
+        {
+            if (m.Message == WM_TIMER) Reinstall();
+            while (_work.TryDequeue(out var a)) a();
+        }
+        Uninstall();
+    }
+
+    bool Install()
+    {
+        nint module = GetModuleHandle(null);
+        _mouse = SetWindowsHookEx(WH_MOUSE_LL, &OnMouse, module, 0);
+        _keyboard = SetWindowsHookEx(WH_KEYBOARD_LL, &OnKeyboard, module, 0);
+        return _mouse != 0 && _keyboard != 0;
+    }
+
+    void Uninstall()
+    {
+        if (_mouse != 0) UnhookWindowsHookEx(_mouse);
+        if (_keyboard != 0) UnhookWindowsHookEx(_keyboard);
+        _mouse = _keyboard = 0;
+    }
+
+    /// <summary>Windows drops a hook that was ever too slow, without saying so. Installing it again costs nothing.</summary>
+    void Reinstall()
+    {
+        if (_engine.Owner == Owner.Pc && _engine.NothingHeld) { Uninstall(); Install(); }
+    }
+
+    public void Invoke(Action a)
+    {
+        if (GetCurrentThreadId() == _threadId) { a(); return; }
+        using var done = new ManualResetEventSlim();
+        Exception? error = null;
+        Post(() => { try { a(); } catch (Exception e) { error = e; } finally { done.Set(); } });
+        while (!done.Wait(100)) if (!_thread.IsAlive) return;
+        if (error is not null) throw error;
+    }
+
+    void Post(Action a) { _work.Enqueue(a); PostThreadMessage(_threadId, WM_APP, 0, 0); }
+
+    public void Apply(EngineResult r)
+    {
+        // At once: the next event's position is relative to wherever the cursor is now.
+        if (r.SetPcCursor is { } p) SetCursorPos(p.X, p.Y);
+        foreach (var m in r.ToLaptop) _toLaptop(m);
+        // After the callback returns: injecting calls the hooks again.
+        if (r.InjectOnPc.Count > 0) Post(() => { foreach (var m in r.InjectOnPc) _local.Apply(m); });
+    }
+
+    [UnmanagedCallersOnly]
+    static nint OnMouse(int code, nuint message, nint data)
+    {
+        if (code == 0 && _current is { } h && h.Mouse((uint)message, in *(MSLLHOOKSTRUCT*)data)) return 1;
+        return CallNextHookEx(0, code, message, data);
+    }
+
+    [UnmanagedCallersOnly]
+    static nint OnKeyboard(int code, nuint message, nint data)
+    {
+        if (code == 0 && _current is { } h && h.Keyboard(in *(KBDLLHOOKSTRUCT*)data)) return 1;
+        return CallNextHookEx(0, code, message, data);
+    }
+
+    bool Mouse(uint message, in MSLLHOOKSTRUCT e)
+    {
+        if ((e.Flags & LLMHF_INJECTED) != 0 && !AcceptInjected) return false;
+        short high = (short)(e.MouseData >> 16);
+        var x = high == 1 ? MouseButton.X1 : MouseButton.X2;
+        var r = message switch
+        {
+            0x200 => _engine.MouseMove(e.Point.X, e.Point.Y),
+            0x201 => _engine.Button(MouseButton.Left, true),
+            0x202 => _engine.Button(MouseButton.Left, false),
+            0x204 => _engine.Button(MouseButton.Right, true),
+            0x205 => _engine.Button(MouseButton.Right, false),
+            0x207 => _engine.Button(MouseButton.Middle, true),
+            0x208 => _engine.Button(MouseButton.Middle, false),
+            0x20A => _engine.Wheel(high, false),
+            0x20B => _engine.Button(x, true),
+            0x20C => _engine.Button(x, false),
+            0x20E => _engine.Wheel(high, true),
+            _ => EngineResult.Pass,
+        };
+        Apply(r);
+        return r.Swallow;
+    }
+
+    bool Keyboard(in KBDLLHOOKSTRUCT e)
+    {
+        if ((e.Flags & LLKHF_INJECTED) != 0 && !AcceptInjected) return false;
+        if (e.Vk is >= 0xAD and <= 0xAF && VolumeKey is { } volume)
+            return (e.Flags & LLKHF_UP) != 0 ? false : volume((ushort)e.Vk);
+        if (e.Scan == 0) return false; // some media keys have no physical code to send
+        if (e.Scan > 0xFF) return _engine.Owner == Owner.Laptop; // the extra Ctrl that AltGr makes; the laptop makes its own
+        const uint rightShift = 0x36; // reported as extended here, but it is not
+        var r = _engine.Key((ushort)e.Scan, (e.Flags & LLKHF_EXTENDED) != 0 && e.Scan != rightShift, (e.Flags & LLKHF_UP) == 0);
+        Apply(r);
+        return r.Swallow;
+    }
+
+    public void Dispose()
+    {
+        PostThreadMessage(_threadId, WM_QUIT, 0, 0);
+        _thread.Join(2000);
+        Interlocked.CompareExchange(ref _current, null, this);
+    }
+}

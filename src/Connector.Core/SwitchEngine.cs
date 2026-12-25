@@ -90,8 +90,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
             if (scan == ScanF11)
             {
                 _keys.Orphans.Add(key);
-                Locked = !Locked;
-                Changed?.Invoke();
+                ToggleLock();
                 return EngineResult.Drop;
             }
             if (scan == ScanF12 && Owner == Owner.Laptop)
@@ -114,6 +113,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
         return new(true, [new ReleaseAll()], [], cursor);
     }
 
+    public bool NothingHeld => !_keys.Any && !_buttons.Any && _modifiers.Count == 0;
+
     /// <summary>Forgets what is held. For when key-ups may have been missed, such as after the PC was locked.</summary>
     public void ForgetHeld() { _keys.Clear(); _buttons.Clear(); _modifiers.Clear(); }
 
@@ -131,6 +132,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
         held.Pc.Remove(id);
         return Owner == Owner.Pc ? EngineResult.Pass : EngineResult.Drop;
     }
+
+    public void ToggleLock() { Locked = !Locked; Changed?.Invoke(); }
 
     void SetOwner(Owner o) { Owner = o; Changed?.Invoke(); }
 }

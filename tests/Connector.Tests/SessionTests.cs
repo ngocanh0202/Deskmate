@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Sockets;
 using Connector.Core;
+using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Sessions;
 using Connector.Platform.Os;
+using static Connector.Platform.Native;
 namespace Connector.Tests;
 
 public sealed class FakeDevices(params string[] speakers) : IDeviceSource
@@ -18,18 +20,18 @@ public sealed class FakeLayout(ScreenLayout l) : ILayoutSource
     public event Action? Changed { add { } remove { } }
 }
 
-public sealed class SessionTests : IAsyncLifetime
+public abstract class SessionTestBase : IAsyncLifetime
 {
-    static CancellationToken Ct => TestContext.Current.CancellationToken;
-    static readonly TimeSpan Wait = TimeSpan.FromSeconds(8);
-    static readonly ScreenLayout LaptopScreen = new([new(0, 0, 1600, 900)]);
+    protected static CancellationToken Ct => TestContext.Current.CancellationToken;
+    protected static readonly TimeSpan Wait = TimeSpan.FromSeconds(8);
+    protected static readonly ScreenLayout LaptopScreen = new([new(0, 0, 1600, 900)]);
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "connector-tests", "session-" + Guid.NewGuid().ToString("N"));
     readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp());
-    readonly FakeDevices _laptopDevices = new("Loa laptop");
-    SettingsService _pcSettings = null!, _laptopSettings = null!;
-    PcSession _pc = null!;
-    LaptopSession _laptop = null!;
+    protected readonly FakeDevices _laptopDevices = new("Loa laptop");
+    protected SettingsService _pcSettings = null!, _laptopSettings = null!;
+    protected PcSession _pc = null!;
+    protected LaptopSession _laptop = null!;
 
     public ValueTask InitializeAsync()
     {
@@ -40,7 +42,7 @@ public sealed class SessionTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    LaptopSession NewLaptop() => new(_laptopSettings, MachineCertificate.LoadOrCreate(Path.Combine(_dir, "laptop")), "Laptop",
+    protected LaptopSession NewLaptop() => new(_laptopSettings, MachineCertificate.LoadOrCreate(Path.Combine(_dir, "laptop")), "Laptop",
         _laptopDevices, new FakeLayout(LaptopScreen), _ports);
 
     public async ValueTask DisposeAsync()
@@ -49,7 +51,7 @@ public sealed class SessionTests : IAsyncLifetime
         Directory.Delete(_dir, true);
     }
 
-    void PairDirectly(string? lastAddress = "127.0.0.1")
+    protected void PairDirectly(string? lastAddress = "127.0.0.1")
     {
         string pc = MachineCertificate.Sha256Hex(MachineCertificate.LoadOrCreate(Path.Combine(_dir, "pc")));
         string laptop = MachineCertificate.Sha256Hex(MachineCertificate.LoadOrCreate(Path.Combine(_dir, "laptop")));
@@ -57,13 +59,19 @@ public sealed class SessionTests : IAsyncLifetime
         _laptopSettings.Update(s => s with { Peer = new("PC", pc, null) });
     }
 
-    static async Task Until(Func<bool> ok, TimeSpan? limit = null)
+    protected static async Task Until(Func<bool> ok, TimeSpan? limit = null)
     {
         var end = DateTime.UtcNow + (limit ?? Wait);
         while (!ok()) { Assert.True(DateTime.UtcNow < end, "Timed out waiting for the condition."); await Task.Delay(20, Ct); }
     }
-    bool BothConnected => _pc.State == LinkState.Connected && _laptop.State == LinkState.Connected;
+    protected bool BothConnected => _pc.State == LinkState.Connected && _laptop.State == LinkState.Connected;
 
+    static int FreeTcp() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
+    static int FreeUdp() { using var u = new UdpClient(0); return ((IPEndPoint)u.Client.LocalEndPoint!).Port; }
+}
+
+public sealed class SessionTests : SessionTestBase
+{
     [Fact]
     public async Task Pairing_through_the_sessions_connects_and_exchanges_details()
     {
@@ -138,9 +146,6 @@ public sealed class SessionTests : IAsyncLifetime
         await Task.Delay(2500, Ct);
         Assert.Equal(LinkState.Disconnected, _pc.State);
     }
-
-    static int FreeTcp() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
-    static int FreeUdp() { using var u = new UdpClient(0); return ((IPEndPoint)u.Client.LocalEndPoint!).Port; }
 }
 
 public class SettingsServiceTests
@@ -154,5 +159,90 @@ public class SettingsServiceTests
         Assert.Equal(1, n);
         Assert.Equal(40, new SettingsStore(dir).Load().LaptopVolume);
         Directory.Delete(dir, true);
+    }
+}
+
+public sealed class SharedInputTests : SessionTestBase
+{
+    /// <summary>Runs everything at once on the calling thread and records what would reach Windows.</summary>
+    sealed class FakeHook(SwitchEngine engine, Action<InputMessage> toLaptop) : IInputHook
+    {
+        public SwitchEngine Engine => engine;
+        public void Invoke(Action a) { lock (engine) a(); }
+        public void Apply(EngineResult r) { foreach (var m in r.ToLaptop) toLaptop(m); }
+        public void Dispose() { }
+    }
+
+    readonly FakeSink _sink = new();
+    FakeHook _hook = null!;
+
+    async Task<(PcInput, LaptopInput)> Connect()
+    {
+        PairDirectly();
+        var laptop = new LaptopInput(_laptop, new InputInjector(_sink, () => LaptopScreen));
+        var pc = new PcInput(_pc, new FakeLayout(new([new(0, 0, 1920, 1080)])), (e, send) => _hook = new(e, send));
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && _hook.Engine is { LaptopLayout: not null, Enabled: true });
+        return (pc, laptop);
+    }
+    void Push(int x, int y) => _hook.Invoke(() => _hook.Apply(_hook.Engine.MouseMove(x, y)));
+    void Key(ushort scan, bool down) => _hook.Invoke(() => _hook.Apply(_hook.Engine.Key(scan, false, down)));
+
+    [Fact]
+    public async Task Crossing_moves_and_types_on_the_laptop()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540); Key(0x1E, true);
+        await Until(() => _sink.Sent.Count >= 2);
+        Assert.Equal(INPUT_MOUSE, _sink.Sent[0].Type);
+        Assert.Equal(0x1E, _sink.Sent[1].Keyboard.Scan);
+    }
+
+    [Fact]
+    public async Task Losing_the_laptop_gives_input_back_and_releases_keys_there()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540); Key(0x1E, true);
+        await Until(() => _sink.Sent.Count >= 2);
+        await _laptop.DisposeAsync();
+        await Until(() => _hook.Engine is { Owner: Owner.Pc, LaptopLayout: null }, TimeSpan.FromSeconds(3));
+        Assert.Contains(_sink.Sent, s => s.Type == INPUT_KEYBOARD && (s.Keyboard.Flags & KEYEVENTF_KEYUP) != 0);
+        Push(-1, 540);
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+    }
+
+    [Fact]
+    public async Task Turning_off_control_on_the_laptop_works_at_once()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540); Key(0x1E, true);
+        await Until(() => _sink.Sent.Count >= 2);
+        _laptopSettings.Update(s => s with { AllowControl = false });
+        Assert.Equal(3, _sink.Sent.Count); // the held key was released before Update returned
+        laptop.Receive(new KeyMsg(0x20, false, true));
+        Assert.Equal(3, _sink.Sent.Count);
+        await Until(() => _hook.Engine is { Owner: Owner.Pc, Enabled: false });
+        _laptopSettings.Update(s => s with { AllowControl = true });
+        await Until(() => _hook.Engine.Enabled);
+    }
+
+    [Fact]
+    public async Task Turning_off_sharing_on_the_pc_returns_input()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540);
+        _pcSettings.Update(s => s with { InputEnabled = false });
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+    }
+
+    [Fact]
+    public async Task Locking_the_pc_returns_input_and_forgets_held_keys()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Key(0x1D, true); Key(0x38, true);
+        Push(-1, 540);
+        pc.OnPcLocked();
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        Assert.True(_hook.Engine.NothingHeld);
     }
 }

@@ -20,6 +20,7 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         if (Environment.GetCommandLineArgs().Contains("--light")) ((FrameworkElement)Content).RequestedTheme = ElementTheme.Light;
 #endif
+        Closed += (_, _) => App.Host.StopSession();
         App.Host.RouteChanged += () => App.OnUi(Navigate);
     }
 

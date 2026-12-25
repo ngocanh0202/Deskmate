@@ -19,6 +19,9 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     /// <summary>Null until the laptop has sent it.</summary>
     public ScreenLayout? LaptopLayout { get; private set; }
 
+    /// <summary>The laptop's user can turn control off there.</summary>
+    public bool LaptopAllowsControl { get; private set; } = true;
+
     /// <summary>Starts, or restarts, connecting to the paired laptop. Does nothing without one.</summary>
     public override void Start()
     {
@@ -101,8 +104,12 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
 
     protected override bool Handle(ControlMessage m)
     {
-        if (m is not LayoutMsg l) return false;
-        LaptopLayout = new(l.Monitors);
+        switch (m)
+        {
+            case LayoutMsg l: LaptopLayout = new(l.Monitors); break;
+            case ControlAllowed c: LaptopAllowsControl = c.Allowed; break;
+            default: return false;
+        }
         RaiseChanged();
         return true;
     }

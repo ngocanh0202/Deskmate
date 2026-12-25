@@ -1,13 +1,35 @@
 using Connector.Core;
+using Connector.Platform.Input;
 using Connector.Platform.Sessions;
 
 namespace Connector.App.ViewModels;
 
-public sealed class PcViewModel(PcSession session) : SessionViewModel(session)
+public sealed class PcViewModel : SessionViewModel
 {
-    public bool IsPaused => session.State == LinkState.Disconnected;
+    readonly PcSession _session;
+    readonly PcInput? _input = App.Host.Input;
+
+    public PcViewModel(PcSession s) : base(s)
+    {
+        _session = s;
+        if (_input is not null) _input.Changed += Refresh;
+    }
+
+    public override void Dispose()
+    {
+        if (_input is not null) _input.Changed -= Refresh;
+        base.Dispose();
+    }
+
+    public string InputNote =>
+        _input?.Locked == true ? "Đang khóa việc chuyển máy. Bấm Ctrl+Alt+F11 để mở khóa."
+        : Connected && !_session.LaptopAllowsControl ? "Laptop đang tắt quyền điều khiển. Hãy bật lại trong Deskmate trên laptop."
+        : "";
+    public bool HasInputNote => InputNote.Length > 0;
+
+    public bool IsPaused => _session.State == LinkState.Disconnected;
     public string LinkButton => IsPaused ? "Kết nối" : "Ngắt";
-    public void ToggleLink() { if (IsPaused) session.Start(); else session.Pause(); }
+    public void ToggleLink() { if (IsPaused) _session.Start(); else _session.Pause(); }
 
     public bool InputEnabled { get => S.InputEnabled; set => Settings.Update(s => s with { InputEnabled = value }); }
     // RadioButtons reports -1 while it loads.
@@ -17,6 +39,6 @@ public sealed class PcViewModel(PcSession session) : SessionViewModel(session)
     public string VolumeText => $"{S.LaptopVolume}%";
 
     protected override IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool own) => own
-        ? Lines(d, Connected && S.InputEnabled, false)
+        ? Lines(d, Connected && S.InputEnabled && _session.LaptopAllowsControl, false)
         : Lines(d, false, Connected && S.AudioTarget != AudioTarget.Pc);
 }
