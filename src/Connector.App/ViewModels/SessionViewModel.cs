@@ -1,0 +1,75 @@
+using System.ComponentModel;
+using Connector.Core;
+using Connector.Platform.Sessions;
+
+namespace Connector.App.ViewModels;
+
+/// <summary>One line in the device list. In use means Deskmate shares it between the two machines.</summary>
+public sealed record DeviceLine(string Glyph, string Name, bool InUse)
+{
+    public string State => InUse ? "Đang dùng" : "";
+}
+
+/// <summary>What the PC and laptop pages share. Every value is read from the settings or the session,
+/// so any change there simply refreshes all bindings.</summary>
+public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
+{
+    protected const string MouseGlyph = "\uE962", KeyboardGlyph = "\uE92E", SpeakerGlyph = "\uE767";
+    readonly Session _session;
+    bool _disposed;
+
+    protected SessionViewModel(Session session)
+    {
+        _session = session;
+        _session.Changed += Refresh;
+        Settings.Changed += Refresh;
+        App.Host.Devices.Changed += Refresh;
+    }
+
+    protected static SettingsService Settings => App.Host.Settings;
+    protected static AppSettings S => Settings.Current;
+    protected bool Connected => _session.State == LinkState.Connected;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected void Refresh() => App.OnUi(() => { if (!_disposed) PropertyChanged?.Invoke(this, new(string.Empty)); });
+
+    public string PeerName => S.Peer?.Name ?? "";
+    public bool IsConnected => Connected;
+    public string StateText => _session.State switch
+    {
+        LinkState.Connected => "Đã kết nối",
+        LinkState.Searching => "Đang tìm…",
+        LinkState.VersionMismatch => "Khác phiên bản",
+        LinkState.Unreachable => "Không tìm thấy",
+        _ => "Đã ngắt",
+    };
+    public bool HasProblem => App.Host.StartError is not null || _session.State is LinkState.VersionMismatch or LinkState.Unreachable;
+    public string ProblemText => App.Host.StartError ?? _session.State switch
+    {
+        LinkState.VersionMismatch => "Hai máy đang dùng hai phiên bản Deskmate khác nhau. Hãy cài cùng một phiên bản trên cả hai máy.",
+        LinkState.Unreachable => "Kiểm tra máy kia đã mở Deskmate và cùng mạng Wi-Fi chưa, và tường lửa có cho phép Deskmate không.",
+        _ => "",
+    };
+
+    public IReadOnlyList<DeviceLine> OwnDevices => Lines(App.Host.Devices.Current, own: true);
+    public IReadOnlyList<DeviceLine> PeerDevices => _session.PeerDevices is { } d ? Lines(d, own: false) : [];
+    public bool HasPeerDevices => _session.PeerDevices is not null;
+
+    protected abstract IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool own);
+    protected static IReadOnlyList<DeviceLine> Lines(DeviceSnapshot d, bool inputInUse, bool speakerInUse) =>
+    [
+        .. d.Mice.Select(n => new DeviceLine(MouseGlyph, n, inputInUse)),
+        .. d.Keyboards.Select(n => new DeviceLine(KeyboardGlyph, n, inputInUse)),
+        .. d.Speakers.Select(n => new DeviceLine(SpeakerGlyph, n, speakerInUse)),
+    ];
+
+    public void ForgetPeer() { _session.ForgetPeer(); App.Host.RaiseRouteChanged(); }
+
+    public virtual void Dispose()
+    {
+        _disposed = true;
+        _session.Changed -= Refresh;
+        Settings.Changed -= Refresh;
+        App.Host.Devices.Changed -= Refresh;
+    }
+}

@@ -1,0 +1,67 @@
+<Page x:Class="Connector.App.Views.PairingPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:net="using:Connector.Platform.Net">
+  <ScrollViewer>
+    <StackPanel Padding="24,8,24,24" Spacing="16">
+      <TextBlock Text="Ghép đôi hai máy" Style="{StaticResource TitleTextBlockStyle}"/>
+      <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasError, Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Vm.Error, Mode=OneWay}"/>
+
+      <StackPanel Visibility="{x:Bind Vm.IsFinding, Mode=OneWay}" Spacing="16">
+        <StackPanel Visibility="{x:Bind Vm.IsPc}" Spacing="16">
+          <StackPanel Style="{StaticResource Card}">
+            <TextBlock Text="Chọn laptop" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="Trên laptop, mở Deskmate và chọn vai trò Laptop." Style="{StaticResource Hint}"/>
+            <ProgressBar IsIndeterminate="True"/>
+            <ListView ItemsSource="{x:Bind Vm.Found}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLaptopClick">
+              <ListView.ItemTemplate>
+                <DataTemplate x:DataType="net:FoundLaptop">
+                  <Grid ColumnSpacing="12" Padding="0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE7F8;"/>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{x:Bind Address.ToString()}" Style="{StaticResource Hint}"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListView.ItemTemplate>
+            </ListView>
+          </StackPanel>
+          <StackPanel Style="{StaticResource Card}">
+            <TextBlock Text="Hoặc nhập địa chỉ IP của laptop" Style="{StaticResource CardTitle}"/>
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBox Text="{x:Bind Vm.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="192.168.1.20" AutomationProperties.Name="Địa chỉ IP của laptop"/>
+              <Button Grid.Column="1" Content="Kết nối" Click="{x:Bind Vm.ConnectTyped}"/>
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Visibility="{x:Bind Vm.IsLaptop}" Style="{StaticResource Card}">
+          <TextBlock Text="Đang chờ PC kết nối" Style="{StaticResource CardTitle}"/>
+          <ProgressBar IsIndeterminate="True"/>
+          <TextBlock TextWrapping="Wrap"><Run Text="Trên PC, mở Deskmate và chọn máy tên"/><Run Text=" "/><Run Text="{x:Bind Vm.MachineName}" FontWeight="SemiBold"/><Run Text="."/></TextBlock>
+          <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True"><Run Text="Địa chỉ IP của laptop này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses}" FontWeight="SemiBold"/></TextBlock>
+        </StackPanel>
+
+        <InfoBar IsOpen="True" Visibility="{x:Bind Vm.ShowHelp, Mode=OneWay}" IsClosable="False" Severity="Informational" Title="Hai máy chưa thấy nhau?"
+                 Message="Kiểm tra hai máy cùng một mạng Wi-Fi, laptop đang mở Deskmate, và Windows đã cho phép Deskmate qua tường lửa. Nếu mạng là của bạn, hãy đặt mạng đó thành Private trong Cài đặt của Windows."/>
+      </StackPanel>
+
+      <StackPanel Visibility="{x:Bind Vm.IsComparing, Mode=OneWay}" Style="{StaticResource Card}">
+        <TextBlock Text="{x:Bind Vm.PeerName, Mode=OneWay}" Style="{StaticResource CardTitle}"/>
+        <TextBlock Text="Hai máy có hiện cùng một mã không?" TextWrapping="Wrap"/>
+        <TextBlock Text="{x:Bind Vm.Code, Mode=OneWay}" Style="{StaticResource DisplayTextBlockStyle}" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/>
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Button Content="Khớp" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" IsEnabled="{x:Bind Vm.CanAnswer, Mode=OneWay}" Click="{x:Bind Vm.Accept}"/>
+          <Button Grid.Column="1" Content="Không khớp" HorizontalAlignment="Stretch" IsEnabled="{x:Bind Vm.CanAnswer, Mode=OneWay}" Click="{x:Bind Vm.Reject}"/>
+        </Grid>
+        <TextBlock Visibility="{x:Bind Vm.IsWaiting, Mode=OneWay}" Text="Đang chờ bạn bấm Khớp trên máy kia…" Style="{StaticResource Hint}"/>
+      </StackPanel>
+
+      <HyperlinkButton Content="Đổi vai trò của máy này" Click="OnChangeRole"/>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
