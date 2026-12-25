@@ -61,6 +61,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PeekMessage(out MSG message, nint window, uint min, uint max, uint remove);
     [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostThreadMessage(uint thread, uint message, nuint w, nint l);
     [LibraryImport("user32.dll")] public static partial nuint SetTimer(nint window, nuint id, uint ms, nint callback);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool KillTimer(nint window, nuint id);
 
     // ---- Processes ----
     [LibraryImport("user32.dll")] public static partial nint GetForegroundWindow();

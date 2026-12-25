@@ -11,6 +11,8 @@ namespace Connector.Platform.Clipboard;
 public sealed unsafe class WindowsClipboard : IClipboard
 {
     const uint CfDib = 8, CfUnicodeText = 13, WmClipboardUpdate = 0x31D;
+    /// <summary>Whoever copies may still be adding formats. Looking at once makes some programs fail to copy.</summary>
+    const uint SettleMs = 150;
     const int Attempts = 20, WaitMs = 25;
     const nint MessageOnly = -3;
 
@@ -43,10 +45,21 @@ public sealed unsafe class WindowsClipboard : IClipboard
         if (_window != 0) AddClipboardFormatListener(_window);
         else Trace.TraceError("Clipboard: no window, error " + Marshal.GetLastPInvokeError());
         ready.Set();
+        nuint settle = 0;
         while (GetMessage(out var m, 0, 0, 0) > 0)
         {
             while (_work.TryDequeue(out var a)) Try(a);
-            if (m.Message == WmClipboardUpdate) Try(() => Changed?.Invoke());
+            if (m.Message == WmClipboardUpdate)
+            {
+                if (settle != 0) KillTimer(0, settle);
+                settle = SetTimer(0, 0, SettleMs, 0);
+            }
+            else if (m.Message == WM_TIMER && m.W == settle)
+            {
+                KillTimer(0, settle);
+                settle = 0;
+                Try(() => Changed?.Invoke());
+            }
             DispatchMessage(in m);
         }
         if (_window != 0) { RemoveClipboardFormatListener(_window); DestroyWindow(_window); }
