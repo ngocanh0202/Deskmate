@@ -13,9 +13,9 @@ public sealed class SettingsTests : IDisposable
         var s = Store.Load();
         Assert.Equal(Role.Unset, s.Role);
         Assert.Equal(Side.Left, s.LaptopSide);
-        Assert.Equal(AudioTarget.Pc, s.AudioTarget);
+        Assert.Equal(SoundTarget.Here, s.SoundTarget);
         Assert.Equal(AppTheme.Windows, s.Theme);
-        Assert.Equal(100, s.LaptopVolume);
+        Assert.Equal(100, s.OtherVolume);
         Assert.True(s.InputEnabled && s.AllowControl && s.AskElevation);
         Assert.False(s.StartWithWindows || s.RunElevated);
         Assert.Null(s.Peer);
@@ -46,7 +46,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void A_file_that_is_busy_for_a_moment_is_waited_for()
     {
-        Store.Save(new AppSettings { LaptopVolume = 10 });
+        Store.Save(new AppSettings { OtherVolume = 10 });
         void Busy(Action a)
         {
             var hold = new FileStream(Store.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
@@ -55,9 +55,17 @@ public sealed class SettingsTests : IDisposable
             a();
             free.Join();
         }
-        Busy(() => Assert.Equal(10, Store.Load().LaptopVolume));
-        Busy(() => Store.Save(new AppSettings { LaptopVolume = 20 }));
-        Assert.Equal(20, Store.Load().LaptopVolume);
+        Busy(() => Assert.Equal(10, Store.Load().OtherVolume));
+        Busy(() => Store.Save(new AppSettings { OtherVolume = 20 }));
+        Assert.Equal(20, Store.Load().OtherVolume);
+    }
+
+    [Theory, InlineData("Pc", SoundTarget.Here), InlineData("Laptop", SoundTarget.Other), InlineData("Both", SoundTarget.Both)]
+    public void Sound_settings_from_older_versions_are_kept(string saved, SoundTarget target)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Store.FilePath, $$"""{"AudioTarget": "{{saved}}", "LaptopVolume": 40}""");
+        Assert.Equal((target, 40), (Store.Load().SoundTarget, Store.Load().OtherVolume));
     }
 
     [Fact]
@@ -65,7 +73,7 @@ public sealed class SettingsTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(Store.FilePath, "{\"LaptopVolume\": 900}");
-        Assert.Equal(100, Store.Load().LaptopVolume);
+        Assert.Equal(100, Store.Load().OtherVolume);
     }
 }
 

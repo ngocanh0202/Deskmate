@@ -1,15 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Connector.Platform.Os;
 
 public sealed record UpdateInfo(Version Version, string Url, string Sha256);
-
-/// <summary>The update could not be checked, downloaded or trusted.</summary>
-public sealed class UpdateException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Finds and downloads newer releases from the project's GitHub page. It sends nothing about the user.</summary>
 public sealed class Updater(HttpMessageHandler http, Version current, string directory)
@@ -25,7 +21,7 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
     public Version Current => current;
 
     /// <returns>Null when there is nothing newer that can be trusted.</returns>
-    /// <exception cref="UpdateException"/>
+    /// <exception cref="DownloadException"/>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct)
     {
         try
@@ -51,62 +47,36 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException
             || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            throw new UpdateException("Could not check for updates.", e);
+            throw new DownloadException("Could not check for updates.", e);
         }
     }
 
     /// <param name="progress">Given 0 to 1, on a background thread.</param>
     /// <returns>The path of the verified installer.</returns>
-    /// <exception cref="UpdateException"/>
+    /// <exception cref="DownloadException"/>
     public async Task<string> DownloadAsync(UpdateInfo info, Action<double> progress, CancellationToken ct)
     {
         var path = Path.Combine(directory, SetupName);
-        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        stall.CancelAfter(StallLimit);
-        try
-        {
-            Directory.CreateDirectory(directory);
-            using (var r = await _client.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
-            {
-                r.EnsureSuccessStatusCode();
-                long total = r.Content.Headers.ContentLength ?? 0, done = 0;
-                await using var from = await r.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
-                await using var to = File.Create(path);
-                var buffer = new byte[81920];
-                for (int n; (n = await from.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0;)
-                {
-                    await to.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
-                    done += n;
-                    stall.CancelAfter(StallLimit);
-                    if (total > 0) progress((double)done / total);
-                }
-            }
-            using (var check = File.OpenRead(path)) if (Matches(check, info)) return path;
-            File.Delete(path);
-        }
-        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
-            || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw new UpdateException("The download failed.", e); }
-        throw new UpdateException("The downloaded file does not match its checksum.");
+        await VerifiedDownload.GetAsync(_client, info.Url, info.Sha256, path, StallLimit, progress, ct).ConfigureAwait(false);
+        return path;
     }
-
-    static bool Matches(Stream file, UpdateInfo info) => Convert.ToHexString(SHA256.HashData(file)).Equals(info.Sha256, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Not started as admin: the installer asks for that itself, and only then can it open the app again without it.</summary>
     internal static ProcessStartInfo InstallerStart(string path) => new(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1") { UseShellExecute = false };
 
     /// <summary>Starts the installer, which closes this app, replaces it and opens it again.</summary>
     /// <remarks>Returns only when nothing was installed, usually because the user said no in the Windows prompt.</remarks>
-    /// <exception cref="UpdateException"/>
+    /// <exception cref="DownloadException"/>
     public static void Install(string path, UpdateInfo info)
     {
         try
         {
             // Held open and checked again, so nothing can swap the file while Windows asks the user.
             using var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (!Matches(hold, info)) throw new UpdateException("The installer was changed after the download.");
+            if (!VerifiedDownload.Matches(hold, info.Sha256)) throw new DownloadException("The installer was changed after the download.");
             using var p = Process.Start(InstallerStart(path))!;
             p.WaitForExit();
         }
-        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException) { throw new UpdateException("The installer cannot be opened.", e); }
+        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException) { throw new DownloadException("The installer cannot be opened.", e); }
     }
 }

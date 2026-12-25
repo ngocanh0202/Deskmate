@@ -6,7 +6,7 @@ namespace Connector.Core;
 /// <summary>Frame: u16 LE body length, u8 type, body. The type byte is not counted in the length.</summary>
 public static class MessageCodec
 {
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
     public const int MaxFrame = 16 * 1024;
     const int MaxMonitors = 64, MaxCoordinate = 1_000_000;
 

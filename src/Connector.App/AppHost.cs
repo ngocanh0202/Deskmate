@@ -23,6 +23,7 @@ public sealed class AppHost
         Settings = new(new SettingsStore(directory));
         Prompt = new(Settings);
         Updates = new(Settings, directory);
+        VirtualSpeaker = new(Settings, directory);
         _admin.Changed += OnAdminWindow;
         ApplyAutoStart();
         Settings.Changed += ApplyAutoStart;
@@ -38,8 +39,9 @@ public sealed class AppHost
     public PcSession? Pc { get; private set; }
     public LaptopSession? Laptop { get; private set; }
     public PcInput? Input { get; private set; }
-    public PcAudio? PcAudio { get; private set; }
-    public LaptopAudio? LaptopAudio { get; private set; }
+    public SoundSender? Sender { get; private set; }
+    public SoundPlayer? Player { get; private set; }
+    public ViewModels.VirtualSpeakerViewModel VirtualSpeaker { get; }
     LaptopInput? _laptopInput;
     bool _watchdog;
     public Session? Session => (Session?)Pc ?? Laptop;
@@ -51,7 +53,7 @@ public sealed class AppHost
     /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
     public event Action? StatusChanged;
 
-    /// <summary>A second process gives the PC its sound back if this one dies while the speakers are silenced.</summary>
+    /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced.</summary>
     void StartWatchdog()
     {
         if (_watchdog) return;
@@ -100,18 +102,21 @@ public sealed class AppHost
                 Pc = new(Settings, _cert, name, Devices, Ports.Default);
                 try { Input = new(Pc, Monitors) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
-                PcAudio = new(Pc);
-                PcAudio.Silencing += StartWatchdog;
-                if (Input?.Hook is InputHook hook) hook.VolumeKey = PcAudio.OnVolumeKey;
                 break;
             case Role.Laptop:
                 Laptop = new(Settings, _cert, name, Devices, Monitors, Ports.Default);
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
-                LaptopAudio = new(Laptop);
                 break;
         }
         void Status() => StatusChanged?.Invoke();
-        if (Session is { } session) session.Changed += Status;
+        if (Session is { } session)
+        {
+            session.Changed += Status;
+            Sender = new(session);
+            Sender.Silencing += StartWatchdog;
+            Player = new(session, Sender.OtherStarts);
+            if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;
+        }
         if (Input is { } input) input.Changed += Status;
         try { Session?.Start(); }
         catch (SocketException) { StartError = "Cổng mạng của Deskmate đang bị phần mềm khác dùng. Hãy tắt phần mềm đó rồi mở lại Deskmate."; }
@@ -123,8 +128,8 @@ public sealed class AppHost
     public void StopSession()
     {
         Input?.Dispose(); Input = null;
-        PcAudio?.Dispose(); PcAudio = null;
-        LaptopAudio?.Dispose(); LaptopAudio = null;
+        Sender?.Dispose(); Sender = null;
+        Player?.Dispose(); Player = null;
         _laptopInput?.Dispose(); _laptopInput = null;
         Session?.DisposeAsync().AsTask().Wait();
         Pc = null; Laptop = null;

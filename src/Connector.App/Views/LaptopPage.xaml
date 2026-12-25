@@ -36,10 +36,7 @@
         <ToggleSwitch Header="Cho phép PC điều khiển laptop này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.AllowControl, Mode=TwoWay}"/>
         <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource Hint}"><Run Text="Địa chỉ IP của laptop này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses, Mode=OneWay}"/></TextBlock>
       </StackPanel>
-      <StackPanel Style="{StaticResource Card}">
-        <TextBlock Text="Loa" Style="{StaticResource CardTitle}"/>
-        <TextBlock Text="{x:Bind Vm.SoundText, Mode=OneWay}" TextWrapping="Wrap"/>
-      </StackPanel>
+      <views:SoundCard/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Thiết bị" Style="{StaticResource CardTitle}"/>
         <Grid ColumnSpacing="16">

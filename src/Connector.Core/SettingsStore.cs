@@ -16,7 +16,7 @@ public sealed class SettingsStore(string directory)
         try
         {
             var s = JsonSerializer.Deserialize<AppSettings>(Patiently(30, () => File.ReadAllText(FilePath)), Json) ?? throw new JsonException("Empty settings.");
-            return s with { LaptopVolume = Math.Clamp(s.LaptopVolume, 0, 100), PendingMutes = s.PendingMutes ?? [] };
+            return s with { OtherVolume = Math.Clamp(s.OtherVolume, 0, 100), PendingMutes = s.PendingMutes ?? [] };
         }
         catch (JsonException)
         {

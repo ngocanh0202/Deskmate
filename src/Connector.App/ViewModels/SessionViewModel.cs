@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Connector.Core;
+using Connector.Platform.Audio;
 using Connector.Platform.Os;
 using Connector.Platform.Sessions;
 
@@ -17,6 +18,8 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
 {
     protected const string MouseGlyph = "\uE962", KeyboardGlyph = "\uE92E", SpeakerGlyph = "\uE767";
     readonly Session _session;
+    readonly SoundSender? _sender = App.Host.Sender;
+    readonly SoundPlayer? _player = App.Host.Player;
     bool _disposed;
 
     protected SessionViewModel(Session session)
@@ -25,6 +28,8 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
         _session.Changed += Refresh;
         Settings.Changed += Refresh;
         App.Host.Devices.Changed += Refresh;
+        if (_sender is not null) _sender.Changed += Refresh;
+        if (_player is not null) _player.Changed += Refresh;
     }
 
     protected static SettingsService Settings => App.Host.Settings;
@@ -52,12 +57,12 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
         _ => "",
     };
 
-    public DeviceLine[] OwnDevices => Lines(App.Host.Devices.Current, own: true);
-    public DeviceLine[] PeerDevices => _session.PeerDevices is { } d ? Lines(d, own: false) : [];
+    public DeviceLine[] OwnDevices => Lines(App.Host.Devices.Current, SharesOwnInput, App.Host.Player?.IsReceiving == true);
+    public DeviceLine[] PeerDevices => _session.PeerDevices is { } d ? Lines(d, false, App.Host.Sender?.IsSending == true) : [];
     public bool HasPeerDevices => _session.PeerDevices is not null;
 
-    protected abstract DeviceLine[] Lines(DeviceSnapshot d, bool own);
-    protected static DeviceLine[] Lines(DeviceSnapshot d, bool inputInUse, bool speakerInUse) =>
+    protected virtual bool SharesOwnInput => false;
+    static DeviceLine[] Lines(DeviceSnapshot d, bool inputInUse, bool speakerInUse) =>
     [
         .. d.Mice.Select(n => new DeviceLine(MouseGlyph, n, inputInUse)),
         .. d.Keyboards.Select(n => new DeviceLine(KeyboardGlyph, n, inputInUse)),
@@ -87,5 +92,7 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
         _session.Changed -= Refresh;
         Settings.Changed -= Refresh;
         App.Host.Devices.Changed -= Refresh;
+        if (_sender is not null) _sender.Changed -= Refresh;
+        if (_player is not null) _player.Changed -= Refresh;
     }
 }

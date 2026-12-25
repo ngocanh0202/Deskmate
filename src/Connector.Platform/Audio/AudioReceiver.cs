@@ -6,7 +6,7 @@ using NAudio.Wave;
 
 namespace Connector.Platform.Audio;
 
-/// <summary>Receives the PC's sound and plays it on this machine's default speaker, whichever that is at the moment.</summary>
+/// <summary>Receives the other machine's sound and plays it on this machine's default speaker, whichever that is at the moment.</summary>
 public sealed class AudioReceiver : IDisposable
 {
     const int PlayerMs = 30;
@@ -24,7 +24,7 @@ public sealed class AudioReceiver : IDisposable
     }
 
     internal JitterBuffer Buffer { get; } = new();
-    /// <summary>About how long sound takes from leaving the PC to being heard, without the network itself.</summary>
+    /// <summary>About how long sound takes from leaving the other machine to being heard, without the network itself.</summary>
     public double LatencyMs => Buffer.BufferedMs + PlayerMs;
 
     void Receive(byte[] key, IPAddress from)

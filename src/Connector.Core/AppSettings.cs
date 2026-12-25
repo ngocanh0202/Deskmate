@@ -1,10 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace Connector.Core;
 
 public enum Role { Unset, Pc, Laptop }
 public enum AppTheme { Windows, Light, Dark }
-public enum AudioTarget { Pc, Laptop, Both }
+/// <summary>Where a machine's own sound comes out. The names in the file are from when only the PC could send.</summary>
+public enum SoundTarget { [JsonStringEnumMemberName("Pc")] Here, [JsonStringEnumMemberName("Laptop")] Other, Both }
 public sealed record PairedMachine(string Name, string CertSha256Hex, string? LastAddress);
-/// <summary>The mute state to put back if the app stopped while it was holding the PC silent.</summary>
+/// <summary>The mute state to put back if the app stopped while it was holding the speakers silent.</summary>
 public sealed record MuteState(string DeviceId, bool WasMuted);
 
 public sealed record AppSettings
@@ -13,8 +16,8 @@ public sealed record AppSettings
     public Side LaptopSide { get; init; } = Side.Left;
     public bool InputEnabled { get; init; } = true;
     public bool AllowControl { get; init; } = true;
-    public AudioTarget AudioTarget { get; init; } = AudioTarget.Pc;
-    public int LaptopVolume { get; init; } = 100;
+    [JsonPropertyName("AudioTarget")] public SoundTarget SoundTarget { get; init; } = SoundTarget.Here;
+    [JsonPropertyName("LaptopVolume")] public int OtherVolume { get; init; } = 100;
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

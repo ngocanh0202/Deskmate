@@ -46,7 +46,7 @@ public sealed unsafe class DeviceWatcher : IDeviceSource, IDisposable
             using var e = new MMDeviceEnumerator();
             var names = new List<string>();
             foreach (var d in e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
-                using (d) names.Add(d.FriendlyName);
+                using (d) if (!VirtualSpeaker.IsVirtual(d.FriendlyName)) names.Add(d.FriendlyName); // nobody can hear those
             return [.. names.Take(16)];
         }
         catch (System.Runtime.InteropServices.COMException) { return []; } // the audio service is not running

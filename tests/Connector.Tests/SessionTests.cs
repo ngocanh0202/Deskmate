@@ -182,9 +182,9 @@ public class SettingsServiceTests
     {
         var dir = Path.Combine(Path.GetTempPath(), "connector-tests", Guid.NewGuid().ToString("N"));
         var s = new SettingsService(new(dir)); int n = 0; s.Changed += () => n++;
-        s.Update(x => x with { LaptopVolume = 40 }); s.Update(x => x with { LaptopVolume = 40 });
+        s.Update(x => x with { OtherVolume = 40 }); s.Update(x => x with { OtherVolume = 40 });
         Assert.Equal(1, n);
-        Assert.Equal(40, new SettingsStore(dir).Load().LaptopVolume);
+        Assert.Equal(40, new SettingsStore(dir).Load().OtherVolume);
         Directory.Delete(dir, true);
     }
 }
@@ -197,15 +197,15 @@ public class SettingsServiceTroubleTests
         var dir = Path.Combine(Path.GetTempPath(), "connector-tests", Guid.NewGuid().ToString("N"));
         var store = new SettingsStore(dir);
         var s = new SettingsService(store);
-        s.Update(x => x with { LaptopVolume = 40 });
+        s.Update(x => x with { OtherVolume = 40 });
         using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            s.Update(x => x with { LaptopVolume = 30 });
-            Assert.Equal(30, s.Current.LaptopVolume);
+            s.Update(x => x with { OtherVolume = 30 });
+            Assert.Equal(30, s.Current.OtherVolume);
             Assert.False(s.Saved);
         }
         for (int i = 0; i < 100 && !s.Saved; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Equal(30, new SettingsStore(dir).Load().LaptopVolume);
+        Assert.Equal(30, new SettingsStore(dir).Load().OtherVolume);
         Directory.Delete(dir, true);
     }
 }

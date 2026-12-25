@@ -1,0 +1,53 @@
+name: Virtual speaker
+
+# Installs VB-CABLE on a machine without speakers, like a PC that has none, and checks that its sound can be taken.
+on:
+  push:
+    branches: ["build/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Connector.Tests
+      - name: Install VB-CABLE
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile cable.zip
+          $pinned = [regex]::Match((Get-Content src/Connector.Platform/Os/VirtualSpeaker.cs -Raw), '"([0-9A-F]{64})"').Groups[1].Value
+          if ((Get-FileHash cable.zip).Hash -ne $pinned) { throw "The package has changed: check it again and update the pinned hash" }
+          Expand-Archive cable.zip cable
+          Start-Service AudioEndpointBuilder, Audiosrv
+          "Speakers before:"; Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Format-Table FriendlyName, Status
+          $p = Start-Process cable\VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "The setup did not end" }
+          "Setup exit code: $($p.ExitCode)"
+          Start-Sleep 5
+          "Speakers after:"; Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Format-Table FriendlyName, Status
+          foreach ($r in 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node') {
+            Get-ItemProperty "$r\Microsoft\Windows\CurrentVersion\Uninstall\VB*" -ErrorAction SilentlyContinue | Format-List PSPath, DisplayName, UninstallString
+          }
+      - name: Take its sound
+        shell: pwsh
+        run: |
+          $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
+          & $t -explicit only -method "*Sound_can_be_taken_from_the_virtual_speaker" -diagnostics
+          exit $LASTEXITCODE
+      - name: Remove VB-CABLE
+        shell: pwsh
+        run: |
+          $p = Start-Process cable\VBCABLE_Setup_x64.exe '-u','-h' -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "The removal did not end" }
+          Start-Sleep 3
+          $left = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\VB*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\VB*' -ErrorAction SilentlyContinue
+          "Exit code: $($p.ExitCode), entries left: $(@($left).Count)"
+          if ($left) { throw "The uninstall entry is still there" }

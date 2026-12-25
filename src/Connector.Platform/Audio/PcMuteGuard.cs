@@ -4,7 +4,7 @@ using Connector.Platform.Sessions;
 namespace Connector.Platform.Audio;
 
 /// <summary>
-/// Keeps the PC's speakers silent while its sound plays on the laptop, and always puts back what was there.
+/// Keeps this machine's speakers silent while its sound plays on the other one, and always puts back what was there.
 /// The original state is on disk before anything is muted, so another process can restore it after a crash.
 /// </summary>
 public sealed class PcMuteGuard(IEndpointMute mute, SettingsService settings)

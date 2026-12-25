@@ -33,7 +33,7 @@ public sealed class UpdaterTests : IDisposable
 
     [Theory, InlineData(HttpStatusCode.Forbidden, "{}"), InlineData(HttpStatusCode.OK, "not json"), InlineData(HttpStatusCode.OK, "[]")]
     public async Task Trouble_is_one_kind_of_error(HttpStatusCode status, string body) =>
-        await Assert.ThrowsAsync<UpdateException>(() => New(body, status: status).CheckAsync(Ct));
+        await Assert.ThrowsAsync<DownloadException>(() => New(body, status: status).CheckAsync(Ct));
 
     [Fact]
     public async Task Downloads_the_exact_file_and_reports_progress()
@@ -62,7 +62,7 @@ public sealed class UpdaterTests : IDisposable
     public async Task A_download_that_stalls_ends_with_an_error()
     {
         var u = new Updater(new FakeGitHub(_ => new(HttpStatusCode.OK) { Content = new StreamContent(new Silent()) }), new(1, 0), _dir) { StallLimit = TimeSpan.FromMilliseconds(200) };
-        await Assert.ThrowsAsync<UpdateException>(() => u.DownloadAsync(new(new(2, 0), Good, new('0', 64)), _ => { }, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct));
+        await Assert.ThrowsAsync<DownloadException>(() => u.DownloadAsync(new(new(2, 0), Good, new('0', 64)), _ => { }, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct));
     }
 
     /// <summary>Started as admin, the installer could only open the new version as admin too.</summary>
@@ -79,7 +79,7 @@ public sealed class UpdaterTests : IDisposable
     {
         var u = New(Json(digest: "sha256:" + new string('0', 64)));
         var info = (await u.CheckAsync(Ct))!;
-        await Assert.ThrowsAsync<UpdateException>(() => u.DownloadAsync(info, _ => { }, Ct));
+        await Assert.ThrowsAsync<DownloadException>(() => u.DownloadAsync(info, _ => { }, Ct));
         Assert.Empty(Directory.GetFiles(_dir));
     }
 }

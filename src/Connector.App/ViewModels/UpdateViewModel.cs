@@ -52,7 +52,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             if (_found is not null) Message = $"Có bản mới {_found.Version}. Hãy cập nhật trên cả hai máy.";
             else if (!quiet) Message = "Bạn đang dùng bản mới nhất.";
         }
-        catch (UpdateException) { if (!quiet) Message = "Chưa kiểm tra được. Hãy xem lại kết nối Internet rồi thử lại."; }
+        catch (DownloadException) { if (!quiet) Message = "Chưa kiểm tra được. Hãy xem lại kết nối Internet rồi thử lại."; }
         finally { IsBusy = false; }
     }
 
@@ -69,7 +69,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             await Task.Run(() => Updater.Install(file, info));
             Message = "Chưa cập nhật vì Windows chưa được cho phép cài. Bạn có thể thử lại.";
         }
-        catch (UpdateException) { Message = "Tải bản mới không thành công. Bạn thử lại nhé."; }
+        catch (DownloadException) { Message = "Tải bản mới không thành công. Bạn thử lại nhé."; }
         finally { IsBusy = false; }
     }
 }

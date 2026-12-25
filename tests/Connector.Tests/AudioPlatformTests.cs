@@ -14,6 +14,7 @@ public sealed class PcMuteGuardTests : IDisposable
         public readonly Dictionary<string, bool> Muted = new() { ["a"] = false, ["b"] = false };
         public string? Default = "a";
         public bool SavedFirst = true;
+        public bool IsVirtual(string id) => false;
         public string? DefaultDeviceId() => Default;
         public bool? GetMute(string id) => Muted.TryGetValue(id, out var m) ? m : null;
         public bool SetMute(string id, bool m)
@@ -145,7 +146,8 @@ public sealed class SharedAudioTests : SessionTestBase
 {
     sealed class NoMute : IEndpointMute
     {
-        public bool Muted;
+        public bool Muted, Virtual;
+        public bool IsVirtual(string id) => Virtual;
         public string? DefaultDeviceId() => "pc";
         public bool? GetMute(string id) => Muted;
         public bool SetMute(string id, bool m) { Muted = m; return true; }
@@ -159,36 +161,36 @@ public sealed class SharedAudioTests : SessionTestBase
     public async Task Follows_the_setting_and_gives_sound_back_when_the_laptop_goes()
     {
         PairDirectly();
-        using var laptop = new LaptopAudio(_laptop, play: false);
-        using var pc = new PcAudio(_pc, _mute, _capture);
+        using var laptop = new SoundPlayer(_laptop, () => true, play: false);
+        using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null);
         Assert.False(_mute.Muted);
 
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
         await Until(() => _mute.Muted && _capture.Running && laptop.IsReceiving);
         Assert.True(pc.OnVolumeKey(0xAE));
-        await Until(() => _pcSettings.Current.LaptopVolume == 98);
+        await Until(() => _pcSettings.Current.OtherVolume == 98);
         Assert.True(pc.OnVolumeKey(0xAD)); Assert.True(pc.Muted);
 
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Both });
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Both });
         await Until(() => !_mute.Muted);
         Assert.True(_capture.Running);
         Assert.False(pc.OnVolumeKey(0xAE)); // the PC speaker is audible, so the key is Windows' again
 
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
         await Until(() => _mute.Muted);
         await _laptop.DisposeAsync();
         await Until(() => !_mute.Muted && !_capture.Running, TimeSpan.FromSeconds(4));
-        Assert.Equal(AudioTarget.Laptop, _pcSettings.Current.AudioTarget); // remembered for next time
+        Assert.Equal(SoundTarget.Other, _pcSettings.Current.SoundTarget); // remembered for next time
     }
 
     [Fact]
     public async Task Sound_comes_back_when_a_shutdown_is_cancelled()
     {
         PairDirectly();
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
-        using var pc = new PcAudio(_pc, _mute, _capture);
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => _mute.Muted);
         pc.PauseFor(TimeSpan.FromSeconds(1));
@@ -199,12 +201,69 @@ public sealed class SharedAudioTests : SessionTestBase
     }
 
     [Fact]
+    public async Task A_virtual_speaker_is_sent_but_never_muted()
+    {
+        PairDirectly();
+        _mute.Virtual = true;
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        using var pc = new SoundSender(_pc, _mute, _capture);
+        _laptop.Start(); _pc.Start();
+        await Until(() => _capture.Running);
+        await Until(() => pc.OnVolumeKey(0xAE)); // the keys still control the other machine
+        Assert.False(_mute.Muted);
+        Assert.Empty(_pcSettings.Current.PendingMutes);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task Either_machine_can_send_and_the_later_choice_wins(bool pcFirst)
+    {
+        PairDirectly();
+        var (mute2, capture2) = (new NoMute(), new FakeCapture());
+        using var pcOut = new SoundSender(_pc, _mute, _capture);
+        using var laptopOut = new SoundSender(_laptop, mute2, capture2);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false);
+        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, play: false);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && _pc.PeerDevices is not null && _laptop.PeerDevices is not null);
+        await Task.Delay(3100, Ct); // past the time in which a choice counts as made while apart
+
+        var (firstSettings, secondSettings) = pcFirst ? (_pcSettings, _laptopSettings) : (_laptopSettings, _pcSettings);
+        var (firstOut, secondOut) = pcFirst ? (pcOut, laptopOut) : (laptopOut, pcOut);
+        var (firstIn, secondIn) = pcFirst ? (pcIn, laptopIn) : (laptopIn, pcIn);
+        firstSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => firstOut.IsSending && secondIn.IsReceiving);
+        secondSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => secondOut.IsSending && firstIn.IsReceiving && !firstOut.IsSending && !secondIn.IsReceiving);
+        Assert.Equal(SoundTarget.Here, firstSettings.Current.SoundTarget);
+        Assert.Equal(SoundTarget.Other, secondSettings.Current.SoundTarget);
+    }
+
+    [Fact]
+    public async Task When_both_were_set_to_send_only_the_pc_does()
+    {
+        PairDirectly();
+        var capture2 = new FakeCapture();
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        using var pcOut = new SoundSender(_pc, _mute, _capture);
+        using var laptopOut = new SoundSender(_laptop, new NoMute(), capture2);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false);
+        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, play: false);
+        _laptop.Start(); _pc.Start();
+        await Until(() => pcOut.IsSending && laptopIn.IsReceiving && !laptopOut.IsSending && _laptopSettings.Current.SoundTarget == SoundTarget.Here);
+        await Task.Delay(700, Ct);
+        Assert.True(pcOut.IsSending && laptopIn.IsReceiving);
+        Assert.False(laptopOut.IsSending || pcIn.IsReceiving);
+        Assert.Equal(SoundTarget.Other, _pcSettings.Current.SoundTarget);
+    }
+
+    [Fact]
     public async Task Sound_starts_after_an_unexpected_error()
     {
         PairDirectly();
         _capture.Fail = true;
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
-        using var pc = new PcAudio(_pc, _mute, _capture);
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => !_capture.Fail && _capture.Running && _mute.Muted);
     }
@@ -214,8 +273,8 @@ public sealed class SharedAudioTests : SessionTestBase
     {
         PairDirectly();
         _laptopDevices.Set(new([], [], []));
-        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
-        using var pc = new PcAudio(_pc, _mute, _capture);
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null);
         await Task.Delay(700, Ct);

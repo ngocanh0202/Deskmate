@@ -12,6 +12,8 @@ public interface IEndpointMute
     bool? GetMute(string id);
     /// <returns>False when the device is gone.</returns>
     bool SetMute(string id, bool m);
+    /// <summary>True for a speaker nobody can hear, which needs no muting.</summary>
+    bool IsVirtual(string id);
 }
 
 public sealed class WindowsEndpointMute : IEndpointMute
@@ -30,6 +32,8 @@ public sealed class WindowsEndpointMute : IEndpointMute
 
     public bool? GetMute(string id) => With<bool?>(id, d => d.AudioEndpointVolume.Mute);
     public bool SetMute(string id, bool m) => With<bool?>(id, d => d.AudioEndpointVolume.Mute = m) is not null;
+
+    public bool IsVirtual(string id) => With<bool?>(id, d => Os.VirtualSpeaker.IsVirtual(d.FriendlyName)) == true;
 
     static T? With<T>(string id, Func<MMDevice, T> use)
     {
