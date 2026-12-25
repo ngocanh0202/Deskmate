@@ -12,6 +12,7 @@ public sealed class TabSharingTests : SessionTestBase
         public volatile BrowserTab? Under;
         public bool CanOpen = true;
         public readonly ConcurrentQueue<string> Log = new();
+        public void Prepare() { }
         public BrowserTab? At(PointI p, Func<bool> wanted) => Under;
         public bool Open(string browser, Uri url) { Log.Enqueue($"open {browser} {url.AbsoluteUri}"); return CanOpen; }
         public void Close(BrowserTab tab) => Log.Enqueue("close " + tab.Url);

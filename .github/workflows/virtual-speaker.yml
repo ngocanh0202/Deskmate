@@ -1,6 +1,7 @@
 name: Virtual speaker
 
 # Installs VB-CABLE on a machine without speakers, like a PC that has none, and checks that its sound can be taken.
+# Then installs VAC Lite as well and checks that one carries this machine's sound and the other a microphone.
 on:
   push:
     branches: ["build/**"]
@@ -41,6 +42,20 @@ jobs:
         run: |
           $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
           & $t -explicit only -method "*Sound_can_be_taken_from_the_virtual_speaker" -diagnostics
+          exit $LASTEXITCODE
+      - name: Install VAC Lite
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in 'microphone', 'microphone\NonPackaged') {
+            $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow
+          } }
+          .github/install-vac.ps1
+      - name: Bring in a microphone
+        shell: pwsh
+        run: |
+          $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
+          & $t -explicit only -method "*A_microphone_from_another_machine*" -diagnostics
           exit $LASTEXITCODE
       - name: Remove VB-CABLE
         shell: pwsh

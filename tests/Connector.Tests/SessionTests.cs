@@ -27,7 +27,7 @@ public abstract class SessionTestBase : IAsyncLifetime
     protected static readonly ScreenLayout LaptopScreen = new([new(0, 0, 1600, 900)]);
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "connector-tests", "session-" + Guid.NewGuid().ToString("N"));
-    readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp());
+    readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp());
     readonly int _laptopAudio = FreeUdp(); // two real machines never compete for one port
     protected readonly FakeDevices _laptopDevices = new("Loa laptop");
     protected SettingsService _pcSettings = null!, _laptopSettings = null!;
@@ -69,7 +69,7 @@ public abstract class SessionTestBase : IAsyncLifetime
         while (!ok()) { Assert.True(DateTime.UtcNow < end, "Timed out waiting for the condition."); await Task.Delay(20, Ct); }
     }
     // ---- A second machine beside the PC. On one test machine it needs ports of its own.
-    readonly Ports _ports2 = new(FreeTcp(), FreeUdp(), FreeUdp());
+    readonly Ports _ports2 = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp());
     protected readonly FakeDevices _thirdDevices = new("Loa máy ba");
     protected SettingsService _thirdSettings = null!;
     protected PcSession _pc2 = null!;

@@ -16,6 +16,7 @@ public sealed class RealBrowserTests : SessionTestBase
     sealed class Opening(BrowserTabs real) : IBrowserTabs
     {
         public volatile string? Opened;
+        public void Prepare() { }
         public BrowserTab? At(PointI p, Func<bool> wanted) => null;
         public bool Open(string browser, Uri url) { Opened = $"{browser} {url.AbsoluteUri}"; return real.Open(browser, new(url.AbsoluteUri.Replace("/b.html", "/z.html"))); }
         public void Close(BrowserTab tab) { }
@@ -94,7 +95,9 @@ public sealed class RealBrowserTests : SessionTestBase
         {
             SetCursorPos(start.X, start.Y); await Task.Delay(300, Ct);
             Mouse(MOUSEEVENTF_LEFTDOWN, 0, 0);
-            for (int i = 0; i < 400 && engine.Owner == Owner.Pc; i++) { Mouse(MOUSEEVENTF_MOVE, -12, i < 20 ? 6 : 0); await Task.Delay(12, Ct); }
+            for (int i = 0; i < 250 && engine.Owner == Owner.Pc; i++) { Mouse(MOUSEEVENTF_MOVE, -12, i < 20 ? 6 : 0); await Task.Delay(12, Ct); }
+            if (engine.Owner == Owner.Pc)
+                foreach (var w in Windows(browser)) Say($"{browser} {w} {BrowserTabs.Title(w)}: {string.Join(" | ", look.Parts(w).Tabs.Select(t => t.CachedName))}; pages {string.Join(" | ", look.Parts(w).Pages.Select(t => t.CachedName))}{(w == GetForegroundWindow() ? " FRONT" : "")}");
             Assert.Equal(Owner.Laptop, engine.Owner);
             await Task.Delay(200, Ct);
             Mouse(MOUSEEVENTF_LEFTUP, 0, 0);

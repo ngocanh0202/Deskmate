@@ -24,6 +24,8 @@ public sealed record AppSettings
     public bool ShareClipboard { get; init; } = true;
     /// <summary>A browser tab dragged past the edge opens on the machine there.</summary>
     public bool ShareTabs { get; init; } = true;
+    /// <summary>The other machine may use this one's microphone. Off until the user asks for it.</summary>
+    public bool ShareMicrophone { get; init; }
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

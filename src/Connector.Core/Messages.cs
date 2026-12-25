@@ -18,6 +18,11 @@ public sealed record Ping : ControlMessage;
 /// <summary>Something was copied: this many packed bytes follow in <see cref="ClipboardPart"/>s. It replaces one that is not complete yet.</summary>
 public sealed record ClipboardStart(ClipboardKind Kind, int Length) : ControlMessage;
 public sealed record ClipboardPart(byte[] Data) : ControlMessage;
+/// <summary>The sender's microphone is on offer. The answer is <see cref="MicrophoneReady"/>.</summary>
+public sealed record MicrophoneStart(byte[] Key) : ControlMessage;
+public sealed record MicrophoneStop : ControlMessage;
+/// <summary>False when no program here could hear it, or when another machine's microphone took its place.</summary>
+public sealed record MicrophoneReady(bool Ok) : ControlMessage;
 /// <summary>To the PC: the left button went down on a browser tab, so a drag may carry it to another machine.</summary>
 public sealed record TabGrabbed : ControlMessage;
 /// <summary>Open the page of a carried tab. The answer is <see cref="TabOpened"/>.</summary>

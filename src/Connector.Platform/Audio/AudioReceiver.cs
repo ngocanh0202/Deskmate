@@ -6,17 +6,20 @@ using NAudio.Wave;
 
 namespace Connector.Platform.Audio;
 
-/// <summary>Receives the other machine's sound and plays it on this machine's default speaker, whichever that is at the moment.</summary>
+/// <summary>Receives the other machine's sound and plays it on this machine's default speaker, whichever that is at the moment, or on one that is given.</summary>
 public sealed class AudioReceiver : IDisposable
 {
     const int PlayerMs = 30;
+    readonly Func<string?>? _speaker;
     readonly UdpClient _udp;
     readonly CancellationTokenSource _stop = new();
     readonly Task _playing = Task.CompletedTask;
 
+    /// <param name="speaker">The device to play on, asked again and again because it may change. Null for the default one.</param>
     /// <exception cref="SocketException">The port is in use.</exception>
-    public AudioReceiver(int port, byte[] key, IPAddress from, bool play = true)
+    public AudioReceiver(int port, byte[] key, IPAddress from, bool play = true, Func<string?>? speaker = null)
     {
+        _speaker = speaker;
         _udp = new(new IPEndPoint(IPAddress.Any, port));
         _udp.Client.ReceiveBufferSize = 1 << 20;
         new Thread(() => Receive(key, from)) { IsBackground = true, Name = "Audio receive", Priority = ThreadPriority.AboveNormal }.Start();
@@ -53,13 +56,22 @@ public sealed class AudioReceiver : IDisposable
         {
             try
             {
-                using var player = await new WasapiPlayerBuilder().WithDefaultDeviceStreamRouting().WithLatency(PlayerMs)
+                string? id = _speaker?.Invoke();
+                if (_speaker is not null && id is null) throw new InvalidOperationException("Nothing to play on.");
+                using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+                using var device = id is null ? null : devices.GetDevice(id);
+                var builder = new WasapiPlayerBuilder();
+                using var player = await (device is null ? builder.WithDefaultDeviceStreamRouting() : builder.WithDevice(device)).WithLatency(PlayerMs)
                     .WithMmcssThreadPriority("Pro Audio").BuildAsync().ConfigureAwait(false);
                 var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 player.PlaybackStopped += (_, _) => ended.TrySetResult();
                 player.Init(new Source(Buffer));
                 player.Play();
-                await ended.Task.WaitAsync(_stop.Token).ConfigureAwait(false);
+                do
+                    try { await ended.Task.WaitAsync(TimeSpan.FromSeconds(2), _stop.Token).ConfigureAwait(false); }
+                    catch (TimeoutException) { }
+                while (!ended.Task.IsCompleted && (_speaker is null || _speaker() == id));
+                if (!ended.Task.IsCompleted) continue; // it should play on another one now
             }
             catch (OperationCanceledException) { return; }
             catch (Exception) { } // no speaker right now

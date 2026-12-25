@@ -37,6 +37,8 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
         return _automation = a;
     }
 
+    public void Prepare() => Automation();
+
     public BrowserTab? At(PointI p, Func<bool> wanted)
     {
         try
@@ -46,28 +48,31 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
             var a = Automation();
             var under = a.ElementFromPointBuildCache(new tagPOINT { x = p.X, y = p.Y }, _basics);
             if (under.CachedControlType is not TypeTabItem and not TypeButton) under = a.ControlViewWalker.GetParentElementBuildCache(under, _basics);
-            if (under?.CachedControlType != TypeTabItem) return null;
-            string name = under.CachedName;
-            // Web pages can have things called tabs too, but those are inside the page.
-            int index = Parts(window).Tabs.FindIndex(t => a.CompareElements(t, under) != 0);
-            if (index < 0) return null;
+            // Web pages can have things called tabs too, but those are inside the page and not among the parts.
+            int index = under?.CachedControlType == TypeTabItem ? Parts(window).Tabs.FindIndex(t => a.CompareElements(t, under) != 0) : -1;
 
-            // The press has just selected the tab, so its page may still be on its way. A drag may already have moved it to a window of its own.
+            // The press has just selected the tab, so its page may still be on its way.
             for (var since = Stopwatch.StartNew(); since.ElapsedMilliseconds < 1500 && wanted(); Thread.Sleep(50))
-                foreach (var w in new HashSet<nint> { window, GetForegroundWindow() })
-                {
-                    if (BrowserOf(w) != browser) continue;
-                    foreach (var d in Parts(w).Pages)
-                    {
-                        if (d.GetCurrentPattern(PatternValue) is not IUIAutomationValuePattern v || v.CurrentValue is not { Length: > 0 } address) continue;
-                        if (!Uri.TryCreate(address, UriKind.Absolute, out var url) || !TabSharing.IsWebPage(url)) continue;
-                        if (Belongs(name, d.CachedName) || address.Contains("://" + name, StringComparison.OrdinalIgnoreCase)) return new(browser, address, name, window, index);
-                    }
-                }
+            {
+                // Some browsers give a dragged tab a window of its own at once. Then that is the tab, whatever is at the point by now.
+                nint front = GetForegroundWindow();
+                bool torn = front != window && BrowserOf(front) == browser;
+                var (tabs, pages) = Parts(torn ? front : window);
+                if (torn ? tabs.Count != 1 : index < 0) continue;
+                string name = torn ? tabs[0].CachedName : under!.CachedName;
+                var address = pages.Select(d => Address(d, name)).FirstOrDefault(u => u is not null);
+                if (address is not null && GetForegroundWindow() == front) return new(browser, address, name, window, torn ? -1 : index);
+            }
         }
         catch (Exception e) when (IsGone(e)) { }
         return null;
     }
+
+    /// <summary>The address of a web page if it belongs to that tab.</summary>
+    static string? Address(IUIAutomationElement page, string tab) =>
+        page.GetCurrentPattern(PatternValue) is IUIAutomationValuePattern v && v.CurrentValue is { Length: > 0 } address
+        && Uri.TryCreate(address, UriKind.Absolute, out var url) && TabSharing.IsWebPage(url)
+        && (Belongs(tab, page.CachedName) || address.Contains("://" + tab, StringComparison.OrdinalIgnoreCase)) ? address : null;
 
     public void Close(BrowserTab tab)
     {
@@ -78,7 +83,7 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
                     if (BrowserOf(w) != tab.Browser) continue;
                     var tabs = Parts(w).Tabs;
                     var same = tabs.Where(t => SameTab(t.CachedName, tab.Name)).ToArray();
-                    var it = same.Length == 1 ? same[0] : w == tab.Window && tab.Index < tabs.Count ? same.FirstOrDefault(t => t == tabs[tab.Index]) : null;
+                    var it = same.Length == 1 ? same[0] : w == tab.Window && tab.Index >= 0 && tab.Index < tabs.Count ? same.FirstOrDefault(t => t == tabs[tab.Index]) : null;
                     if (it is null) continue;
                     var buttons = it.FindAll(TreeScope.TreeScope_Descendants, _button);
                     if (buttons.Length == 0) // narrow tabs only have one while selected

@@ -6,12 +6,14 @@ using Connector.Platform.Sessions;
 namespace Connector.Platform.Tabs;
 
 /// <param name="Browser">Program name without extension, such as "msedge".</param>
-/// <param name="Window">The window it was in, and which tab of that window it was.</param>
+/// <param name="Window">The window it was in, and which tab of that window it was, or -1 when that is not known.</param>
 public sealed record BrowserTab(string Browser, string Url, string Name, nint Window, int Index);
 
 /// <summary>All of these may take a while. They are called from one thread.</summary>
 public interface IBrowserTabs
 {
+    /// <summary>Does the slow part of the first <see cref="At"/>.</summary>
+    void Prepare();
     /// <summary>The browser tab at this point that shows a web page, or null.</summary>
     /// <param name="wanted">Stop looking when this is no longer true.</param>
     BrowserTab? At(PointI p, Func<bool> wanted);
@@ -52,6 +54,7 @@ public sealed class TabSharing : IDisposable
             input.Hook.LeftDown = (x, y) => Pressed(() => new(x, y), p => input.TabHeld(null, () => IsLatest(p)));
             input.Hook.TabCarried = second => SendHeld(_sessions[second ? 1 : 0]);
         }
+        Do(_tabs.Prepare);
         new Thread(() => { foreach (var a in _work.GetConsumingEnumerable()) a(); }) { IsBackground = true, Name = "Browser tabs" }.Start();
     }
 

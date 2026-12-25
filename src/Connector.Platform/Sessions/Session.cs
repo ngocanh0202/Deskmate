@@ -8,10 +8,10 @@ namespace Connector.Platform.Sessions;
 /// <summary>Disconnected: not paired or stopped. Unreachable: still trying, but it has taken a while.</summary>
 public enum LinkState { Disconnected, Searching, Connected, VersionMismatch, Unreachable }
 
-/// <summary>Control is TCP; the other two are UDP. The laptop listens on all three.</summary>
-public sealed record Ports(int Control, int Discovery, int Audio)
+/// <summary>Control is TCP; the others are UDP. The laptop listens on the first two; whoever plays the sound or the microphone listens on those.</summary>
+public sealed record Ports(int Control, int Discovery, int Audio, int Microphone)
 {
-    public static readonly Ports Default = new(47800, 47801, 47802);
+    public static readonly Ports Default = new(47800, 47801, 47802, 47803);
 }
 
 /// <summary>What both roles share: one live channel at a time and what the peer said about itself.

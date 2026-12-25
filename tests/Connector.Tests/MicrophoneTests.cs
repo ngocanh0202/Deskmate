@@ -1,0 +1,105 @@
+using Connector.Core;
+using Connector.Platform.Audio;
+using Connector.Platform.Os;
+namespace Connector.Tests;
+
+public class VirtualCableTests
+{
+    const string CableIn = "CABLE Input (VB-Audio Virtual Cable)", Cable16 = "CABLE In 16ch (VB-Audio Virtual Cable)", CableOut = "CABLE Output (VB-Audio Virtual Cable)",
+        Line = "Line 1 (Virtual Audio Cable)", Real = "Speakers (Realtek Audio)";
+    static VirtualCable? Choose(string[] speakers, params string?[] inUse) =>
+        VirtualCable.Choose([.. speakers.Select(s => ("id:" + s, s))], [("m1", "Microphone (USB)"), .. speakers.Contains(CableIn) ? [("m2", CableOut)] : Array.Empty<(string, string)>(), .. speakers.Contains(Line) ? [("m3", Line)] : Array.Empty<(string, string)>()], inUse);
+
+    [Fact] public void With_real_speakers_one_cable_is_enough() => Assert.Equal(new("id:" + CableIn, CableOut), Choose([Real, Cable16, CableIn], Real, Real));
+    [Fact] public void A_cable_that_plays_this_machines_sound_is_not_free() => Assert.Null(Choose([CableIn, Cable16], CableIn, CableIn));
+    [Fact] public void Its_second_speaker_is_the_same_cable() => Assert.Null(Choose([CableIn, Cable16], Cable16, null));
+    [Fact] public void Used_for_calls_only_is_in_use_too() => Assert.Null(Choose([Real, CableIn], Real, CableIn));
+    [Fact] public void The_second_cable_carries_the_microphone() => Assert.Equal(new("id:" + Line, Line), Choose([CableIn, Cable16, Line], CableIn, CableIn));
+    [Fact] public void Either_way_round() => Assert.Equal(new("id:" + CableIn, CableOut), Choose([Cable16, CableIn, Line], Line, Line));
+    [Fact] public void Both_kinds_are_virtual_speakers() => Assert.True(VirtualSpeaker.IsVirtual(Line) && VirtualSpeaker.IsVirtual(CableIn) && !VirtualSpeaker.IsVirtual(Real));
+}
+
+public sealed class MicrophoneTests : SessionTestBase
+{
+    sealed class FakeMicrophone : IMicrophone
+    {
+        volatile AudioFrameSender? _to;
+        public volatile string? Device = "mic";
+        public int Starts;
+        public string? DefaultDevice() => Device;
+        public bool Running => _to is not null;
+        public void Start(string device, AudioFrameSender to) { _to = to; Interlocked.Increment(ref Starts); }
+        public void Stop() => _to = null;
+        public void Speak() { var pcm = new byte[AudioFrame * 20]; for (int i = 0; i < pcm.Length; i += 2) pcm[i + 1] = 0x10; _to?.Feed(pcm); }
+        const int AudioFrame = Core.Audio.AudioPacketCodec.FrameBytes;
+    }
+    readonly FakeMicrophone _mic = new(), _mic2 = new();
+    volatile VirtualCable? _cable = new("speaker", "Line 1");
+
+    MicrophoneReceiver Receiver(Platform.Sessions.PcSession? second = null) => new(_pc, () => _cable, play: false, second);
+    MicrophoneSender Sender() => new(_laptop, _mic) { AskAgain = TimeSpan.FromMilliseconds(300) };
+    static bool Heard(MicrophoneReceiver r) { var pcm = new short[960]; r.Buffer?.Read(pcm); return pcm.Any(s => s != 0); }
+
+    [Fact]
+    public async Task The_microphone_is_only_open_while_it_is_shared()
+    {
+        PairDirectly();
+        using var pc = Receiver(); using var laptop = Sender();
+        _laptop.Start(); _pc.Start(); await Until(() => BothConnected);
+        await Task.Delay(300, Ct);
+        Assert.Equal((MicrophoneState.Off, 0), (laptop.State, _mic.Starts));
+
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        await Until(() => laptop.State == MicrophoneState.On && pc.Microphone == "Line 1");
+        await Until(() => { _mic.Speak(); return Heard(pc); });
+
+        _laptopSettings.Update(s => s with { ShareMicrophone = false });
+        await Until(() => laptop.State == MicrophoneState.Off && !_mic.Running && pc.Microphone is null);
+    }
+
+    [Fact]
+    public async Task Without_a_cable_it_stays_closed_until_one_is_there()
+    {
+        PairDirectly(); _cable = null;
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = Sender();
+        _laptop.Start(); _pc.Start();
+        await Until(() => laptop.State == MicrophoneState.Refused && pc.NeedsCable);
+        for (int i = 0; i < 20; i++) { await Task.Delay(50, Ct); Assert.Equal((MicrophoneState.Refused, true), (laptop.State, pc.NeedsCable)); } // no flicker while it asks again
+        Assert.Equal(0, _mic.Starts);
+        _cable = new("speaker", "Line 1");
+        await Until(() => laptop.State == MicrophoneState.On && !pc.NeedsCable);
+        _cable = null; _laptopSettings.Update(s => s with { ShareMicrophone = false });
+        await Until(() => laptop.State == MicrophoneState.Off && !pc.NeedsCable);
+    }
+
+    [Fact]
+    public async Task A_lost_connection_closes_it_and_a_new_one_opens_it_again()
+    {
+        PairDirectly();
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver();
+        using (var laptop = Sender())
+        {
+            _laptop.Start(); _pc.Start(); await Until(() => laptop.State == MicrophoneState.On);
+            _pc.Pause(); await Until(() => laptop.State == MicrophoneState.NotConnected && !_mic.Running && pc.Microphone is null);
+            _pc.Start(); await Until(() => laptop.State == MicrophoneState.On);
+            await Until(() => { _mic.Speak(); return Heard(pc); });
+            _mic.Device = null; await Until(() => laptop.State == MicrophoneState.NoMicrophone && !_mic.Running);
+        }
+        await Until(() => pc.Microphone is null);
+    }
+
+    [Fact]
+    public async Task Of_two_machines_the_first_keeps_its_place()
+    {
+        PairDirectly(); AddThird();
+        using var pc = Receiver(_pc2); using var laptop = Sender();
+        using var third = new MicrophoneSender(_third, _mic2) { AskAgain = TimeSpan.FromMilliseconds(300) };
+        _laptop.Start(); _third.Start(); _pc.Start(); _pc2.Start(); await Until(() => AllConnected);
+        _laptopSettings.Update(s => s with { ShareMicrophone = true }); await Until(() => laptop.State == MicrophoneState.On);
+        _thirdSettings.Update(s => s with { ShareMicrophone = true }); await Until(() => third.State == MicrophoneState.Refused);
+        await Task.Delay(700, Ct);
+        Assert.Equal((MicrophoneState.On, MicrophoneState.Refused, false), (laptop.State, third.State, pc.NeedsCable));
+    }
+}

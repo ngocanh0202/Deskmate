@@ -17,6 +17,7 @@ public static class MessageCodec
         Hello = 1, Layout, Devices, ControlAllowed, AdminWindowActive, AudioStart, AudioStop, Ping,
         PairCommit, PairNonce, PairConfirm, MouseMoveTo, MouseButton, MouseWheel, Key, ReleaseAll,
         ClipboardStart, ClipboardPart, TabGrabbed, TabCarry, TabOpen, TabOpened,
+        MicrophoneStart, MicrophoneStop, MicrophoneReady,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -62,6 +63,9 @@ public static class MessageCodec
             case TabCarry: return T.TabCarry;
             case TabOpen o: Str(w, o.Browser); Str(w, o.Url); return T.TabOpen;
             case TabOpened o: w.Write(o.Ok); return T.TabOpened;
+            case MicrophoneStart a: B32(w, a.Key); return T.MicrophoneStart;
+            case MicrophoneStop: return T.MicrophoneStop;
+            case MicrophoneReady a: w.Write(a.Ok); return T.MicrophoneReady;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -102,6 +106,9 @@ public static class MessageCodec
             T.TabCarry => new TabCarry(),
             T.TabOpen => new TabOpen(r.Str(), r.Str()),
             T.TabOpened => new TabOpened(r.Bool()),
+            T.MicrophoneStart => new MicrophoneStart(r.Bytes(32).ToArray()),
+            T.MicrophoneStop => new MicrophoneStop(),
+            T.MicrophoneReady => new MicrophoneReady(r.Bool()),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();
