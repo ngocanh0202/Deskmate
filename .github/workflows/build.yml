@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "build/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test --project tests/Connector.Tests
+
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Connector.App -c Release -o publish/Deskmate
+      - name: Check the build is complete
+        shell: pwsh
+        run: |
+          foreach ($f in 'Deskmate.exe', 'Deskmate.pri') {
+            if (-not (Test-Path "publish/Deskmate/$f")) { throw "$f is missing" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deskmate
+          path: publish/Deskmate
+          if-no-files-found: error
+          retention-days: 30
