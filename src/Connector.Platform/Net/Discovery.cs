@@ -15,12 +15,15 @@ public sealed record FoundLaptop(string Name, IPAddress Address);
 /// </summary>
 public static class Discovery
 {
-    static readonly byte[] Question = "DESKMATE?1"u8.ToArray(), Answer = "DESKMATE!1"u8.ToArray();
+    static readonly byte[] Question = "DESKMATE?1"u8.ToArray(), Answer = "DESKMATE!1"u8.ToArray(),
+        WiredQuestion = "DESKMATE?2"u8.ToArray(), WiredAnswer = "DESKMATE!2"u8.ToArray();
+    const int MaxWired = 4;
     static readonly TimeSpan AskEvery = TimeSpan.FromSeconds(2);
 
     /// <summary>Answers questions until cancelled, then returns normally.</summary>
-    public static async Task RespondAsync(string machineName, int port, CancellationToken ct)
+    public static async Task RespondAsync(string machineName, int port, CancellationToken ct, Func<IPAddress[]>? wired = null)
     {
+        wired ??= WiredAddresses;
         using var udp = Open(new IPEndPoint(IPAddress.Any, port));
         byte[] reply = [.. Answer, .. Encoding.UTF8.GetBytes(machineName)];
         while (!ct.IsCancellationRequested)
@@ -29,9 +32,11 @@ public static class Discovery
             {
                 var r = await udp.ReceiveAsync(ct).ConfigureAwait(false);
                 if (r.Buffer.AsSpan().SequenceEqual(Question)) await udp.SendAsync(reply, r.RemoteEndPoint, ct).ConfigureAwait(false);
+                else if (r.Buffer.AsSpan().SequenceEqual(WiredQuestion))
+                    await udp.SendAsync((byte[])[.. WiredAnswer, .. Encoding.ASCII.GetBytes(string.Join(',', wired().Take(MaxWired)))], r.RemoteEndPoint, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { return; }
-            catch (SocketException) { }
+            catch (Exception e) when (e is SocketException or NetworkInformationException) { }
         }
     }
 
@@ -40,7 +45,11 @@ public static class Discovery
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var results = Channel.CreateUnbounded<FoundLaptop>();
-        var asking = Task.Run(() => AskLoop(port, results.Writer, stop.Token), CancellationToken.None);
+        var asking = Task.Run(() => AskLoop(port, Question, r =>
+        {
+            if (r.Buffer.AsSpan().StartsWith(Answer))
+                results.Writer.TryWrite(new(Handshake.CleanName(Encoding.UTF8.GetString(r.Buffer.AsSpan(Answer.Length))), r.RemoteEndPoint.Address));
+        }, stop.Token), CancellationToken.None);
         var seen = new HashSet<FoundLaptop>();
         try
         {
@@ -54,7 +63,40 @@ public static class Discovery
         }
     }
 
-    static async Task AskLoop(int port, ChannelWriter<FoundLaptop> found, CancellationToken ct)
+    /// <summary>Asks the laptops nearby which of their addresses are on a network cable. Hints too: whoever is there must still prove who it is.</summary>
+    public static async Task<IPAddress[]> AskWiredAsync(int port, TimeSpan wait, CancellationToken ct)
+    {
+        var found = new HashSet<IPAddress>();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        stop.CancelAfter(wait);
+        await AskLoop(port, WiredQuestion, r =>
+        {
+            if (!r.Buffer.AsSpan().StartsWith(WiredAnswer)) return;
+            foreach (var text in Encoding.ASCII.GetString(r.Buffer.AsSpan(WiredAnswer.Length)).Split(',').Take(MaxWired))
+                if (IPAddress.TryParse(text, out var a) && IsLocal(a)) lock (found) if (found.Count < 2 * MaxWired) found.Add(a);
+        }, stop.Token).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        lock (found) return [.. found];
+    }
+
+    /// <summary>Home networks only, so a forged answer cannot send us out to the Internet.</summary>
+    internal static bool IsLocal(IPAddress a) => a.AddressFamily == AddressFamily.InterNetwork && a.GetAddressBytes() is var b
+        && (b[0] is 10 or 127 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] is >= 16 and < 32) || (b[0] == 169 && b[1] == 254));
+
+    /// <summary>This machine's addresses on real network cables, without the ones virtual machines, VPNs and Bluetooth make up.</summary>
+    internal static IPAddress[] WiredAddresses() =>
+    [
+        .. from n in NetworkInterface.GetAllNetworkInterfaces()
+           where n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is NetworkInterfaceType.Ethernet && !IsMadeUp(n.Description)
+           from a in n.GetIPProperties().UnicastAddresses
+           where a.Address.AddressFamily == AddressFamily.InterNetwork
+           select a.Address,
+    ];
+
+    internal static bool IsMadeUp(string adapter) => ((string[])["Virtual", "Hyper-V", "VMware", "VPN", "TAP-", "Tunnel", "Bluetooth"])
+        .Any(w => adapter.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    static async Task AskLoop(int port, byte[] question, Action<UdpReceiveResult> answered, CancellationToken ct)
     {
         var sockets = new Dictionary<IPAddress, UdpClient>();
         try
@@ -69,9 +111,9 @@ public static class Discovery
                         {
                             sockets[local] = udp = Open(new IPEndPoint(local, 0));
                             udp.EnableBroadcast = true;
-                            _ = Listen(udp, found, ct);
+                            _ = Listen(udp, answered, ct);
                         }
-                        await udp.SendAsync(Question, new IPEndPoint(target, port), ct).ConfigureAwait(false);
+                        await udp.SendAsync(question, new IPEndPoint(target, port), ct).ConfigureAwait(false);
                     }
                     catch (SocketException) { } // this interface is not usable right now
                 }
@@ -82,15 +124,13 @@ public static class Discovery
         finally { foreach (var s in sockets.Values) s.Dispose(); }
     }
 
-    static async Task Listen(UdpClient udp, ChannelWriter<FoundLaptop> found, CancellationToken ct)
+    static async Task Listen(UdpClient udp, Action<UdpReceiveResult> answered, CancellationToken ct)
     {
         while (true)
         {
             try
             {
-                var r = await udp.ReceiveAsync(ct).ConfigureAwait(false);
-                if (r.Buffer.AsSpan().StartsWith(Answer))
-                    found.TryWrite(new(Handshake.CleanName(Encoding.UTF8.GetString(r.Buffer.AsSpan(Answer.Length))), r.RemoteEndPoint.Address));
+                answered(await udp.ReceiveAsync(ct).ConfigureAwait(false));
             }
             catch (SocketException) { }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { return; }

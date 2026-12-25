@@ -43,8 +43,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
     public bool Enabled { get; set; }
     public bool Locked { get; private set; }
     public Owner Owner { get; private set; }
-    public PointI Park => new((PcLayout.Monitors[0].Left + PcLayout.Monitors[0].Right) / 2,
-                              (PcLayout.Monitors[0].Top + PcLayout.Monitors[0].Bottom) / 2);
+    /// <summary>Moves past the edge are still reported in full, so the cursor can wait where it is hidden.</summary>
+    public PointI Park => PcLayout.HidingPlace;
     public event Action? Changed;
 
     Side LaptopInnerSide => LaptopSide == Side.Left ? Side.Right : Side.Left;

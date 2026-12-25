@@ -20,3 +20,7 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 14 | Trên PC không có loa, bấm "Cài loa ảo", cài xong khởi động lại, chọn "Máy kia" rồi mở nhạc | Nghe nhạc ở laptop | |
 | 15 | Đang nghe tiếng PC ở laptop thì chọn "Máy kia" trên laptop (PC cần có loa thật) | Chuyển chiều, không bị hú | |
 | 16 | Bấm "Gỡ loa ảo" rồi khởi động lại | App lại gợi ý cài loa ảo | |
+| 17 | Đưa chuột sang laptop rồi về PC | Máy không dùng tới chỉ còn một vệt nhỏ ở mép phải màn hình, không thấy con trỏ | |
+| 18 | Đang kết nối bằng Wi-Fi thì cắm dây mạng cho cả hai máy | PC hiện "Đã kết nối (máy kia cắm dây mạng)" trong khoảng 20 giây, tiếng tự phát tiếp | |
+| 19 | Rút dây mạng | Tự kết nối lại bằng Wi-Fi | |
+| 20 | Trên laptop đang phát giùm, đổi giữa "Ưu tiên mượt" và "Ưu tiên ít trễ" | Số "trễ khoảng … ms" đổi theo, tiếng không bị rè | |

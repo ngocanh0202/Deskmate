@@ -256,6 +256,13 @@ public sealed class TimeoutNetTests : NetTestBase
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(1), Ct);
     }
 
+    [Theory, InlineData("192.168.1.5", true), InlineData("169.254.3.4", true), InlineData("172.31.0.1", true), InlineData("172.32.0.1", false), InlineData("8.8.8.8", false), InlineData("::1", false)]
+    public void Only_home_addresses_are_tried(string address, bool ok) => Assert.Equal(ok, Discovery.IsLocal(IPAddress.Parse(address)));
+
+    [Theory, InlineData("Intel(R) Ethernet Connection (18) I219-V", false), InlineData("Realtek PCIe GbE Family Controller", false)]
+    [InlineData("Hyper-V Virtual Ethernet Adapter #2", true), InlineData("Bluetooth Device (Personal Area Network)", true)]
+    public void Knows_real_network_sockets(string adapter, bool madeUp) => Assert.Equal(madeUp, Discovery.IsMadeUp(adapter));
+
     [Fact]
     public async Task Discovery_finds_the_laptop()
     {
@@ -268,6 +275,21 @@ public sealed class TimeoutNetTests : NetTestBase
         Assert.Equal("Laptop Ánh", found?.Name);
         stop.Cancel();
         await responder; // ends quietly when cancelled
+    }
+
+    [Fact]
+    public async Task Discovery_survives_an_error_reading_the_network_adapters()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        int port = FreeUdpPort();
+        bool broken = true;
+        var cable = IPAddress.Parse("192.168.7.7");
+        var responder = Discovery.RespondAsync("Laptop", port, stop.Token, () => broken ? throw new System.Net.NetworkInformation.NetworkInformationException() : [cable]);
+        Assert.Empty(await Discovery.AskWiredAsync(port, TimeSpan.FromSeconds(1), Ct));
+        broken = false;
+        Assert.Equal([cable], await Discovery.AskWiredAsync(port, TimeSpan.FromSeconds(1), Ct));
+        stop.Cancel();
+        await responder;
     }
 
     static int FreeUdpPort() { using var u = new UdpClient(0); return ((IPEndPoint)u.Client.LocalEndPoint!).Port; }

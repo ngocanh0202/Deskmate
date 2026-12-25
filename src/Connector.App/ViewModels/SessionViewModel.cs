@@ -43,6 +43,7 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
     public bool IsConnected => Connected;
     public string StateText => _session.State switch
     {
+        LinkState.Connected when _session is PcSession { IsWired: true } => "Đã kết nối (máy kia cắm dây mạng)",
         LinkState.Connected => "Đã kết nối",
         LinkState.Searching => "Đang tìm…",
         LinkState.VersionMismatch => "Khác phiên bản",

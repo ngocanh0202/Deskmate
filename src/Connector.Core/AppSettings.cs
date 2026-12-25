@@ -18,6 +18,8 @@ public sealed record AppSettings
     public bool AllowControl { get; init; } = true;
     [JsonPropertyName("AudioTarget")] public SoundTarget SoundTarget { get; init; } = SoundTarget.Here;
     [JsonPropertyName("LaptopVolume")] public int OtherVolume { get; init; } = 100;
+    /// <summary>While playing the other machine's sound here: less delay rather than fewer dropouts.</summary>
+    public bool LowDelay { get; init; }
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

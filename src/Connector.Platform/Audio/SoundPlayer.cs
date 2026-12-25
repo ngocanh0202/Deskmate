@@ -19,6 +19,7 @@ public sealed class SoundPlayer : IDisposable
         (_session, _otherStarts, _play) = (session, otherStarts, play);
         _session.Message += OnMessage;
         _session.LinkDown += Stop;
+        _session.Settings.Changed += OnSettings;
     }
 
     /// <summary>Started or stopped. Raised on any thread.</summary>
@@ -35,11 +36,13 @@ public sealed class SoundPlayer : IDisposable
         {
             _receiver?.Dispose();
             _receiver = null;
-            try { _receiver = new(_session.Ports.Audio, start.Key, from, _play); }
+            try { _receiver = new(_session.Ports.Audio, start.Key, from, _play) { LowDelay = _session.Settings.Current.LowDelay }; }
             catch (SocketException) { } // another program has the port
         }
         Changed?.Invoke();
     }
+
+    void OnSettings() { lock (_gate) if (_receiver is not null) _receiver.LowDelay = _session.Settings.Current.LowDelay; }
 
     void Stop()
     {
@@ -56,6 +59,7 @@ public sealed class SoundPlayer : IDisposable
     {
         _session.Message -= OnMessage;
         _session.LinkDown -= Stop;
+        _session.Settings.Changed -= OnSettings;
         Stop();
     }
 }

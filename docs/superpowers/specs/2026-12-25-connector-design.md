@@ -176,3 +176,11 @@ Phần này thay các chỗ nói về tiếng ở trên khi hai bên khác nhau.
 - **[Đề xuất]** Không kèm VB-CABLE và không cài ngầm, vì giấy phép trong gói không cho tích hợp vào bộ cài khác. App tải từ trang của hãng, so SHA-256 với gói đã kiểm tra, rồi mở cửa sổ cài của hãng.
 - Phiên bản giao thức tăng lên 2, nên hai máy phải cùng cập nhật.
 - Giới hạn: khi laptop gửi tiếng sang PC, phím âm lượng của laptop không chỉnh tiếng ở PC; dùng thanh trượt trong app.
+
+## Bổ sung: dây mạng, ít trễ, một con trỏ (sau v0.3.1)
+
+- **[Bạn]** Tự chuyển sang dây mạng khi có, và có lựa chọn ưu tiên ít trễ.
+- **[Bạn]** Chỉ nên thấy con trỏ ở một máy.
+- **[Đề xuất]** PC hỏi laptop các địa chỉ đang cắm dây (gói `DESKMATE?2`, bản cũ bỏ qua), rồi kết nối tới đó với cùng chứng chỉ đã ghép đôi. Không đổi phiên bản giao thức.
+- **[Đề xuất]** Lựa chọn ít trễ nằm ở máy phát. Bộ đệm bắt đầu ở 30 ms thay vì 60 ms, tối đa 60 ms thay vì 120 ms.
+- **[Đề xuất]** Không ẩn con trỏ của Windows, mà đưa nó vào mép phải màn hình. App có bị tắt đột ngột thì chuột vẫn bình thường. Lúc mới kết nối, laptop chỉ làm vậy nếu 10 giây qua không ai dùng.

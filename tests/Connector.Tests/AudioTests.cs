@@ -150,6 +150,37 @@ public class JitterBufferTests
     }
 
     [Fact]
+    public void Low_delay_can_be_switched_on_and_off_while_playing()
+    {
+        uint seq = 0;
+        void Play(int frames) { for (int i = 0; i < frames; i++) { _b.Push(seq++, Sine(seq)); Read(); } }
+        Play(200);
+        Assert.InRange(_b.BufferedMs, 45, 80);
+        _b.LowDelay = true;
+        Play(100);
+        Assert.InRange(_b.BufferedMs, 15, 40);
+        _b.LowDelay = false;
+        Assert.Equal(60, _b.TargetMs);
+        Play(6000); // it slows down a little until the longer delay is there again
+        Assert.True(OffTarget < 20, $"{_b.BufferedMs}");
+        Assert.True(BiggestJump() < 32768 / 4, $"jump of {BiggestJump()}");
+    }
+
+    [Fact]
+    public void Low_delay_never_waits_more_than_60_ms_on_a_bad_network()
+    {
+        _b.LowDelay = true;
+        uint seq = 0;
+        for (int round = 0; round < 30; round++)
+        {
+            for (int i = 0; i < 100; i++) { _b.Push(seq++, Level(100)); Read(false); }
+            for (int i = 0; i < 26; i++) Read(false);
+            for (int i = 0; i < 26; i++) _b.Push(seq++, Level(100));
+        }
+        Assert.Equal(60, _b.TargetMs);
+    }
+
+    [Fact]
     public void Old_frames_and_wild_jumps_are_survived()
     {
         for (uint i = 1000; i < 1100; i++) { _b.Push(i, Level(100)); Read(false); }

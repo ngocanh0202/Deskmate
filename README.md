@@ -2,7 +2,7 @@
 
 # Deskmate
 
-Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
+Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
 
 > Đang phát triển.
 
@@ -25,7 +25,10 @@ Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi c�
 
 Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên PC, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.
 
-Tiếng tới trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Wi-Fi 5 GHz hoặc mạng dây cho kết quả tốt nhất.
+Tiếng tới trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Muốn bớt trễ:
+
+- Cắm dây mạng. Có thể cắm cả hai máy vào router, hoặc nối thẳng hai máy bằng một sợi dây. Khi thấy máy đặt là Laptop có dây mạng, PC tự chuyển kết nối sang dây sau vài giây; tiếng ngắt một chút lúc chuyển. Không có dây thì nên dùng Wi-Fi 5 GHz.
+- Trên máy phát giùm, chọn **Ưu tiên ít trễ** ở mục **Âm thanh**. Nếu nghe bị rè thì chọn lại **Ưu tiên mượt**.
 
 ### Máy không có loa
 

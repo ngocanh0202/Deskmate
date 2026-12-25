@@ -24,6 +24,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test --project tests/Connector.Tests
+      - name: Move the real mouse across and back
+        shell: pwsh
+        run: |
+          tests\Connector.Tests\bin\Debug\net10.0-windows10.0.22621.0\Connector.Tests.exe -explicit only -method "*Real_mouse_events_cross_and_come_back" | Tee-Object out.txt
+          if ($LASTEXITCODE) { throw "It failed" }
+          if (-not (Select-String -Path out.txt 'Total: 1,')) { throw "The test did not run" }
 
   app:
     runs-on: windows-latest

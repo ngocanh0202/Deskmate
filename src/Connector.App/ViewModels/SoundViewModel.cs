@@ -40,6 +40,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
 
     // RadioButtons reports -1 while it loads.
     public int TargetIndex { get => (int)S.SoundTarget; set { if (value >= 0) App.Host.Settings.Update(s => s with { SoundTarget = (SoundTarget)value }); } }
+    public int DelayIndex { get => S.LowDelay ? 1 : 0; set { if (value >= 0) App.Host.Settings.Update(s => s with { LowDelay = value == 1 }); } }
     public double Volume { get => S.OtherVolume; set => App.Host.Settings.Update(s => s with { OtherVolume = (int)value }); }
 
     /// <summary>No speaker at all, so Windows plays nothing that could be sent.</summary>

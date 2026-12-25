@@ -25,6 +25,12 @@ public sealed record ScreenLayout(IReadOnlyList<RectI> Monitors)
         return Nearest(Monitors.Where(m => side == Side.Left ? m.Left == Bounds.Left : m.Right == Bounds.Right), new(x, y));
     }
 
+    /// <summary>Where a cursor nobody is using goes: only its first column of pixels still fits on the screen.</summary>
+    public PointI HidingPlace
+    {
+        get { var m = Monitors.MaxBy(m => m.Right); return new(m.Right - 1, (m.Top + m.Bottom) / 2); }
+    }
+
     public PointI Clamp(PointI p) => Nearest(Monitors, p);
 
     static PointI Nearest(IEnumerable<RectI> monitors, PointI p) => monitors

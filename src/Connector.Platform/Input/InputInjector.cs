@@ -35,6 +35,9 @@ public sealed class InputInjector
         }
     }
 
+    /// <summary>Puts the cursor out of sight. It is back with the next move, from either machine.</summary>
+    public void HideCursor() { var p = _layout().HidingPlace; Move(new(p.X, p.Y)); }
+
     /// <summary>Counts as activity on this machine without moving anything.</summary>
     public void Nudge() => Mouse(MOUSEEVENTF_MOVE, 0);
 

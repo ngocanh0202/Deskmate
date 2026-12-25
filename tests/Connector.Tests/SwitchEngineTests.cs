@@ -18,7 +18,7 @@ public class SwitchEngineTests
         Assert.Equal(Owner.Laptop, e.Owner);
         Assert.True(r.Swallow);
         Assert.Equal(new MouseMoveTo(1599, 450), Assert.Single(r.ToLaptop));
-        Assert.Equal(new PointI(960, 540), e.Park);
+        Assert.Equal(new PointI(1919, 540), e.Park);
         Assert.Equal(e.Park, r.SetPcCursor);
     }
 

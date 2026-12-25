@@ -12,10 +12,16 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     : Session(settings, cert, machineName, devices, ports)
 {
     static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
-    static readonly TimeSpan GiveUpHint = TimeSpan.FromSeconds(15), DirectLimit = TimeSpan.FromSeconds(2), SearchLimit = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan GiveUpHint = TimeSpan.FromSeconds(15), DirectLimit = TimeSpan.FromSeconds(2), SearchLimit = TimeSpan.FromSeconds(3), FirstLook = TimeSpan.FromSeconds(3);
 
     readonly PcConnector _connector = new(cert, machineName);
     CancellationTokenSource? _run;
+    volatile bool _upgrading;
+
+    /// <summary>How often to look for a network cable while connected without one.</summary>
+    internal TimeSpan WireEvery { get; set; } = TimeSpan.FromSeconds(15);
+    /// <summary>The laptop is reached through its network cable.</summary>
+    public bool IsWired { get; private set; }
 
     /// <summary>Null until the laptop has sent it.</summary>
     public ScreenLayout? LaptopLayout { get; private set; }
@@ -46,6 +52,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     {
         int failures = 0;
         long since = Environment.TickCount64;
+        ControlChannel? next = null;
         SetState(LinkState.Searching, ct);
         try
         {
@@ -54,7 +61,10 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
                 bool wrongVersion = false;
                 try
                 {
-                    (var channel, wrongVersion) = await TryConnect(peer, ct).ConfigureAwait(false);
+                    var channel = next;
+                    bool wired = next is not null;
+                    next = null;
+                    if (channel is null) (channel, wrongVersion) = await TryConnect(peer, ct).ConfigureAwait(false);
                     if (channel is not null)
                     {
                         try
@@ -62,7 +72,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
                             var address = channel.PeerAddress.ToString();
                             var name = channel.PeerName;
                             Settings.Update(s => s.Peer is null ? s : s with { Peer = s.Peer with { Name = name, LastAddress = address } });
-                            await Adopt(channel, ct).WaitAsync(ct).ConfigureAwait(false);
+                            next = await Live(channel, peer, wired, ct).ConfigureAwait(false);
                         }
                         finally { await channel.DisposeAsync().ConfigureAwait(false); } // also when cancelled just before adopting
                         failures = 0;
@@ -78,6 +88,58 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
             }
         }
         catch (OperationCanceledException) { }
+        finally { if (next is not null) await next.DisposeAsync().ConfigureAwait(false); }
+    }
+
+    /// <summary>Runs a connection until it closes. If the laptop gets a network cable meanwhile, returns a new connection through that.</summary>
+    async Task<ControlChannel?> Live(ControlChannel channel, PairedMachine peer, bool wired, CancellationToken ct)
+    {
+        IsWired = wired;
+        var closed = Adopt(channel, ct);
+        using var scan = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var cable = SeekCable(channel, closed, peer, scan.Token);
+        try
+        {
+            await Task.WhenAny(closed, cable).WaitAsync(ct).ConfigureAwait(false);
+            // The laptop closes this connection as soon as the new one is there, which can be just before we hear of it.
+            if (!_upgrading) scan.Cancel();
+            return await cable.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            scan.Cancel();
+            if (await cable.ConfigureAwait(false) is { } late) await late.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <returns>Null when cancelled, or when the connection closed and the cable did not work either.</returns>
+    async Task<ControlChannel?> SeekCable(ControlChannel channel, Task closed, PairedMachine peer, CancellationToken ct)
+    {
+        var tried = new Dictionary<IPAddress, long>();
+        var wait = WireEvery < FirstLook ? WireEvery : FirstLook;
+        while (!closed.IsCompleted)
+        {
+            try
+            {
+                await Task.Delay(IsWired ? Timeout.InfiniteTimeSpan : wait, ct).ConfigureAwait(false);
+                wait = WireEvery;
+                var cables = await Discovery.AskWiredAsync(Ports.Discovery, TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                if (cables.Contains(channel.PeerAddress)) { IsWired = true; RaiseChanged(); continue; }
+                foreach (var address in cables)
+                {
+                    if (closed.IsCompleted) return null;
+                    if (tried.TryGetValue(address, out long at) && Environment.TickCount64 - at < 60_000) continue;
+                    tried[address] = Environment.TickCount64;
+                    _upgrading = true;
+                    try { if ((await TryAddress(address, peer, DirectLimit, ct).ConfigureAwait(false)).Channel is { } better) return better; }
+                    finally { _upgrading = false; }
+                }
+            }
+            catch (OperationCanceledException) { return null; }
+            catch (Exception e) { Trace.TraceError("Looking for a cable: " + e); }
+        }
+        return null;
     }
 
     async Task<(ControlChannel? Channel, bool WrongVersion)> TryConnect(PairedMachine peer, CancellationToken ct)

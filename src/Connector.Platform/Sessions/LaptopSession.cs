@@ -10,6 +10,7 @@ public sealed class LaptopSession : Session
 {
     readonly LaptopListener _listener;
     readonly ILayoutSource _layout;
+    internal Func<System.Net.IPAddress[]> Wired { get; set; } = Discovery.WiredAddresses;
 
     public LaptopSession(SettingsService settings, X509Certificate2 cert, string machineName, IDeviceSource devices, ILayoutSource layout, Ports ports)
         : base(settings, cert, machineName, devices, ports)
@@ -30,7 +31,7 @@ public sealed class LaptopSession : Session
     {
         _listener.PairedCert = Settings.Current.Peer?.CertSha256Hex;
         _listener.Start();
-        _ = Task.Run(() => Discovery.RespondAsync(MachineName, Ports.Discovery, Stop.Token));
+        _ = Task.Run(() => Discovery.RespondAsync(MachineName, Ports.Discovery, Stop.Token, Wired));
         State = Settings.Current.Peer is null ? LinkState.Disconnected : LinkState.Searching;
     }
 

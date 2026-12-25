@@ -148,6 +148,45 @@ public sealed class SessionTests : SessionTestBase
     }
 
     [Fact]
+    public async Task Moves_to_the_laptops_network_cable_when_there_is_one()
+    {
+        PairDirectly();
+        var cable = System.Net.IPAddress.Parse("127.0.0.2");
+        IPAddress[] wired = [];
+        _laptop.Wired = () => wired;
+        _pc.WireEvery = TimeSpan.FromMilliseconds(200);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected);
+        await Task.Delay(1500, Ct);
+        Assert.False(_pc.IsWired);
+        Assert.NotEqual(cable, _pc.PeerAddress);
+
+        wired = [IPAddress.Parse("127.0.0.3"), cable]; // either answers here; the first one does
+        await Until(() => BothConnected && _pc.IsWired);
+        Assert.Contains(_pc.PeerAddress, wired);
+        await Until(() => _pcSettings.Current.Peer!.LastAddress == _pc.PeerAddress!.ToString());
+        int changes = 0; _pc.LinkDown += () => changes++;
+        await Task.Delay(1500, Ct);
+        Assert.Equal(0, changes); // and it stays there
+    }
+
+    [Fact]
+    public async Task Reconnects_when_the_link_drops_during_a_failing_try_of_the_cable()
+    {
+        PairDirectly();
+        var asked = new TaskCompletionSource();
+        _laptop.Wired = () => { asked.TrySetResult(); return [IPAddress.Parse("10.255.255.1")]; }; // nobody there
+        _pc.WireEvery = TimeSpan.FromMilliseconds(200);
+        _laptop.Start(); _pc.Start();
+        await asked.Task.WaitAsync(Wait, Ct);
+        await Task.Delay(1500, Ct); // it collects answers for a second, then tries the address for two
+        await _laptop.DisposeAsync();
+        await Until(() => _pc.State != LinkState.Connected);
+        _laptop = NewLaptop(); _laptop.Start();
+        await Until(() => BothConnected);
+    }
+
+    [Fact]
     public async Task Pausing_wins_over_a_connection_that_is_just_starting()
     {
         PairDirectly(); _laptop.Start();
@@ -242,12 +281,13 @@ public sealed class SharedInputTests : SessionTestBase
     }
 
     readonly FakeSink _sink = new();
+    TimeSpan _idle;
     FakeHook _hook = null!;
 
     async Task<(PcInput, LaptopInput)> Connect()
     {
         PairDirectly();
-        var laptop = new LaptopInput(_laptop, new InputInjector(_sink, () => LaptopScreen));
+        var laptop = new LaptopInput(_laptop, new InputInjector(_sink, () => LaptopScreen), () => _idle);
         var pc = new PcInput(_pc, new FakeLayout(new([new(0, 0, 1920, 1080)])), (e, send) => _hook = new(e, send));
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _hook.Engine is { LaptopLayout: not null, Enabled: true });
@@ -264,6 +304,27 @@ public sealed class SharedInputTests : SessionTestBase
         await Until(() => _sink.Sent.Count >= 2);
         Assert.Equal(INPUT_MOUSE, _sink.Sent[0].Type);
         Assert.Equal(0x1E, _sink.Sent[1].Keyboard.Scan);
+    }
+
+    static bool IsHiding(INPUT i) => i.Type == INPUT_MOUSE && i.Mouse.Dx > 65500; // the last column of pixels
+
+    [Fact]
+    public async Task The_laptops_cursor_hides_when_the_pc_takes_over_again()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Assert.Empty(_sink.Sent); // somebody was just using the laptop, so its cursor stayed
+        Push(-1, 540); Push(1919 - 300, 540);
+        await Until(() => _sink.Sent.Count >= 1 && !IsHiding(_sink.Sent[^1]));
+        pc.ForceReturn();
+        await Until(() => IsHiding(_sink.Sent[^1]));
+    }
+
+    [Fact]
+    public async Task An_unused_laptop_hides_its_cursor_on_connecting()
+    {
+        _idle = TimeSpan.FromMinutes(1);
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        await Until(() => _sink.Sent.Count == 1 && IsHiding(_sink.Sent[0]));
     }
 
     [Fact]

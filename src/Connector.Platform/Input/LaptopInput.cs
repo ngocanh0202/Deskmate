@@ -9,14 +9,17 @@ public sealed class LaptopInput : IDisposable
     readonly LaptopSession _session;
     readonly InputInjector _injector;
     readonly Lock _gate = new();
+    readonly Func<TimeSpan> _idle;
     bool _allowed;
 
-    public LaptopInput(LaptopSession session, InputInjector injector)
+    public LaptopInput(LaptopSession session, InputInjector injector) : this(session, injector, Idle) { }
+    internal LaptopInput(LaptopSession session, InputInjector injector, Func<TimeSpan> idle)
     {
-        (_session, _injector) = (session, injector);
+        (_session, _injector, _idle) = (session, injector, idle);
         _allowed = session.Settings.Current.AllowControl;
         _session.Message += Receive;
         _session.LinkUp += SendAllowed;
+        _session.LinkUp += HideUnused;
         _session.LinkDown += Release;
         _session.Settings.Changed += OnSettings;
     }
@@ -24,7 +27,21 @@ public sealed class LaptopInput : IDisposable
     internal void Receive(ControlMessage m)
     {
         if (m is not InputMessage i) return;
-        lock (_gate) if (_allowed) _injector.Apply(i);
+        lock (_gate)
+        {
+            if (!_allowed) return;
+            _injector.Apply(i);
+            if (i is ReleaseAll) _injector.HideCursor(); // the PC has its cursor back, so only one is seen
+        }
+    }
+
+    /// <summary>At the start the PC has the cursor, but somebody may be using this machine's own touchpad.</summary>
+    void HideUnused() { lock (_gate) if (_allowed && _idle() > TimeSpan.FromSeconds(10)) _injector.HideCursor(); }
+
+    static unsafe TimeSpan Idle()
+    {
+        var info = new Native.LASTINPUTINFO { Size = (uint)sizeof(Native.LASTINPUTINFO) };
+        return Native.GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds((uint)Environment.TickCount - info.Time) : default;
     }
 
     void OnSettings()
@@ -46,6 +63,7 @@ public sealed class LaptopInput : IDisposable
     {
         _session.Message -= Receive;
         _session.LinkUp -= SendAllowed;
+        _session.LinkUp -= HideUnused;
         _session.LinkDown -= Release;
         _session.Settings.Changed -= OnSettings;
         Release();

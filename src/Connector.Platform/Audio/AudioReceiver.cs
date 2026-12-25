@@ -24,6 +24,7 @@ public sealed class AudioReceiver : IDisposable
     }
 
     internal JitterBuffer Buffer { get; } = new();
+    public bool LowDelay { get => Buffer.LowDelay; set => Buffer.LowDelay = value; }
     /// <summary>About how long sound takes from leaving the other machine to being heard, without the network itself.</summary>
     public double LatencyMs => Buffer.BufferedMs + PlayerMs;
 

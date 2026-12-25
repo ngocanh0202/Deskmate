@@ -13,6 +13,11 @@
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="Máy này không có loa, nên Windows không phát tiếng nào để gửi sang máy kia. Hãy cài loa ảo để máy kia phát giùm."/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.Note, Mode=OneWay}"/>
     <Slider Header="Âm lượng trên máy kia" IsEnabled="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
+    <RadioButtons Header="Khi máy này phát giùm máy kia" MaxColumns="2" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" SelectedIndex="{x:Bind Vm.DelayIndex, Mode=TwoWay}">
+      <x:String>Ưu tiên mượt</x:String>
+      <x:String>Ưu tiên ít trễ</x:String>
+    </RadioButtons>
+    <TextBlock Text="Chọn ít trễ khi xem phim, chơi game. Nếu nghe bị rè thì chọn lại mượt." Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
     <TextBlock Text="Mỗi lúc chỉ một máy gửi tiếng. Máy nào chọn sau thì máy đó gửi." Style="{StaticResource Hint}"/>
     <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowVirtual, Mode=OneWay}">
       <TextBlock Text="{x:Bind Vm.VirtualText, Mode=OneWay}" Style="{StaticResource Hint}"/>

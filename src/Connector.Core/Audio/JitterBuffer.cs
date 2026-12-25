@@ -7,11 +7,16 @@ namespace Connector.Core.Audio;
 public sealed class JitterBuffer
 {
     const int Rate = 48000, SamplesPerFrame = 240, FrameMs = 5, Capacity = 512;
-    const double StartTarget = 60, MinTarget = 30, MaxTarget = 120, TooMuchMs = 100, MaxRatioChange = 0.005;
+    const double MaxRatioChange = 0.005;
     const int ConcealSamples = Rate * 15 / 1000, SmoothSamples = Rate * 25 / 10000;
     const int UnderrunGapSamples = Rate / 2, CalmSamples = Rate * 30;
 
+    /// <summary>All in milliseconds. TooMuch is how far above the target it may grow before sound is skipped.</summary>
+    sealed record Limits(double Start, double Min, double Max, double TooMuch);
+    static readonly Limits Smooth = new(60, 30, 120, 100), Quick = new(30, 20, 60, 40);
+
     readonly Lock _gate = new();
+    Limits _limits = Smooth;
     readonly short[][] _frames = new short[Capacity][];
     readonly long[] _seqs = new long[Capacity];
 
@@ -19,7 +24,7 @@ public sealed class JitterBuffer
     long _next, _last = -1, _floor;
     bool _playing;
     int _waited, _gap = int.MaxValue, _calm;
-    double _target = StartTarget, _level = StartTarget;
+    double _target = Smooth.Start, _level = Smooth.Start;
 
     short[] _current = new short[SamplesPerFrame * 2];
     int _index = SamplesPerFrame;
@@ -33,6 +38,24 @@ public sealed class JitterBuffer
     double _fraction;
 
     public JitterBuffer() => Array.Fill(_seqs, -1);
+
+    /// <summary>Less delay, at the price of more dropouts when the network is uneven.</summary>
+    public bool LowDelay
+    {
+        get { lock (_gate) return _limits == Quick; }
+        set
+        {
+            lock (_gate)
+            {
+                var next = value ? Quick : Smooth;
+                if (next == _limits) return;
+                _limits = next;
+                _target = next.Start;
+                _calm = 0;
+                if (value && _playing && Level() > _target) DropToTarget();
+            }
+        }
+    }
 
     public double TargetMs { get { lock (_gate) return _target; } }
     public double BufferedMs { get { lock (_gate) return Level(); } }
@@ -69,7 +92,7 @@ public sealed class JitterBuffer
         lock (_gate)
         {
             int samples = output.Length / 2;
-            if (_playing && Level() > _target + TooMuchMs) DropToTarget();
+            if (_playing && Level() > _target + _limits.TooMuch) DropToTarget();
             if (!_playing) TryStart(samples);
 
             _level += (Level() - _level) * 0.02;
@@ -84,7 +107,7 @@ public sealed class JitterBuffer
             if (_playing)
             {
                 _calm += samples;
-                if (_calm >= CalmSamples) { _target = Math.Max(MinTarget, _target - 5); _calm = 0; }
+                if (_calm >= CalmSamples) { _target = Math.Max(_limits.Min, _target - 5); _calm = 0; }
             }
             else if (_gap < int.MaxValue - samples) _gap += samples;
         }
@@ -97,7 +120,7 @@ public sealed class JitterBuffer
         // Waiting is bounded, so a sound shorter than the target still plays.
         if (Level() < _target && _waited < _target * Rate / 1000) return;
         // A short gap means the network was late. A long one means nothing was playing.
-        if (_gap < UnderrunGapSamples) { _target = Math.Min(MaxTarget, _target + 10); _calm = 0; }
+        if (_gap < UnderrunGapSamples) { _target = Math.Min(_limits.Max, _target + 10); _calm = 0; }
         _playing = true;
         _level = _target;
         if (Level() > _target) DropToTarget();
