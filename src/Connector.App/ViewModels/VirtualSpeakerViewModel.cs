@@ -5,21 +5,24 @@ using Connector.Platform.Sessions;
 
 namespace Connector.App.ViewModels;
 
-/// <summary>Installing and removing the virtual speaker. One instance for the whole app; UI thread only.</summary>
+/// <summary>Installing and removing one virtual cable. One instance of each for the whole app; UI thread only.</summary>
 public sealed partial class VirtualSpeakerViewModel : ObservableObject
 {
     readonly SettingsService _settings;
     readonly VirtualSpeaker _speaker;
+    readonly CableDriver _driver;
+    bool First => _driver == CableDriver.VbCable;
+    string Name => First ? "loa ảo" : "cáp ảo thứ hai";
     readonly Timer _timer;
 
-    public VirtualSpeakerViewModel(SettingsService settings, string directory)
+    public VirtualSpeakerViewModel(SettingsService settings, string directory, CableDriver? driver = null)
     {
-        _settings = settings;
-        _speaker = new(new HttpClientHandler(), Path.Combine(directory, "virtual-speaker"));
-        (Installed, HasOutput) = (VirtualSpeaker.IsInstalled, VirtualSpeaker.AnyOutput());
+        (_settings, _driver) = (settings, driver ?? CableDriver.VbCable);
+        _speaker = new(new HttpClientHandler(), Path.Combine(directory, "virtual-speaker"), _driver);
+        (Installed, HasOutput) = (_driver.IsInstalled, VirtualSpeaker.AnyOutput());
         _timer = new(_ =>
         {
-            var (installed, output) = (VirtualSpeaker.IsInstalled, VirtualSpeaker.AnyOutput());
+            var (installed, output) = (_driver.IsInstalled, VirtualSpeaker.AnyOutput());
             App.OnUi(() => (Installed, HasOutput) = (installed, output));
         }, null, 3000, 3000);
     }
@@ -31,26 +34,33 @@ public sealed partial class VirtualSpeakerViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasMessage))] public partial string Message { get; private set; } = "";
     public bool HasMessage => Message.Length > 0;
     public bool CanStart => !IsBusy;
-    public string ButtonText => Installed ? "Gỡ loa ảo" : "Cài loa ảo";
+    public string ButtonText => (Installed ? "Gỡ " : "Cài ") + Name;
 
-    /// <summary>The maker's setup window does both.</summary>
+    /// <summary>What to press in the maker's window.</summary>
+    string Steps(bool removing) => First
+        ? removing ? "Trong cửa sổ VB-CABLE, bấm Remove Driver." : "Trong cửa sổ VB-CABLE, bấm Install Driver."
+        : removing ? "Trong cửa sổ Virtual Audio Cable, bấm Yes để gỡ." : "Trong cửa sổ Virtual Audio Cable, bấm Yes, I accept, Install. Khi nó hỏi về thiết bị mặc định, bấm No.";
+
+    /// <summary>Installs, or removes if it is there, in the maker's window.</summary>
     public async void OpenSetup()
     {
         if (IsBusy) return;
         bool was = Installed;
         IsBusy = true;
-        Message = "Đang tải bộ cài của VB-Audio…";
+        Message = was && !First ? Steps(true) : "Đang tải bộ cài…";
         try
         {
-            bool allowed = await _speaker.OpenSetupAsync(p => { if (p >= 1) App.OnUi(() => Message = was ? "Trong cửa sổ VB-CABLE, bấm Remove Driver." : "Trong cửa sổ VB-CABLE, bấm Install Driver."); }, CancellationToken.None);
-            Installed = VirtualSpeaker.IsInstalled;
+            bool allowed = was && !First ? await _speaker.RemoveAsync(CancellationToken.None)
+                : await _speaker.OpenSetupAsync(p => { if (p >= 1) App.OnUi(() => Message = Steps(was)); }, CancellationToken.None);
+            Installed = _driver.IsInstalled;
             Message = !allowed ? "Windows chưa được cho phép mở bộ cài. Bạn có thể thử lại."
-                : Installed == was ? (was ? "Loa ảo vẫn còn trên máy." : "Loa ảo chưa được cài.")
+                : Installed == was ? $"{char.ToUpper(Name[0])}{Name[1..]} {(was ? "vẫn còn trên máy" : "chưa được cài")}."
+                : !First ? (Installed ? "Đã cài cáp ảo thứ hai." : "Đã gỡ cáp ảo thứ hai.")
                 : Installed ? "Đã cài loa ảo. Hãy khởi động lại máy này để dùng." : "Đã gỡ loa ảo. Hãy khởi động lại máy này để hoàn tất.";
             // It can only be meant for the other machine when this one has no real speaker.
-            if (Installed && !was && App.Host.Devices.Current.Speakers.Count == 0) _settings.Update(s => s with { SoundTarget = SoundTarget.Other });
+            if (First && Installed && !was && App.Host.Devices.Current.Speakers.Count == 0) _settings.Update(s => s with { SoundTarget = SoundTarget.Other });
         }
-        catch (DownloadException) { Message = "Không tải được bộ cài. Hãy xem lại kết nối Internet, hoặc tự tải ở trang của VB-Audio."; }
+        catch (DownloadException) { Message = "Không tải được bộ cài. Hãy xem lại kết nối Internet, hoặc tự tải ở trang của hãng."; }
         finally { IsBusy = false; }
     }
 }

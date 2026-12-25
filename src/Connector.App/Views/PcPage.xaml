@@ -62,10 +62,16 @@
         <TextBlock Text="Rê chuột qua mép màn hình để sang máy phụ, rê ngược lại để về. Nếu chuột bị kẹt, bấm Ctrl+Alt+F12. Bấm Ctrl+Alt+F11 để khóa việc chuyển máy khi chơi game." Style="{StaticResource Hint}"/>
       </StackPanel>
       <views:SoundCard/>
+      <views:MicrophoneCard/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Sao chép và dán" Style="{StaticResource CardTitle}"/>
         <ToggleSwitch Header="Dùng chung clipboard" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.ShareClipboard, Mode=TwoWay}"/>
         <TextBlock Text="Sao chép chữ hoặc ảnh ở máy này rồi dán ở máy kia, và ngược lại. Mật khẩu mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi." Style="{StaticResource Hint}"/>
+      </StackPanel>
+      <StackPanel Style="{StaticResource Card}">
+        <TextBlock Text="Tab trình duyệt" Style="{StaticResource CardTitle}"/>
+        <ToggleSwitch Header="Kéo tab sang máy kia" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.ShareTabs, Mode=TwoWay}"/>
+        <TextBlock Text="Dùng chuột của máy chính kéo tab qua mép màn hình rồi đẩy mạnh thêm một chút. Trang mở ở máy kia bằng trình duyệt cùng loại, nếu không có thì bằng trình duyệt mặc định, rồi tab ở máy này đóng lại. Trang được tải lại, nên chữ đang gõ dở sẽ mất và có thể phải đăng nhập ở máy kia. Dùng được với Edge, Chrome, Firefox, Brave, Opera và Vivaldi, trừ cửa sổ ẩn danh." Style="{StaticResource Hint}"/>
       </StackPanel>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Thiết bị" Style="{StaticResource CardTitle}"/>

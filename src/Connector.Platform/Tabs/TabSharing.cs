@@ -55,7 +55,14 @@ public sealed class TabSharing : IDisposable
             input.Hook.TabCarried = second => SendHeld(_sessions[second ? 1 : 0]);
         }
         Do(_tabs.Prepare);
-        new Thread(() => { foreach (var a in _work.GetConsumingEnumerable()) a(); }) { IsBackground = true, Name = "Browser tabs" }.Start();
+        new Thread(Work) { IsBackground = true, Name = "Browser tabs" }.Start();
+    }
+
+    void Work()
+    {
+        foreach (var a in _work.GetConsumingEnumerable())
+            try { a(); }
+            catch (Exception e) { System.Diagnostics.Trace.TraceError("Browser tabs: " + e); } // that tab stays where it is
     }
 
     void Do(Action a) { try { _work.Add(a); } catch (InvalidOperationException) { } } // stopped

@@ -9,6 +9,7 @@ using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Os;
 using Connector.Platform.Sessions;
+using Connector.Platform.Tabs;
 
 namespace Connector.App;
 
@@ -25,6 +26,7 @@ public sealed class AppHost
         Prompt = new(Settings);
         Updates = new(Settings, directory);
         VirtualSpeaker = new(Settings, directory);
+        SecondCable = new(Settings, directory, CableDriver.VacLite);
         _admin.Changed += OnAdminWindow;
         ApplyAutoStart();
         Settings.Changed += ApplyAutoStart;
@@ -45,7 +47,12 @@ public sealed class AppHost
     public SoundSender? Sender { get; private set; }
     public SoundPlayer? Player { get; private set; }
     public ViewModels.VirtualSpeakerViewModel VirtualSpeaker { get; }
+    /// <summary>A second virtual cable, for a microphone on a machine whose sound already needs the first.</summary>
+    public ViewModels.VirtualSpeakerViewModel SecondCable { get; }
+    public MicrophoneSender? MicrophoneOut { get; private set; }
+    public MicrophoneReceiver? MicrophoneIn { get; private set; }
     LaptopInput? _laptopInput;
+    TabSharing? _tabs;
     ClipboardSharing? _clipboard;
     bool _watchdog;
     public Session? Session => (Session?)Pc ?? Laptop;
@@ -136,6 +143,9 @@ public sealed class AppHost
             Sender.Silencing += StartWatchdog;
             Player = new(session, Sender.OtherStarts, Pc2);
             _clipboard = new(session, new WindowsClipboard(), Pc2);
+            MicrophoneOut = new(session, Pc2);
+            MicrophoneIn = new(session, Pc2);
+            _tabs = new(session, new BrowserTabs(), Input, Pc2);
             if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;
         }
         if (Input is { } input) input.Changed += Status;
@@ -148,9 +158,12 @@ public sealed class AppHost
     /// <summary>Gives input back to the PC and disconnects. Also call it before the app exits.</summary>
     public void StopSession()
     {
+        _tabs?.Dispose(); _tabs = null;
         Input?.Dispose(); Input = null;
         Sender?.Dispose(); Sender = null;
         Player?.Dispose(); Player = null;
+        MicrophoneOut?.Dispose(); MicrophoneOut = null;
+        MicrophoneIn?.Dispose(); MicrophoneIn = null;
         _laptopInput?.Dispose(); _laptopInput = null;
         _clipboard?.Dispose(); _clipboard = null;
         Session?.DisposeAsync().AsTask().Wait();
