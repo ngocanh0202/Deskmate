@@ -1,0 +1,19 @@
+# Kiểm tra trên hai máy thật
+
+Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
+
+| # | Làm gì | Phải thấy | Kết quả |
+|---|---|---|---|
+| 1 | Đưa chuột qua lại mép màn hình 50 lần | Lần nào cũng sang và về được, chuột không giật | |
+| 2 | Đang dùng laptop bằng chuột PC thì tắt Wi-Fi | Chuột và bàn phím về PC trong khoảng 2 giây, sau đó tự kết nối lại khi bật Wi-Fi | |
+| 3 | Gõ tiếng Việt bằng Unikey trên laptop từ bàn phím PC | Dấu đúng, không mất chữ | |
+| 4 | Đang ở laptop, bấm Ctrl+Alt+Del trên PC rồi chọn Hủy | Chuột về PC, laptop không bị kẹt Ctrl hay Alt | |
+| 5 | Mở Task Manager trên PC khi Deskmate chạy quyền thường | Deskmate hỏi có cho chạy quyền admin không | |
+| 6 | Đang ở laptop thì đổi độ phân giải hoặc rút màn hình phụ của PC | Chuột trên laptop không tự chạy | |
+| 7 | Chọn "Loa laptop", nghe nhạc 30 phút | Không rè, không trễ dần | |
+| 8 | Bấm phím tăng, giảm, tắt tiếng trên PC khi đang phát ở laptop | Âm lượng trên laptop đổi theo | |
+| 9 | Đang phát ở laptop thì tắt Deskmate trên PC bằng End task trong Task Manager | Loa PC có tiếng lại sau vài giây | |
+| 10 | Đang phát ở laptop thì tắt tai nghe Bluetooth của PC, sau đó bật lại | Tai nghe có tiếng lại khi chọn "Loa PC" | |
+| 11 | Dùng laptop bằng chuột PC lâu hơn thời gian tự khóa hoặc tự ngủ của PC | PC không tự khóa hay ngủ giữa chừng | |
+| 12 | Bật "Khởi động cùng Windows" rồi khởi động lại cả hai máy | Deskmate tự chạy ở khay và tự kết nối | |
+| 13 | Khi có bản phát hành mới, bấm cập nhật trong app | Deskmate tự mở lại, không ở quyền admin nếu trước đó không bật | |

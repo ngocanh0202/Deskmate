@@ -8,4 +8,5 @@
 The test tone alone has an RMS of about 0.035, so other sound or driver effects were
 present in the laptop run. Both readings are far from zero, which is what matters here.
 
-Task 10 must not start until the PC row is filled in.
+The user chose to build the sound feature before the PC row was filled in. If the PC says No,
+"Loa laptop" would be silent on both machines, so run this test before relying on it.

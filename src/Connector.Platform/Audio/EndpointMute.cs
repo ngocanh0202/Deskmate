@@ -10,8 +10,8 @@ public interface IEndpointMute
     string? DefaultDeviceId();
     /// <summary>Null when the device is gone.</summary>
     bool? GetMute(string id);
-    /// <summary>Does nothing when the device is gone.</summary>
-    void SetMute(string id, bool m);
+    /// <returns>False when the device is gone.</returns>
+    bool SetMute(string id, bool m);
 }
 
 public sealed class WindowsEndpointMute : IEndpointMute
@@ -29,7 +29,7 @@ public sealed class WindowsEndpointMute : IEndpointMute
     }
 
     public bool? GetMute(string id) => With<bool?>(id, d => d.AudioEndpointVolume.Mute);
-    public void SetMute(string id, bool m) => With<bool?>(id, d => d.AudioEndpointVolume.Mute = m);
+    public bool SetMute(string id, bool m) => With<bool?>(id, d => d.AudioEndpointVolume.Mute = m) is not null;
 
     static T? With<T>(string id, Func<MMDevice, T> use)
     {
@@ -37,7 +37,7 @@ public sealed class WindowsEndpointMute : IEndpointMute
         {
             using var e = new MMDeviceEnumerator();
             using var d = e.GetDevice(id);
-            return use(d);
+            return d.State == DeviceState.Active ? use(d) : default; // Windows still knows unplugged ones
         }
         catch (Exception x) when (x is COMException or ArgumentException) { return default; } // unplugged
     }

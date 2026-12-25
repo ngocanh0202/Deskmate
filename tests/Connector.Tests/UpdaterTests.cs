@@ -45,6 +45,35 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal(1, last);
     }
 
+    sealed class Silent : Stream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> b, CancellationToken ct = default) { await Task.Delay(-1, ct); return 0; }
+        public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] b, int o, int c) => throw new NotSupportedException();
+        public override long Seek(long o, SeekOrigin s) => throw new NotSupportedException();
+        public override void SetLength(long v) => throw new NotSupportedException();
+        public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_download_that_stalls_ends_with_an_error()
+    {
+        var u = new Updater(new FakeGitHub(_ => new(HttpStatusCode.OK) { Content = new StreamContent(new Silent()) }), new(1, 0), _dir) { StallLimit = TimeSpan.FromMilliseconds(200) };
+        await Assert.ThrowsAsync<UpdateException>(() => u.DownloadAsync(new(new(2, 0), Good, new('0', 64)), _ => { }, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct));
+    }
+
+    /// <summary>Started as admin, the installer could only open the new version as admin too.</summary>
+    [Fact]
+    public void The_installer_asks_for_admin_rights_itself()
+    {
+        var start = Updater.InstallerStart("x.exe");
+        Assert.Equal("", start.Verb);
+        Assert.Contains("/relaunch=1", start.Arguments);
+    }
+
     [Fact]
     public async Task A_changed_file_is_deleted_and_refused()
     {

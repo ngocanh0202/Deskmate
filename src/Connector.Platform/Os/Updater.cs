@@ -20,6 +20,8 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
 
     readonly HttpClient _client = new(http) { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "Deskmate" } } };
 
+    /// <summary>How long a download may go without receiving anything.</summary>
+    internal TimeSpan StallLimit { get; init; } = TimeSpan.FromSeconds(30);
     public Version Current => current;
 
     /// <returns>Null when there is nothing newer that can be trusted.</returns>
@@ -59,46 +61,52 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
     public async Task<string> DownloadAsync(UpdateInfo info, Action<double> progress, CancellationToken ct)
     {
         var path = Path.Combine(directory, SetupName);
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        stall.CancelAfter(StallLimit);
         try
         {
             Directory.CreateDirectory(directory);
-            using (var r = await _client.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            using (var r = await _client.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
             {
                 r.EnsureSuccessStatusCode();
                 long total = r.Content.Headers.ContentLength ?? 0, done = 0;
-                await using var from = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                await using var from = await r.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
                 await using var to = File.Create(path);
                 var buffer = new byte[81920];
-                for (int n; (n = await from.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
+                for (int n; (n = await from.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0;)
                 {
                     await to.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
                     done += n;
+                    stall.CancelAfter(StallLimit);
                     if (total > 0) progress((double)done / total);
                 }
             }
             using (var check = File.OpenRead(path)) if (Matches(check, info)) return path;
             File.Delete(path);
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException) { throw new UpdateException("The download failed.", e); }
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
+            || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw new UpdateException("The download failed.", e); }
         throw new UpdateException("The downloaded file does not match its checksum.");
     }
 
     static bool Matches(Stream file, UpdateInfo info) => Convert.ToHexString(SHA256.HashData(file)).Equals(info.Sha256, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Not started as admin: the installer asks for that itself, and only then can it open the app again without it.</summary>
+    internal static ProcessStartInfo InstallerStart(string path) => new(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1") { UseShellExecute = false };
+
     /// <summary>Starts the installer, which closes this app, replaces it and opens it again.</summary>
-    /// <returns>False if the user said no in the Windows prompt.</returns>
+    /// <remarks>Returns only when nothing was installed, usually because the user said no in the Windows prompt.</remarks>
     /// <exception cref="UpdateException"/>
-    public static bool Install(string path, UpdateInfo info)
+    public static void Install(string path, UpdateInfo info)
     {
         try
         {
             // Held open and checked again, so nothing can swap the file while Windows asks the user.
             using var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (!Matches(hold, info)) throw new UpdateException("The installer was changed after the download.");
-            using var p = Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1") { UseShellExecute = true, Verb = "runas" });
-            return true;
+            using var p = Process.Start(InstallerStart(path))!;
+            p.WaitForExit();
         }
-        catch (Win32Exception) { return false; }
-        catch (IOException e) { throw new UpdateException("The installer cannot be opened.", e); }
+        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException) { throw new UpdateException("The installer cannot be opened.", e); }
     }
 }

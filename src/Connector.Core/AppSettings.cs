@@ -19,5 +19,6 @@ public sealed record AppSettings
     public bool AskElevation { get; init; } = true;
     public bool AutoCheckUpdates { get; init; } = true;
     public PairedMachine? Peer { get; init; }
-    public MuteState? PendingMuteRestore { get; init; }
+    /// <summary>Usually none or one. A device unplugged while muted stays here until it is back.</summary>
+    public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];
 }

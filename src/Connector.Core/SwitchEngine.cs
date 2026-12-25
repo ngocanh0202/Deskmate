@@ -14,7 +14,7 @@ public sealed record EngineResult(
 
 /// <summary>
 /// Decides which machine owns the mouse and keyboard. Not thread safe: use it from the hook thread only.
-/// While the laptop owns input the PC cursor stays at <see cref="Park"/> and moves are read as offsets from it.
+/// While the laptop owns input the PC cursor stays at <see cref="Park"/> and only the distance of each move counts.
 /// </summary>
 public sealed class SwitchEngine(ScreenLayout pc)
 {
@@ -49,7 +49,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
 
     Side LaptopInnerSide => LaptopSide == Side.Left ? Side.Right : Side.Left;
 
-    public EngineResult MouseMove(int x, int y)
+    /// <param name="cursor">Where the PC cursor was before this move. Null means at <see cref="Park"/>.</param>
+    public EngineResult MouseMove(int x, int y, PointI? cursor = null)
     {
         bool maySwitch = !Locked && !_buttons.Any;
         if (Owner == Owner.Pc)
@@ -62,8 +63,11 @@ public sealed class SwitchEngine(ScreenLayout pc)
             return new(true, [new MouseMoveTo(_laptopPos.X, _laptopPos.Y)], release, Park);
         }
 
-        int dx = x - Park.X, dy = y - Park.Y;
-        if (dx == 0 && dy == 0) return EngineResult.Drop;
+        // Another program, a game or a new monitor layout can move the cursor away from its place.
+        var from = cursor ?? Park;
+        PointI? putBack = from == Park ? null : Park;
+        int dx = x - from.X, dy = y - from.Y;
+        if (dx == 0 && dy == 0) return EngineResult.Drop with { SetPcCursor = putBack };
         var target = new PointI(_laptopPos.X + dx, _laptopPos.Y + dy);
         if (maySwitch && LaptopLayout!.IsBeyond(LaptopInnerSide, target.X))
         {
@@ -71,7 +75,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
             return ForceReturn();
         }
         _laptopPos = LaptopLayout!.Clamp(target);
-        return EngineResult.Send(new MouseMoveTo(_laptopPos.X, _laptopPos.Y));
+        return EngineResult.Send(new MouseMoveTo(_laptopPos.X, _laptopPos.Y)) with { SetPcCursor = putBack };
     }
 
     public EngineResult Button(MouseButton b, bool down) => Press(_buttons, b, down, new MouseButtonMsg(b, down));

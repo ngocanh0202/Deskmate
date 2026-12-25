@@ -10,7 +10,6 @@ namespace Connector.Platform.Audio;
 public sealed class PcMuteGuard(IEndpointMute mute, SettingsService settings)
 {
     readonly Lock _gate = new();
-    string? _device;
 
     /// <summary>Call it again now and then: it follows a new default device and undoes outside unmuting.</summary>
     public void Engage()
@@ -18,27 +17,25 @@ public sealed class PcMuteGuard(IEndpointMute mute, SettingsService settings)
         lock (_gate)
         {
             var current = mute.DefaultDeviceId();
-            if (current != _device) RestoreDevice();
+            Restore(except: current);
             if (current is null || mute.GetMute(current) is not { } muted) return;
-            if (_device is null)
-            {
-                settings.Update(s => s with { PendingMuteRestore = new(current, muted) });
-                _device = current;
-            }
-            if (!muted) mute.SetMute(current, true);
+            // A device that is already listed may still carry our own mute, so what it says now is not the original.
+            if (settings.Current.PendingMutes.All(p => p.DeviceId != current))
+                settings.Update(s => s with { PendingMutes = [.. s.PendingMutes, new(current, muted)] });
+            if (!muted && settings.Saved) mute.SetMute(current, true);
         }
     }
 
-    public void Release() { lock (_gate) RestoreDevice(); }
+    /// <summary>Call it again now and then: a device that is unplugged gets its state back when it returns.</summary>
+    public void Release() { lock (_gate) Restore(except: null); }
 
     /// <summary>Undoes what an earlier process left behind.</summary>
     public void RestorePending() => Release();
 
-    void RestoreDevice()
+    void Restore(string? except)
     {
-        _device = null;
-        if (settings.Current.PendingMuteRestore is not { } p) return;
-        mute.SetMute(p.DeviceId, p.WasMuted);
-        settings.Update(s => s with { PendingMuteRestore = null });
+        var pending = settings.Current.PendingMutes;
+        MuteState[] left = [.. pending.Where(p => p.DeviceId == except || !mute.SetMute(p.DeviceId, p.WasMuted))];
+        if (left.Length != pending.Count) settings.Update(s => s with { PendingMutes = left });
     }
 }

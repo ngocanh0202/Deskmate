@@ -66,7 +66,8 @@ public sealed partial class UpdateViewModel : ObservableObject
         {
             var file = await _updater.DownloadAsync(info, p => App.OnUi(() => Progress = p * 100), CancellationToken.None);
             Message = "Đang cài. Deskmate sẽ tự mở lại.";
-            if (!await Task.Run(() => Updater.Install(file, info))) Message = "Chưa cập nhật vì Windows chưa được cho phép cài. Bạn có thể thử lại.";
+            await Task.Run(() => Updater.Install(file, info));
+            Message = "Chưa cập nhật vì Windows chưa được cho phép cài. Bạn có thể thử lại.";
         }
         catch (UpdateException) { Message = "Tải bản mới không thành công. Bạn thử lại nhé."; }
         finally { IsBusy = false; }

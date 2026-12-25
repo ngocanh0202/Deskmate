@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using Connector.Core;
@@ -54,12 +55,18 @@ public sealed class PcAudio : IDisposable
     {
         while (!_stop)
         {
-            Step();
+            // Whatever goes wrong, the PC keeps its sound and the next round tries again.
+            if (!Try(Step)) { Try(StopSending); Try(Speak); }
             _wake.WaitOne(500);
         }
-        StopSending();
-        _pcSilent = false;
-        _guard.Release();
+        Try(StopSending);
+        Try(Speak);
+    }
+
+    static bool Try(Action a)
+    {
+        try { a(); return true; }
+        catch (Exception e) { Trace.TraceError("PC audio: " + e); return false; }
     }
 
     void Step()

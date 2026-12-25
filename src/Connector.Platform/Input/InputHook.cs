@@ -131,7 +131,8 @@ public sealed unsafe class InputHook : IInputHook
         var x = high == 1 ? MouseButton.X1 : MouseButton.X2;
         var r = message switch
         {
-            0x200 => _engine.MouseMove(e.Point.X, e.Point.Y),
+            // Windows has not moved the cursor yet, so this is where the move started.
+            0x200 => _engine.MouseMove(e.Point.X, e.Point.Y, GetCursorPos(out var c) ? new(c.X, c.Y) : null),
             0x201 => _engine.Button(MouseButton.Left, true),
             0x202 => _engine.Button(MouseButton.Left, false),
             0x204 => _engine.Button(MouseButton.Right, true),

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using Connector.Core;
@@ -50,18 +51,27 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
         {
             while (Settings.Current.Peer is { } peer)
             {
-                var (channel, wrongVersion) = await TryConnect(peer, ct).ConfigureAwait(false);
-                if (channel is not null)
+                bool wrongVersion = false;
+                try
                 {
-                    var address = channel.PeerAddress.ToString();
-                    var name = channel.PeerName;
-                    Settings.Update(s => s.Peer is null ? s : s with { Peer = s.Peer with { Name = name, LastAddress = address } });
-                    try { await Adopt(channel).WaitAsync(ct).ConfigureAwait(false); }
-                    finally { await channel.DisposeAsync().ConfigureAwait(false); } // also when cancelled just before adopting
-                    failures = 0;
-                    since = Environment.TickCount64;
-                    continue;
+                    (var channel, wrongVersion) = await TryConnect(peer, ct).ConfigureAwait(false);
+                    if (channel is not null)
+                    {
+                        try
+                        {
+                            var address = channel.PeerAddress.ToString();
+                            var name = channel.PeerName;
+                            Settings.Update(s => s.Peer is null ? s : s with { Peer = s.Peer with { Name = name, LastAddress = address } });
+                            await Adopt(channel).WaitAsync(ct).ConfigureAwait(false);
+                        }
+                        finally { await channel.DisposeAsync().ConfigureAwait(false); } // also when cancelled just before adopting
+                        failures = 0;
+                        since = Environment.TickCount64;
+                        continue;
+                    }
                 }
+                // Such as the network changing in the middle of a search. Ending here would never connect again.
+                catch (Exception e) when (e is not OperationCanceledException) { Trace.TraceError("Connecting: " + e); }
                 if (wrongVersion) State = LinkState.VersionMismatch;
                 else if (Environment.TickCount64 - since > GiveUpHint.TotalMilliseconds) State = LinkState.Unreachable;
                 await Task.Delay(RetryDelays[Math.Min(failures++, RetryDelays.Length - 1)], ct).ConfigureAwait(false);

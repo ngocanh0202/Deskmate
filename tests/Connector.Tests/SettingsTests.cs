@@ -23,10 +23,12 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Saved_settings_come_back_and_no_temp_file_is_left()
     {
-        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), PendingMuteRestore = new("dev", true) };
+        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), PendingMutes = [new("dev", true)] };
         Store.Save(new AppSettings());
         Store.Save(s);
-        Assert.Equal(s, Store.Load());
+        var back = Store.Load();
+        Assert.Equal(s.PendingMutes, back.PendingMutes);
+        Assert.Equal(s, back with { PendingMutes = s.PendingMutes });
         Assert.Equal(["settings.json"], Directory.GetFiles(_dir).Select(Path.GetFileName));
     }
 
@@ -38,6 +40,23 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(new AppSettings(), Store.Load());
         Assert.Equal(content, File.ReadAllText(Store.FilePath + ".bad"));
         Assert.False(File.Exists(Store.FilePath));
+    }
+
+    [Fact]
+    public void A_file_that_is_busy_for_a_moment_is_waited_for()
+    {
+        Store.Save(new AppSettings { LaptopVolume = 10 });
+        void Busy(Action a)
+        {
+            var hold = new FileStream(Store.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var free = new Thread(() => { Thread.Sleep(60); hold.Dispose(); }); // a pool thread can start late on a busy machine
+            free.Start();
+            a();
+            free.Join();
+        }
+        Busy(() => Assert.Equal(10, Store.Load().LaptopVolume));
+        Busy(() => Store.Save(new AppSettings { LaptopVolume = 20 }));
+        Assert.Equal(20, Store.Load().LaptopVolume);
     }
 
     [Fact]

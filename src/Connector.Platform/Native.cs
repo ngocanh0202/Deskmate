@@ -69,6 +69,10 @@ internal static unsafe partial class Native
 
     // ---- Processes ----
     [LibraryImport("user32.dll")] public static partial nint GetForegroundWindow();
+    [LibraryImport("user32.dll")] public static partial nint OpenInputDesktop(uint flags, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint access);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseDesktop(nint desktop);
+    [LibraryImport("user32.dll", EntryPoint = "GetUserObjectInformationW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetUserObjectInformation(nint handle, int what, void* data, uint length, out uint needed);
     [LibraryImport("user32.dll")] public static partial uint GetWindowThreadProcessId(nint window, out uint pid);
     [LibraryImport("kernel32.dll", SetLastError = true)]
     public static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);

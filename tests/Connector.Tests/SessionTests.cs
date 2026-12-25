@@ -136,6 +136,17 @@ public sealed class SessionTests : SessionTestBase
     }
 
     [Fact]
+    public async Task An_unexpected_error_does_not_end_reconnecting()
+    {
+        PairDirectly(lastAddress: null); // so connecting changes the settings
+        int failed = 0;
+        _pcSettings.Changed += () => { if (Interlocked.Exchange(ref failed, 1) == 0) throw new InvalidOperationException("test"); };
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected);
+        Assert.Equal(1, failed);
+    }
+
+    [Fact]
     public async Task Forgetting_the_peer_stops_reconnecting()
     {
         PairDirectly(); _laptop.Start(); _pc.Start();
@@ -159,6 +170,46 @@ public class SettingsServiceTests
         Assert.Equal(1, n);
         Assert.Equal(40, new SettingsStore(dir).Load().LaptopVolume);
         Directory.Delete(dir, true);
+    }
+}
+
+public class SettingsServiceTroubleTests
+{
+    [Fact]
+    public async Task A_failed_save_keeps_the_value_and_is_repeated()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "connector-tests", Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(dir);
+        var s = new SettingsService(store);
+        s.Update(x => x with { LaptopVolume = 40 });
+        using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            s.Update(x => x with { LaptopVolume = 30 });
+            Assert.Equal(30, s.Current.LaptopVolume);
+            Assert.False(s.Saved);
+        }
+        for (int i = 0; i < 100 && !s.Saved; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(30, new SettingsStore(dir).Load().LaptopVolume);
+        Directory.Delete(dir, true);
+    }
+}
+
+public class SessionWatcherTests
+{
+    [Fact(Explicit = true)] // needs a normal, unlocked desktop
+    public void The_normal_desktop_is_not_secure() => Assert.False(SessionWatcher.IsSecureDesktop());
+
+    [Fact]
+    public async Task A_secure_screen_counts_as_locking_once_each_time()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        bool secure = false; int locked = 0;
+        using var w = new SessionWatcher(() => Volatile.Read(ref secure), TimeSpan.FromMilliseconds(10));
+        w.Locked += () => Interlocked.Increment(ref locked);
+        await Task.Delay(100, ct); Assert.Equal(0, locked);
+        Volatile.Write(ref secure, true); await Task.Delay(200, ct); Assert.Equal(1, locked);
+        Volatile.Write(ref secure, false); await Task.Delay(200, ct); Assert.Equal(1, locked);
+        Volatile.Write(ref secure, true); await Task.Delay(200, ct); Assert.Equal(2, locked);
     }
 }
 

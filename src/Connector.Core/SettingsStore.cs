@@ -15,8 +15,8 @@ public sealed class SettingsStore(string directory)
         if (!File.Exists(FilePath)) return new();
         try
         {
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? throw new JsonException("Empty settings.");
-            return s with { LaptopVolume = Math.Clamp(s.LaptopVolume, 0, 100) };
+            var s = JsonSerializer.Deserialize<AppSettings>(Patiently(30, () => File.ReadAllText(FilePath)), Json) ?? throw new JsonException("Empty settings.");
+            return s with { LaptopVolume = Math.Clamp(s.LaptopVolume, 0, 100), PendingMutes = s.PendingMutes ?? [] };
         }
         catch (JsonException)
         {
@@ -25,11 +25,27 @@ public sealed class SettingsStore(string directory)
         }
     }
 
+    /// <exception cref="IOException"/>
+    /// <exception cref="UnauthorizedAccessException"/>
     public void Save(AppSettings s)
     {
         Directory.CreateDirectory(directory);
         var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(s, Json));
-        File.Move(temp, FilePath, overwrite: true);
+        Patiently(6, () =>
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(s, Json));
+            File.Move(temp, FilePath, overwrite: true);
+            return true;
+        });
+    }
+
+    /// <summary>Antivirus and backup programs hold files for a moment.</summary>
+    static T Patiently<T>(int limit, Func<T> use)
+    {
+        for (int tries = 1; ; tries++)
+        {
+            try { return use(); }
+            catch (Exception e) when (tries < limit && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(30); }
+        }
     }
 }

@@ -42,6 +42,19 @@ public class SwitchEngineTests
     }
 
     [Fact]
+    public void A_cursor_that_left_its_place_is_put_back_and_moves_stay_true()
+    {
+        var e = Crossed();
+        for (int i = 1; i <= 3; i++) // something holds it 300 pixels off, so putting it back does not help
+        {
+            var r = e.MouseMove(e.Park.X + 300 - 10, e.Park.Y, new(e.Park.X + 300, e.Park.Y));
+            Assert.Equal(new MouseMoveTo(1599 - 10 * i, 450), Assert.Single(r.ToLaptop));
+            Assert.Equal(e.Park, r.SetPcCursor);
+        }
+        Assert.Null(e.MouseMove(e.Park.X - 1, e.Park.Y, e.Park).SetPcCursor);
+    }
+
+    [Fact]
     public void Pushing_past_the_laptops_inner_edge_returns()
     {
         var e = Crossed();

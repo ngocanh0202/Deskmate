@@ -9,17 +9,19 @@ namespace Connector.Tests;
 
 public sealed class PcMuteGuardTests : IDisposable
 {
-    sealed class FakeMute(Func<MuteState?> pending) : IEndpointMute
+    sealed class FakeMute(Func<IReadOnlyList<MuteState>> pending) : IEndpointMute
     {
         public readonly Dictionary<string, bool> Muted = new() { ["a"] = false, ["b"] = false };
         public string? Default = "a";
         public bool SavedFirst = true;
         public string? DefaultDeviceId() => Default;
         public bool? GetMute(string id) => Muted.TryGetValue(id, out var m) ? m : null;
-        public void SetMute(string id, bool m)
+        public bool SetMute(string id, bool m)
         {
-            if (m && pending()?.DeviceId != id) SavedFirst = false;
-            if (Muted.ContainsKey(id)) Muted[id] = m;
+            if (m && pending().All(p => p.DeviceId != id)) SavedFirst = false;
+            if (!Muted.ContainsKey(id)) return false;
+            Muted[id] = m;
+            return true;
         }
     }
 
@@ -30,7 +32,7 @@ public sealed class PcMuteGuardTests : IDisposable
     public PcMuteGuardTests()
     {
         _settings = new(new(_dir));
-        _mute = new(() => new SettingsStore(_dir).Load().PendingMuteRestore); // what is really on disk
+        _mute = new(() => new SettingsStore(_dir).Load().PendingMutes); // what is really on disk
         _guard = new(_mute, _settings);
     }
     public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
@@ -45,7 +47,7 @@ public sealed class PcMuteGuardTests : IDisposable
         _guard.Engage(); // again changes nothing
         _guard.Release();
         Assert.Equal(original, _mute.Muted["a"]);
-        Assert.Null(_settings.Current.PendingMuteRestore);
+        Assert.Empty(_settings.Current.PendingMutes);
     }
 
     [Fact]
@@ -77,17 +79,33 @@ public sealed class PcMuteGuardTests : IDisposable
         _guard.Engage();
         new PcMuteGuard(_mute, new SettingsService(new(_dir))).RestorePending();
         Assert.False(_mute.Muted["a"]);
-        Assert.Null(new SettingsStore(_dir).Load().PendingMuteRestore);
+        Assert.Empty(new SettingsStore(_dir).Load().PendingMutes);
     }
 
     [Fact]
-    public void An_unplugged_device_is_forgotten_quietly()
+    public void A_device_that_was_unplugged_gets_its_sound_back_when_it_returns()
+    {
+        _guard.Engage();
+        _mute.Muted.Remove("a"); _mute.Default = "b";
+        _guard.Engage();
+        _guard.Release();
+        Assert.False(_mute.Muted["b"]);
+        _mute.Muted["a"] = true; // Windows remembered the mute
+        _guard.Release();
+        Assert.False(_mute.Muted["a"]);
+    }
+
+    [Fact]
+    public void A_returning_device_does_not_pass_our_mute_off_as_the_users()
     {
         _guard.Engage();
         _mute.Muted.Remove("a"); _mute.Default = null;
         _guard.Engage();
+        _mute.Muted["a"] = true; _mute.Default = "a";
+        _guard.Engage();
+        Assert.True(_mute.Muted["a"]);
         _guard.Release();
-        Assert.Null(_settings.Current.PendingMuteRestore);
+        Assert.False(_mute.Muted["a"]);
     }
 }
 
@@ -130,9 +148,9 @@ public sealed class SharedAudioTests : SessionTestBase
         public bool Muted;
         public string? DefaultDeviceId() => "pc";
         public bool? GetMute(string id) => Muted;
-        public void SetMute(string id, bool m) => Muted = m;
+        public bool SetMute(string id, bool m) { Muted = m; return true; }
     }
-    sealed class FakeCapture : ILoopbackCapture { public string? Device; public void Start(string device, AudioFrameSender to) => Device = device; public bool Running => Device is not null; public void Stop() => Device = null; }
+    sealed class FakeCapture : ILoopbackCapture { public string? Device; public volatile bool Fail; public void Start(string device, AudioFrameSender to) { if (Fail) { Fail = false; throw new InvalidOperationException("test"); } Device = device; } public bool Running => Device is not null; public void Stop() => Device = null; }
 
     readonly NoMute _mute = new();
     readonly FakeCapture _capture = new();
@@ -163,6 +181,17 @@ public sealed class SharedAudioTests : SessionTestBase
         await _laptop.DisposeAsync();
         await Until(() => !_mute.Muted && !_capture.Running, TimeSpan.FromSeconds(4));
         Assert.Equal(AudioTarget.Laptop, _pcSettings.Current.AudioTarget); // remembered for next time
+    }
+
+    [Fact]
+    public async Task Sound_starts_after_an_unexpected_error()
+    {
+        PairDirectly();
+        _capture.Fail = true;
+        _pcSettings.Update(s => s with { AudioTarget = AudioTarget.Laptop });
+        using var pc = new PcAudio(_pc, _mute, _capture);
+        _laptop.Start(); _pc.Start();
+        await Until(() => !_capture.Fail && _capture.Running && _mute.Muted);
     }
 
     [Fact]
