@@ -24,3 +24,12 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 18 | Đang kết nối bằng Wi-Fi thì cắm dây mạng cho cả hai máy | PC hiện "Đã kết nối (máy kia cắm dây mạng)" trong khoảng 20 giây, tiếng tự phát tiếp | |
 | 19 | Rút dây mạng | Tự kết nối lại bằng Wi-Fi | |
 | 20 | Trên laptop đang phát giùm, đổi giữa "Ưu tiên mượt" và "Ưu tiên ít trễ" | Số "trễ khoảng … ms" đổi theo, tiếng không bị rè | |
+
+Cần ba máy:
+
+| # | Làm gì | Phải thấy | Kết quả |
+|---|---|---|---|
+| 21 | Bấm "Thêm máy phụ", ghép đôi, rồi rê chuột qua cả hai mép màn hình | Mỗi mép sang đúng một máy, phím gõ vào đúng máy đang có chuột | |
+| 22 | Đang dùng một máy phụ thì tắt máy phụ kia | Không ảnh hưởng gì | |
+| 23 | Chọn máy phát giùm lần lượt là từng máy phụ | Tiếng chuyển theo, mỗi lúc chỉ một máy phát | |
+| 24 | Quên máy phụ thứ nhất | Máy còn lại vẫn ở đúng bên cũ và tự kết nối lại | |

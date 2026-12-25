@@ -41,17 +41,19 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
 
     public string PeerName => S.Peer?.Name ?? "";
     public bool IsConnected => Connected;
-    public string StateText => _session.State switch
+    public string StateText => Describe(_session);
+    protected static string Describe(Session session) => session.State switch
     {
-        LinkState.Connected when _session is PcSession { IsWired: true } => "Đã kết nối (máy kia cắm dây mạng)",
+        LinkState.Connected when session is PcSession { IsWired: true } => "Đã kết nối (máy kia cắm dây mạng)",
         LinkState.Connected => "Đã kết nối",
         LinkState.Searching => "Đang tìm…",
         LinkState.VersionMismatch => "Khác phiên bản",
         LinkState.Unreachable => "Không tìm thấy",
         _ => "Đã ngắt",
     };
-    public bool HasProblem => App.Host.StartError is not null || _session.State is LinkState.VersionMismatch or LinkState.Unreachable;
-    public string ProblemText => App.Host.StartError ?? _session.State switch
+    protected virtual LinkState ProblemState => _session.State;
+    public bool HasProblem => App.Host.StartError is not null || ProblemState is LinkState.VersionMismatch or LinkState.Unreachable;
+    public string ProblemText => App.Host.StartError ?? ProblemState switch
     {
         LinkState.VersionMismatch => "Hai máy đang dùng hai phiên bản Deskmate khác nhau. Hãy cài cùng một phiên bản trên cả hai máy.",
         LinkState.Unreachable => "Kiểm tra máy kia đã mở Deskmate và cùng mạng Wi-Fi chưa, và tường lửa có cho phép Deskmate không.",
@@ -59,7 +61,8 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
     };
 
     public DeviceLine[] OwnDevices => Lines(App.Host.Devices.Current, SharesOwnInput, App.Host.Player?.IsReceiving == true);
-    public DeviceLine[] PeerDevices => _session.PeerDevices is { } d ? Lines(d, false, App.Host.Sender?.IsSending == true) : [];
+    public DeviceLine[] PeerDevices => DevicesOf(_session);
+    protected static DeviceLine[] DevicesOf(Session s) => s.PeerDevices is { } d ? Lines(d, false, App.Host.Sender is { IsSending: true } o && o.Target == s) : [];
     public bool HasPeerDevices => _session.PeerDevices is not null;
 
     protected virtual bool SharesOwnInput => false;

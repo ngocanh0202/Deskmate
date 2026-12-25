@@ -37,6 +37,8 @@ public sealed class AppHost
     public DeviceWatcher Devices { get; } = new();
     public MonitorReader Monitors { get; } = new();
     public PcSession? Pc { get; private set; }
+    /// <summary>The link to the second machine beside this one. There whenever <see cref="Pc"/> is, but idle until one is paired.</summary>
+    public PcSession? Pc2 { get; private set; }
     public LaptopSession? Laptop { get; private set; }
     public PcInput? Input { get; private set; }
     public SoundSender? Sender { get; private set; }
@@ -79,14 +81,28 @@ public sealed class AppHost
     {
         if (Input is { } input) input.AdminWindowActive = active;
         if (_laptopInput is not null) Laptop?.Send(new AdminWindowActive(active));
-        bool sharing = Session?.State == LinkState.Connected && (Pc is null ? Settings.Current.AllowControl : Settings.Current.InputEnabled);
+        bool sharing = (Session?.State == LinkState.Connected || Pc2?.State == LinkState.Connected) && (Pc is null ? Settings.Current.AllowControl : Settings.Current.InputEnabled);
         if (sharing && Prompt.ShouldAsk(active, Elevation.IsElevated, Elevation.UserCanElevate)) ElevationWanted?.Invoke();
+    }
+
+    /// <summary>The user is pairing a second machine.</summary>
+    public bool AddingSecond { get; private set; }
+    public void AddSecond(bool adding) { AddingSecond = adding; RaiseRouteChanged(); }
+
+    /// <summary>For the PC: forgets one of the machines beside it.</summary>
+    public void Forget(bool second)
+    {
+        StopSession(); // the other machine may get another place, so both links start anew
+        Settings.Update(s => s.Without(second));
+        ApplyRole();
     }
 
     public void SetRole(Role role)
     {
+        AddingSecond = false;
         Session?.ForgetPeer();
-        Settings.Update(s => s with { Role = role, Peer = null });
+        Pc2?.ForgetPeer();
+        Settings.Update(s => s with { Role = role, Peer = null, Peer2 = null, SoundToSecond = false });
         ApplyRole();
     }
 
@@ -100,7 +116,8 @@ public sealed class AppHost
         {
             case Role.Pc:
                 Pc = new(Settings, _cert, name, Devices, Ports.Default);
-                try { Input = new(Pc, Monitors) { AdminWindowActive = _admin.Active }; }
+                Pc2 = new(Settings, _cert, name, Devices, Ports.Default) { Second = true };
+                try { Input = new(Pc, Monitors, Pc2) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
                 break;
             case Role.Laptop:
@@ -112,13 +129,14 @@ public sealed class AppHost
         if (Session is { } session)
         {
             session.Changed += Status;
-            Sender = new(session);
+            if (Pc2 is not null) Pc2.Changed += Status;
+            Sender = new(session, Pc2);
             Sender.Silencing += StartWatchdog;
-            Player = new(session, Sender.OtherStarts);
+            Player = new(session, Sender.OtherStarts, Pc2);
             if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;
         }
         if (Input is { } input) input.Changed += Status;
-        try { Session?.Start(); }
+        try { Session?.Start(); Pc2?.Start(); }
         catch (SocketException) { StartError = "Cổng mạng của Deskmate đang bị phần mềm khác dùng. Hãy tắt phần mềm đó rồi mở lại Deskmate."; }
         RaiseRouteChanged();
         Status();
@@ -132,7 +150,8 @@ public sealed class AppHost
         Player?.Dispose(); Player = null;
         _laptopInput?.Dispose(); _laptopInput = null;
         Session?.DisposeAsync().AsTask().Wait();
-        Pc = null; Laptop = null;
+        Pc2?.DisposeAsync().AsTask().Wait();
+        Pc = null; Pc2 = null; Laptop = null;
     }
 
     public void RaiseRouteChanged() => RouteChanged?.Invoke();

@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
     {
         var s = App.Host.Settings.Current;
         var page = s.Role == Role.Unset ? typeof(SetupPage)
-            : s.Peer is null ? typeof(PairingPage)
+            : s.Peer is null || (App.Host.AddingSecond && s.Role == Role.Pc) ? typeof(PairingPage)
             : s.Role == Role.Pc ? typeof(PcPage) : typeof(LaptopPage);
         Root.Navigate(page);
         Root.BackStack.Clear();

@@ -23,6 +23,10 @@ Máy cắm chuột và bàn phím bạn muốn dùng chung là **máy chính**, 
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
 
+### Thêm máy phụ thứ hai
+
+Mặc định là hai máy. Muốn dùng ba máy thì trên máy chính bấm **Thêm máy phụ** rồi ghép đôi như trên. Một máy phụ ở bên trái, một máy ở bên phải: rê chuột qua mép nào thì sang máy bên đó. Ở mục **Âm thanh**, bạn chọn máy phụ nào phát giùm. Hai máy phụ không điều khiển hay phát tiếng cho nhau.
+
 ## Nhờ máy kia phát tiếng
 
 Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.

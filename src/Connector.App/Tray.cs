@@ -62,7 +62,8 @@ public sealed class Tray : IDisposable
     {
         var host = App.Host;
         _status.Text = host.Session is not { } s || host.Settings.Current.Peer is null ? "Chưa ghép đôi"
-            : s.State == LinkState.Connected ? $"Đã kết nối với {s.PeerName}" : "Chưa kết nối";
+            : string.Join(" và ", ((Session?[])[s, host.Pc2]).Where(x => x?.State == LinkState.Connected).Select(x => x!.PeerName)) is { Length: > 0 } names
+                ? $"Đã kết nối với {names}" : "Chưa kết nối";
         _lock.IsEnabled = host.Input is not null;
         _lock.IsChecked = host.Input?.Locked == true;
         _icon.ToolTipText = "Deskmate: " + _status.Text;

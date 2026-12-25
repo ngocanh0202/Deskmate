@@ -188,3 +188,11 @@ Phần này thay các chỗ nói về tiếng ở trên khi hai bên khác nhau.
 ## Bổ sung: máy chính và máy phụ (sau v0.3.1)
 
 - **[Bạn]** App chỉ để hai máy dùng phụ kiện của nhau, nên không gọi là "PC chính" và "Laptop" nữa mà là "máy chính" và "máy phụ". Loại máy không ảnh hưởng gì; app cũng không gợi ý vai trò theo pin nữa. Trong code vẫn giữ tên `Pc` và `Laptop`.
+
+## Bổ sung: máy phụ thứ hai (sau v0.4.0)
+
+- **[Bạn]** Có thể thêm một máy phụ nữa; mặc định vẫn là hai máy.
+- **[Đề xuất]** Máy thứ hai luôn ở phía đối diện máy thứ nhất. Hai máy phụ không nối trực tiếp với nhau.
+- **[Đề xuất]** Tiếng của máy chính chỉ gửi tới một máy phụ do người dùng chọn. Trong cả ba máy, mỗi lúc một máy gửi; máy chính bảo các máy khác dừng.
+- **[Đề xuất]** Quên máy thứ nhất thì máy thứ hai thế chỗ, nhưng vẫn ở đúng bên cũ.
+- Không đổi giao thức: chỉ máy chính cần bản mới.

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Connector.Platform.Net;
+using Connector.Platform.Sessions;
 
 namespace Connector.App.ViewModels;
 
@@ -24,7 +25,13 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
         _ = ShowHelpLater();
     }
 
-    public bool IsPc => App.Host.Pc is not null;
+    /// <summary>The link that gets the machine being paired.</summary>
+    readonly PcSession? _pc = App.Host.AddingSecond ? App.Host.Pc2 : App.Host.Pc;
+    public bool IsAdding { get; } = App.Host.AddingSecond;
+    public bool IsNotAdding => !IsAdding;
+    public string Title => IsAdding ? "Thêm máy phụ" : "Ghép đôi hai máy";
+    public void GoBack() => App.Host.AddSecond(false);
+    public bool IsPc => _pc is not null;
     public bool IsLaptop => !IsPc;
     public string MachineName => Environment.MachineName;
     public string Addresses => LocalAddresses.Text;
@@ -48,8 +55,9 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
     {
         try
         {
-            await foreach (var f in App.Host.Pc!.SearchAsync(_stop.Token))
+            await foreach (var f in _pc!.SearchAsync(_stop.Token))
             {
+                if (IsAdding && App.Host.Pc is { State: LinkState.Connected } first && f.Name == first.PeerName) continue; // already here
                 Found.Add(f);
                 ShowHelp = false;
             }
@@ -73,7 +81,7 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
     {
         if (IsBusy) return;
         IsBusy = true; Error = "";
-        try { Begin(await App.Host.Pc!.BeginPairAsync(address, _stop.Token)); }
+        try { Begin(await _pc!.BeginPairAsync(address, _stop.Token)); }
         catch (VersionMismatchException) { Error = "Hai máy đang dùng hai phiên bản Deskmate khác nhau. Hãy cài cùng một phiên bản."; }
         catch (IOException) { Error = "Không kết nối được. Trên máy phụ, hãy mở Deskmate và để ở màn hình ghép đôi."; }
         catch (OperationCanceledException) { }
@@ -98,10 +106,10 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
         bool ok;
         try
         {
-            ok = App.Host.Pc is { } pc ? await pc.ConfirmPairAsync(p, true, _stop.Token) : await App.Host.Laptop!.ConfirmPairAsync(p, true, _stop.Token);
+            ok = _pc is { } pc ? await pc.ConfirmPairAsync(p, true, _stop.Token) : await App.Host.Laptop!.ConfirmPairAsync(p, true, _stop.Token);
         }
         catch (OperationCanceledException) { return; }
-        if (ok) App.Host.RaiseRouteChanged();
+        if (ok) App.Host.AddSecond(false); // on to the main page
         else Reset("Máy kia chưa xác nhận. Bạn thử ghép lại nhé.");
     }
 

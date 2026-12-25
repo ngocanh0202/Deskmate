@@ -8,7 +8,9 @@ namespace Connector.App.ViewModels;
 /// <summary>The sound card, the same on both machines: "here" is this machine, "other" the one it is paired with.</summary>
 public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
 {
-    readonly Session? _session = App.Host.Session;
+    readonly Session?[] _sessions = [App.Host.Session, App.Host.Pc2];
+    /// <summary>The machine this one's sound goes to.</summary>
+    Session? Other => _sender?.Target ?? _sessions[0];
     readonly SoundSender? _sender = App.Host.Sender;
     readonly SoundPlayer? _player = App.Host.Player;
     readonly Timer _timer; // for the delay and the sound level, which change without an event
@@ -16,7 +18,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
 
     public SoundViewModel()
     {
-        if (_session is not null) _session.Changed += Refresh;
+        foreach (var s in _sessions) if (s is not null) s.Changed += Refresh;
         if (_sender is not null) _sender.Changed += Refresh;
         if (_player is not null) _player.Changed += Refresh;
         App.Host.Settings.Changed += Refresh;
@@ -34,12 +36,17 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
 
     public bool HasSpeaker => App.Host.Devices.Current.Speakers.Count > 0;
     /// <summary>Unknown while disconnected, so the choice stays open then.</summary>
-    public bool OtherHasSpeaker => _session?.PeerDevices is not { Speakers.Count: 0 };
+    public bool OtherHasSpeaker => Other?.PeerDevices is not { Speakers.Count: 0 };
     public bool CanUseBoth => HasSpeaker && OtherHasSpeaker;
     public bool CanSetVolume => OtherHasSpeaker && S.SoundTarget != SoundTarget.Here;
 
     // RadioButtons reports -1 while it loads.
     public int TargetIndex { get => (int)S.SoundTarget; set { if (value >= 0) App.Host.Settings.Update(s => s with { SoundTarget = (SoundTarget)value }); } }
+    /// <summary>With two machines beside this one, the user picks which of them plays its sound.</summary>
+    public bool CanPick => App.Host.Pc2 is not null && S.Peer2 is not null;
+    public string FirstName => S.Peer?.Name ?? "";
+    public string SecondName => S.Peer2?.Name ?? "";
+    public int PickIndex { get => S.SoundToSecond ? 1 : 0; set { if (value >= 0 && CanPick) App.Host.Settings.Update(s => s with { SoundToSecond = value == 1 }); } }
     public int DelayIndex { get => S.LowDelay ? 1 : 0; set { if (value >= 0) App.Host.Settings.Update(s => s with { LowDelay = value == 1 }); } }
     public double Volume { get => S.OtherVolume; set => App.Host.Settings.Update(s => s with { OtherVolume = (int)value }); }
 
@@ -53,7 +60,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Where the sound is, or why it is not on its way.</summary>
     public string SendingText =>
         S.SoundTarget == SoundTarget.Here || NeedsVirtual ? ""
-        : _session?.State != LinkState.Connected ? "Chưa kết nối với máy kia, nên chưa gửi được tiếng. Hãy mở Deskmate trên máy kia."
+        : Other?.State != LinkState.Connected ? "Chưa kết nối với máy kia, nên chưa gửi được tiếng. Hãy mở Deskmate trên máy kia."
         : _sender?.IsSending != true ? ""
         : _sender.HearsSound ? "Đang gửi tiếng sang máy kia."
         : "Đã sẵn sàng gửi, nhưng máy này chưa phát tiếng nào ra loa mặc định. Hãy mở nhạc, hoặc xem lại loa đang chọn trong cài đặt âm thanh của Windows.";
@@ -70,7 +77,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     {
         _disposed = true;
         _timer.Dispose();
-        if (_session is not null) _session.Changed -= Refresh;
+        foreach (var s in _sessions) if (s is not null) s.Changed -= Refresh;
         if (_sender is not null) _sender.Changed -= Refresh;
         if (_player is not null) _player.Changed -= Refresh;
         App.Host.Settings.Changed -= Refresh;

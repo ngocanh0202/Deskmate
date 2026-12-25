@@ -5,7 +5,8 @@
       xmlns:net="using:Connector.Platform.Net">
   <ScrollViewer>
     <StackPanel Padding="24,8,24,24" Spacing="16">
-      <TextBlock Text="Ghép đôi hai máy" Style="{StaticResource TitleTextBlockStyle}"/>
+      <TextBlock Text="{x:Bind Vm.Title}" Style="{StaticResource TitleTextBlockStyle}"/>
+      <Button Content="Quay lại" Visibility="{x:Bind Vm.IsAdding}" Click="{x:Bind Vm.GoBack}"/>
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasError, Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Vm.Error, Mode=OneWay}"/>
 
       <StackPanel Visibility="{x:Bind Vm.IsFinding, Mode=OneWay}" Spacing="16">
@@ -63,7 +64,7 @@
       </StackPanel>
 
       <views:UpdateCard/>
-      <HyperlinkButton Content="Đổi vai trò của máy này" Click="OnChangeRole"/>
+      <HyperlinkButton Content="Đổi vai trò của máy này" Visibility="{x:Bind Vm.IsNotAdding}" Click="OnChangeRole"/>
     </StackPanel>
   </ScrollViewer>
 </Page>
