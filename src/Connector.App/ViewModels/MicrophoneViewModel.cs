@@ -40,12 +40,13 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!IsSending && !IsReceiving) return;
         // Falls slowly, so that the bar can be followed.
-        var (sending, receiving) = (Math.Max(_out?.Level ?? 0, SendingLevel - 8), Math.Max(_in?.Level ?? 0, ReceivingLevel - 8));
+        double arrived = _in?.Level ?? 0;
+        var (sending, receiving) = (Math.Max(_out?.Level ?? 0, SendingLevel - 8), Math.Max(arrived, ReceivingLevel - 8));
         App.OnUi(() =>
         {
             if (_disposed) return;
             (SendingLevel, ReceivingLevel) = (sending, receiving);
-            _loudest = Math.Max(_loudest, receiving);
+            if (IsRecording) _arrived.Add(arrived);
             PropertyChanged?.Invoke(this, new(nameof(SendingLevel)));
             PropertyChanged?.Invoke(this, new(nameof(ReceivingLevel)));
         });
@@ -55,7 +56,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     public double ReceivingLevel { get; private set; }
     public bool IsSending => _out?.State == MicrophoneState.On;
 
-    double _loudest; // that arrived since the test began
+    readonly List<double> _arrived = []; // how loud, since the test began
     public bool IsTesting { get; private set; }
     public bool IsRecording { get; private set; }
     public bool CanTest => !IsTesting;
@@ -74,7 +75,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
         {
             if (cable is null && NeedsCable) { Show("Máy kia đang chờ gửi micro, nhưng máy này chưa có cáp ảo dùng được. Hãy làm theo thông báo ở trên rồi thử lại."); return; }
             var peer = App.Host.Settings.Current.Peer?.Name ?? "máy kia";
-            _loudest = 0;
+            _arrived.Clear();
             const int seconds = 5;
             Show($"Hãy nói vào {(cable is null ? "máy này" : "máy đang gửi micro")} trong {seconds} giây…", recording: true);
             var heard = await MicrophoneTest.RecordAsync(cable, TimeSpan.FromSeconds(seconds), level => App.OnUi(() =>
@@ -83,7 +84,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
                 PropertyChanged?.Invoke(this, new(nameof(TestLevel)));
             }));
             TestLevel = 0;
-            var verdict = MicrophoneTest.Judge(heard, cable is null ? null : _loudest);
+            var verdict = MicrophoneTest.Judge(heard, cable is null ? null : _arrived);
             var text = verdict switch
             {
                 MicrophoneVerdict.Good when cable is null => "Micro của máy này thu tốt." + (_out?.State switch

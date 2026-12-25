@@ -18,6 +18,7 @@ public enum MicrophoneVerdict
 /// <summary>Records for a moment the way a calling program would, so that the user can hear and see whether it works.</summary>
 public static class MicrophoneTest
 {
+    const int PerLevel = 9600; // samples in a tenth of a second
     const double Speech = 35, Something = 20; // on the scale of LevelMeter
 
     sealed class CableEnd : Recorder { protected override WasapiRecorderBuilder Source(WasapiRecorderBuilder b) => b; }
@@ -48,20 +49,24 @@ public static class MicrophoneTest
             }
         }
         finally { await Task.Run(recorder.Stop, CancellationToken.None).ConfigureAwait(false); }
-        lock (heard) return [.. heard];
+        // A cable begins with a scrap of what it carried before.
+        lock (heard) return [.. heard.Skip(2 * PerLevel)];
     }
 
-    /// <param name="arrived">How loud the other machine's microphone was meanwhile, 0 to 100. Null when this machine's own was tried.</param>
-    public static MicrophoneVerdict Judge(short[]? recorded, double? arrived)
+    /// <param name="arrivedLevels">How loud the other machine's microphone was meanwhile, 0 to 100, ten times a second. Null when this machine's own was tried.</param>
+    public static MicrophoneVerdict Judge(short[]? recorded, IReadOnlyCollection<double>? arrivedLevels)
     {
         var meter = new LevelMeter();
-        meter.Feed(recorded);
-        double level = meter.Take();
+        double level = Lasting((recorded ?? []).Chunk(PerLevel).Select(part => { meter.Feed(part); return meter.Take(); }));
+        double? arrived = arrivedLevels is null ? null : Lasting(arrivedLevels);
         if (level >= Speech) return MicrophoneVerdict.Good;
         if (arrived >= Speech && level < Something) return MicrophoneVerdict.LostInCable;
         if (recorded is null) return arrived is null ? MicrophoneVerdict.NoMicrophone : MicrophoneVerdict.LostInCable;
         return level >= Something ? MicrophoneVerdict.Quiet : arrived is null ? MicrophoneVerdict.Silent : MicrophoneVerdict.NothingArrived;
     }
+
+    /// <summary>The level that was reached during about 0.3 seconds. Speech does, a click does not.</summary>
+    static double Lasting(IEnumerable<double> levels) => levels.OrderDescending().ElementAtOrDefault(2);
 
     /// <summary>Plays it on the default speaker, and returns when it is over.</summary>
     /// <returns>False when there is nothing to play on.</returns>
