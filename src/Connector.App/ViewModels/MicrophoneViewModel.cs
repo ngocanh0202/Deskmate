@@ -24,7 +24,13 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     public event PropertyChangedEventHandler? PropertyChanged;
     void Refresh() => App.OnUi(() => { if (!_disposed) PropertyChanged?.Invoke(this, new(string.Empty)); });
     void OnCable(object? s, PropertyChangedEventArgs e) => Refresh();
-    void Look() { var now = _in?.Microphone; bool same = now == _incoming; _incoming = now; if (!same || _in?.NeedsCable == true) Refresh(); }
+    void Look()
+    {
+        var (name, needs) = (_in?.Microphone, _in?.NeedsCable == true);
+        if (name == _incoming && needs == NeedsCable) return;
+        (_incoming, NeedsCable) = (name, needs);
+        Refresh();
+    }
 
     static VirtualSpeakerViewModel First => App.Host.VirtualSpeaker;
     static VirtualSpeakerViewModel Second => App.Host.SecondCable;
@@ -47,10 +53,10 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     public bool IsReceiving => _incoming is not null;
     public string ReceivingText => $"Đang nhận micro của máy kia. Trong Discord hay phần mềm gọi khác, hãy chọn micro tên là “{_incoming}”.";
 
-    public bool NeedsCable => _in?.NeedsCable == true;
+    public bool NeedsCable { get; private set; }
     public string NeedsText => Second.Installed ? "Cáp ảo thứ hai đã cài nhưng chưa dùng được. Hãy khởi động lại máy này."
         : First.Installed ? "Máy kia muốn cho máy này dùng micro. Loa ảo VB-CABLE ở đây đang bận phát tiếng của máy này, nên cần thêm một cáp ảo nữa, nếu không bạn bè sẽ nghe lẫn tiếng của máy này."
-        : "Máy kia muốn cho máy này dùng micro. Máy này cần cáp ảo VB-CABLE để các phần mềm khác nhận được micro đó.";
+        : "Máy kia muốn cho máy này dùng micro. Máy này cần loa ảo VB-CABLE để các phần mềm khác nhận được micro đó.";
     public bool ShowCable => (NeedsCable && !Cable.Installed) || Second.Installed || Cable.HasMessage;
     public string CableText => IsSecond ? "Cáp ảo thứ hai là Virtual Audio Cable Lite của Eugene Muzychenko, miễn phí khi dùng ở nhà." : "VB-CABLE là của hãng VB-Audio, miễn phí cho cá nhân.";
     public Uri CableSite => new(IsSecond ? "https://vac.muzychenko.net/en/" : "https://vb-audio.com/Cable/");
