@@ -17,6 +17,7 @@ public sealed class AudioFrameSender : IDisposable
     readonly Lock _gate = new();
     int _filled, _silent;
     uint _seq;
+    long _heard;
     bool _disposed;
 
     public AudioFrameSender(IPEndPoint laptop, byte[] key)
@@ -27,6 +28,8 @@ public sealed class AudioFrameSender : IDisposable
 
     public volatile int VolumePercent = 100;
     public volatile bool Muted;
+    /// <summary>Something was played on this machine in the last 3 seconds, whatever the volume here.</summary>
+    public bool HearsSound => Interlocked.Read(ref _heard) is > 0 and var t && Environment.TickCount64 - t < 3000;
 
     /// <param name="pcm">48 kHz, 16 bit, stereo; any length.</param>
     public void Feed(ReadOnlySpan<byte> pcm)
@@ -48,6 +51,7 @@ public sealed class AudioFrameSender : IDisposable
 
     void SendFrame()
     {
+        if (_frame.AsSpan().ContainsAnyExcept((byte)0)) Interlocked.Exchange(ref _heard, Environment.TickCount64);
         // Loudness is heard roughly as the square root of amplitude, so 50% should sound like half.
         float gain = Muted ? 0 : VolumePercent * VolumePercent / 10_000f;
         if (gain != 1) foreach (ref short s in MemoryMarshal.Cast<byte, short>(_frame.AsSpan())) s = (short)(s * gain);

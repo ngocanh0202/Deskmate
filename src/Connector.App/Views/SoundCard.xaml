@@ -9,6 +9,7 @@
       <RadioButton Content="Máy kia" IsEnabled="{x:Bind Vm.OtherHasSpeaker, Mode=OneWay}"/>
       <RadioButton Content="Cả hai" IsEnabled="{x:Bind Vm.CanUseBoth, Mode=OneWay}"/>
     </RadioButtons>
+    <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" TextWrapping="Wrap"/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="Máy này không có loa, nên Windows không phát tiếng nào để gửi sang máy kia. Hãy cài loa ảo để máy kia phát giùm."/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.Note, Mode=OneWay}"/>
     <Slider Header="Âm lượng trên máy kia" IsEnabled="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>

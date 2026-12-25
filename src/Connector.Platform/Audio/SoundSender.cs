@@ -51,6 +51,8 @@ public sealed class SoundSender : IDisposable
     /// <summary>Sound on the other machine is muted with this one's mute key. Lasts until the app restarts.</summary>
     public bool Muted { get; private set; }
     public bool IsSending => _sender is not null;
+    /// <summary>False while sending when nothing is being played on this machine's default speaker.</summary>
+    public bool HearsSound => _sender?.HearsSound == true;
     public event Action? Changed;
 
     void Wake() => _wake.Set();

@@ -135,6 +135,14 @@ public sealed class AudioPipelineTests
         return Math.Sqrt(o.Skip(480).Average(s => (double)s * s));
     }
 
+    [Theory, InlineData(0, false, false), InlineData(8000, false, true), InlineData(8000, true, true)]
+    public void Knows_whether_this_machine_is_playing_anything(double amplitude, bool muted, bool expected)
+    {
+        using var s = new AudioFrameSender(new(IPAddress.Loopback, FreePort()), Key) { Muted = muted };
+        s.Feed(Sine(50, amplitude));
+        Assert.Equal(expected, s.HearsSound);
+    }
+
     [Fact] public async Task Sound_arrives_unchanged() => Assert.InRange(await Rms(Key, IPAddress.Loopback), 6900, 7250); // 10000 / sqrt 2
     [Fact] public async Task Half_volume_is_quieter() => Assert.InRange(await Rms(Key, IPAddress.Loopback, volume: 50), 1650, 1900);
     [Fact] public async Task Muted_is_silent() => Assert.Equal(0, await Rms(Key, IPAddress.Loopback, muted: true));

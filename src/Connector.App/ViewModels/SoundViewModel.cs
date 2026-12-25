@@ -11,7 +11,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     readonly Session? _session = App.Host.Session;
     readonly SoundSender? _sender = App.Host.Sender;
     readonly SoundPlayer? _player = App.Host.Player;
-    readonly Timer _timer; // for the delay, which changes without an event
+    readonly Timer _timer; // for the delay and the sound level, which change without an event
     bool _disposed;
 
     public SoundViewModel()
@@ -22,7 +22,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
         App.Host.Settings.Changed += Refresh;
         App.Host.Devices.Changed += Refresh;
         Virtual.PropertyChanged += OnVirtual;
-        _timer = new(_ => { if (_player?.IsReceiving == true) Refresh(); }, null, 2000, 2000);
+        _timer = new(_ => { if (_player?.IsReceiving == true || _sender?.IsSending == true) Refresh(); }, null, 2000, 2000);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -49,6 +49,14 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
         : !Virtual.HasOutput && Virtual.Installed ? "Loa ảo đã cài nhưng chưa chạy. Hãy khởi động lại máy này."
         : _sender?.Muted == true && S.SoundTarget != SoundTarget.Here ? "Tiếng trên máy kia đang tắt. Bấm phím tắt tiếng hoặc tăng âm lượng để bật lại."
         : "";
+    /// <summary>Where the sound is, or why it is not on its way.</summary>
+    public string SendingText =>
+        S.SoundTarget == SoundTarget.Here || NeedsVirtual ? ""
+        : _session?.State != LinkState.Connected ? "Chưa kết nối với máy kia, nên chưa gửi được tiếng. Hãy mở Deskmate trên máy kia."
+        : _sender?.IsSending != true ? ""
+        : _sender.HearsSound ? "Đang gửi tiếng sang máy kia."
+        : "Đã sẵn sàng gửi, nhưng máy này chưa phát tiếng nào ra loa mặc định. Hãy mở nhạc, hoặc xem lại loa đang chọn trong cài đặt âm thanh của Windows.";
+    public bool HasSendingText => SendingText.Length > 0;
     public bool HasNote => Note.Length > 0;
 
     public bool IsReceiving => _player?.IsReceiving == true;
