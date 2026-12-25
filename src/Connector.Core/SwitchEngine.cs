@@ -67,7 +67,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
     /// <param name="cursor">Where the PC cursor was before this move. Null means at <see cref="Park"/>.</param>
     public EngineResult MouseMove(int x, int y, PointI? cursor = null)
     {
-        bool carry = MayCarry, maySwitch = !Locked && (!_buttons.Any || carry);
+        bool carry = MayCarry, maySwitch = !Locked && (_buttons.Pc.Count + _buttons.Laptop.Count == 0 || carry);
         if (Owner == Owner.Pc)
         {
             bool first = Enabled && LaptopLayout is not null && PcLayout.IsBeyond(LaptopSide, x);
@@ -118,6 +118,8 @@ public sealed class SwitchEngine(ScreenLayout pc)
 
     public EngineResult Button(MouseButton b, bool down)
     {
+        // A button cannot go down twice, so its release was missed. A browser that is being dragged can keep that from us.
+        if (down) _buttons.Orphans.Remove(b);
         if (b == MouseButton.Left) (_tabHeld, _pushed) = (false, 0);
         return Press(_buttons, b, down, new MouseButtonMsg(b, down));
     }
@@ -164,6 +166,10 @@ public sealed class SwitchEngine(ScreenLayout pc)
 
     /// <summary>The left button is down on a browser tab, so dragging may cross.</summary>
     public void TabHeld() => _tabHeld = (Owner == Owner.Pc ? _buttons.Pc : _buttons.Laptop).Contains(MouseButton.Left);
+
+    /// <summary>What is held, for tests.</summary>
+    internal string HeldNow => string.Join(" ", ((string[])[.. _keys.Pc.Select(k => $"key {k.Scan:X} here"), .. _keys.Laptop.Select(k => $"key {k.Scan:X} there"), .. _keys.Orphans.Select(k => $"key {k.Scan:X} let go"),
+        .. _buttons.Pc.Select(b => $"{b} here"), .. _buttons.Laptop.Select(b => $"{b} there"), .. _buttons.Orphans.Select(b => $"{b} let go"), .. _modifiers.Select(k => $"modifier {k.Scan:X}")]));
 
     public bool NothingHeld => !_keys.Any && !_buttons.Any && _modifiers.Count == 0;
 

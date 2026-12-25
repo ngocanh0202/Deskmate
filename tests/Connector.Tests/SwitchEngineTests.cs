@@ -289,6 +289,18 @@ public class SwitchEngineTests
     }
 
     [Fact]
+    public void A_release_that_windows_never_reported_costs_neither_a_click_nor_the_way_back()
+    {
+        var e = Dragging();
+        Assert.True(e.MouseMove(-300, 540).Carried); // the browser may keep the release to itself
+        e.MouseMove(e.Park.X + 50, e.Park.Y);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.Equal(EngineResult.Pass, e.Button(MouseButton.Left, true));
+        Assert.Equal(EngineResult.Pass, e.Button(MouseButton.Left, false));
+        Assert.True(e.NothingHeld);
+    }
+
+    [Fact]
     public void Only_a_plain_drag_of_a_tab_crosses()
     {
         var e = New();
