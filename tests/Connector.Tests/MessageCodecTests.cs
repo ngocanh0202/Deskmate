@@ -9,7 +9,7 @@ public class MessageCodecTests
     [
         new Hello(1, "Máy của Ánh"), new LayoutMsg([new(-1280, 200, 0, 1224), new(0, 0, 1920, 1080)]),
         new DevicesMsg(new(["Chuột"], [], ["Loa", "Tai nghe"])), new ControlAllowed(true), new AdminWindowActive(false),
-        new AudioStart(B32), new AudioStop(), new Ping(), new Pong(),
+        new AudioStart(B32), new AudioStop(), new Ping(),
         new PairCommit(B32), new PairNonce(B32), new PairConfirm(true),
         new MouseMoveTo(-5, 70000), new MouseButtonMsg(MouseButton.X2, true), new MouseWheel(-120, true),
         new KeyMsg(0x1D, true, false), new ReleaseAll(),

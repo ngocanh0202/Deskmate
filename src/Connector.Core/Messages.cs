@@ -14,7 +14,6 @@ public sealed record AdminWindowActive(bool Active) : ControlMessage;
 public sealed record AudioStart(byte[] Key) : ControlMessage;
 public sealed record AudioStop : ControlMessage;
 public sealed record Ping : ControlMessage;
-public sealed record Pong : ControlMessage;
 public sealed record PairCommit(byte[] Hash) : ControlMessage;
 public sealed record PairNonce(byte[] Nonce) : ControlMessage;
 public sealed record PairConfirm(bool Accepted) : ControlMessage;

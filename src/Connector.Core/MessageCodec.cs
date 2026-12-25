@@ -14,7 +14,7 @@ public static class MessageCodec
 
     enum T : byte
     {
-        Hello = 1, Layout, Devices, ControlAllowed, AdminWindowActive, AudioStart, AudioStop, Ping, Pong,
+        Hello = 1, Layout, Devices, ControlAllowed, AdminWindowActive, AudioStart, AudioStop, Ping,
         PairCommit, PairNonce, PairConfirm, MouseMoveTo, MouseButton, MouseWheel, Key, ReleaseAll,
     }
 
@@ -47,7 +47,6 @@ public static class MessageCodec
             case AudioStart a: B32(w, a.Key); return T.AudioStart;
             case AudioStop: return T.AudioStop;
             case Ping: return T.Ping;
-            case Pong: return T.Pong;
             case PairCommit p: B32(w, p.Hash); return T.PairCommit;
             case PairNonce p: B32(w, p.Nonce); return T.PairNonce;
             case PairConfirm p: w.Write(p.Accepted); return T.PairConfirm;
@@ -82,7 +81,6 @@ public static class MessageCodec
             T.AudioStart => new AudioStart(r.Bytes(32).ToArray()),
             T.AudioStop => new AudioStop(),
             T.Ping => new Ping(),
-            T.Pong => new Pong(),
             T.PairCommit => new PairCommit(r.Bytes(32).ToArray()),
             T.PairNonce => new PairNonce(r.Bytes(32).ToArray()),
             T.PairConfirm => new PairConfirm(r.Bool()),

@@ -9,6 +9,6 @@
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <Using Include="Xunit" />
-    <ProjectReference Include="../../src/Connector.Core/Connector.Core.csproj" />
+    <ProjectReference Include="../../src/Connector.Platform/Connector.Platform.csproj" />
   </ItemGroup>
 </Project>
