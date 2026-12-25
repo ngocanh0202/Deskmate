@@ -196,3 +196,19 @@ Phần này thay các chỗ nói về tiếng ở trên khi hai bên khác nhau.
 - **[Đề xuất]** Tiếng của máy chính chỉ gửi tới một máy phụ do người dùng chọn. Trong cả ba máy, mỗi lúc một máy gửi; máy chính bảo các máy khác dừng.
 - **[Đề xuất]** Quên máy thứ nhất thì máy thứ hai thế chỗ, nhưng vẫn ở đúng bên cũ.
 - Không đổi giao thức: chỉ máy chính cần bản mới.
+
+## Bổ sung: clipboard, tab trình duyệt, micro (v0.5.1)
+
+Giao thức lên phiên bản 3, nên mọi máy phải cập nhật cùng nhau. Micro dùng thêm cổng UDP 47803 ở máy nhận.
+
+**Clipboard.** Chữ và ảnh. Gửi thành nhiều phần nhỏ xen giữa các tin khác, để chuột không bị khựng. Tối đa 128 MB trước khi nén. Máy chính chuyển tiếp giữa hai máy phụ.
+
+**Tab trình duyệt.** Tìm tab và địa chỉ trang qua UI Automation, nên không cần cài tiện ích vào trình duyệt. Khi tab bị kéo quá mép 200 px mà chỉ có nút chuột trái đang giữ, Deskmate gửi Esc rồi nhả nút: trình duyệt trả tab về cửa sổ cũ. Máy kia mở trang và báo lại, lúc đó tab mới bị đóng. Không chắc là tab nào thì không đóng. Bên nhận chỉ mở địa chỉ http và https. Khi Deskmate có quyền admin, trình duyệt vẫn được mở với quyền thường.
+
+**Micro.** Máy có micro gửi, máy kia phát vào một cáp ảo để phần mềm khác thu lại. Micro chỉ mở sau khi máy kia trả lời là nhận được. Cáp đang là loa mặc định thì không dùng được, vì tiếng của máy đó sẽ lẫn vào micro.
+
+Cáp thứ hai đã xem xét:
+
+- Hi-Fi Cable: driver cũ, chữ ký không phải của Microsoft; bộ cài bị kẹt khi thử.
+- Virtual-Audio-Driver (mã nguồn mở): driver không có chữ ký của Microsoft, phải hạ bảo mật của Windows.
+- VAC Lite: driver có chữ ký của Microsoft, không phải khởi động lại khi thử, chỉ được dùng ở nhà. Đã chọn.

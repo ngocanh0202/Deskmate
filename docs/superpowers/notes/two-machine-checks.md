@@ -24,6 +24,11 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 18 | Đang kết nối bằng Wi-Fi thì cắm dây mạng cho cả hai máy | PC hiện "Đã kết nối (máy kia cắm dây mạng)" trong khoảng 20 giây, tiếng tự phát tiếp | |
 | 19 | Rút dây mạng | Tự kết nối lại bằng Wi-Fi | |
 | 20 | Trên laptop đang phát giùm, đổi giữa "Ưu tiên mượt" và "Ưu tiên ít trễ" | Số "trễ khoảng … ms" đổi theo, tiếng không bị rè | |
+| 25 | Sao chép chữ rồi ảnh ở PC, dán ở laptop, và ngược lại | Dán đúng, chuột không khựng khi ảnh lớn | |
+| 26 | Kéo tab Edge, Chrome qua mép sang laptop, rồi kéo về | Trang mở ở máy kia, tab ở máy cũ đóng | |
+| 27 | Kéo một cửa sổ thường tới mép màn hình | Windows vẫn xếp cửa sổ như bình thường, chuột không sang máy kia | |
+| 28 | PC không có loa: bật micro ở laptop, cài cáp ảo thứ hai trên PC, chọn micro Deskmate hiện ra trong Discord | Bạn bè nghe rõ, không nghe lẫn tiếng PC hay tiếng của chính họ | |
+| 29 | Đang gọi thì tắt mục Micro ở laptop | Bạn bè không nghe nữa, biểu tượng micro của Windows trên laptop tắt | |
 
 Cần ba máy:
 

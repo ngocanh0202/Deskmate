@@ -42,6 +42,31 @@ Windows không phát gì khi máy không có loa nào, nên cũng không có ti�
 
 Loa ảo là [VB-CABLE](https://www.vb-cable.com) của VB-Audio, không phải của Deskmate. Đây là donationware: miễn phí cho cá nhân, và hãng mời bạn ủng hộ nếu thấy hữu ích. Deskmate tải nó từ trang của hãng, không kèm nó trong bộ cài.
 
+## Dùng micro của máy kia
+
+Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord trên PC.
+
+1. Trên laptop, ở mục **Micro**, bật **Cho máy kia dùng micro của máy này**.
+2. Nếu PC cần cáp ảo thì Deskmate trên PC sẽ báo và có nút cài.
+3. Khi PC báo đang nhận micro, trong Discord chọn đúng tên micro mà Deskmate hiện ra. Đừng để “Default”, vì có thể trúng micro khác.
+
+Micro chỉ mở khi bạn bật mục này và máy kia đã sẵn sàng nhận. Mặc định là tắt.
+
+PC có loa thật thì chỉ cần VB-CABLE. PC đang dùng VB-CABLE làm loa ảo thì cần thêm một cáp nữa: Deskmate gợi ý [Virtual Audio Cable Lite](https://vac.muzychenko.net/en/) của Eugene Muzychenko, miễn phí nhưng chỉ được dùng ở nhà, không dùng cho công việc kiếm tiền. Trong cửa sổ cài, bấm **Yes**, **I accept**, **Install**; khi nó hỏi về thiết bị mặc định thì bấm **No**.
+
+## Sao chép ở máy này, dán ở máy kia
+
+Chữ và ảnh bạn sao chép ở một máy dán được ngay ở máy kia. Chưa chuyển được tệp. Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Tắt được ở mục **Sao chép và dán**.
+
+## Kéo tab trình duyệt sang máy kia
+
+Dùng chuột của máy chính kéo một tab tới mép màn hình rồi đẩy thêm một chút. Trang mở ở máy kia, rồi tab ở máy này đóng lại. Kéo ngược về cũng được.
+
+- Dùng được với Edge, Chrome, Firefox, Brave, Opera và Vivaldi. Máy kia không có trình duyệt cùng loại thì trang mở bằng trình duyệt mặc định.
+- Trang được tải lại: chữ đang gõ dở sẽ mất, và có thể phải đăng nhập ở máy kia.
+- Không áp dụng cho cửa sổ ẩn danh và những trang không phải trang web, như trang cài đặt của trình duyệt.
+- Nếu trang không mở được ở máy kia, tab ở máy này vẫn còn.
+
 ## Cập nhật
 
 Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**.
@@ -68,7 +93,7 @@ Windows không cho app thường điều khiển cửa sổ chạy quyền admin
 
 ## Bảo mật
 
-Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới hoặc loa ảo khi bạn bấm.
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới hoặc cáp ảo khi bạn bấm.
 
 ## Dành cho người phát triển
 
