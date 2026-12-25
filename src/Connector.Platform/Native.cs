@@ -26,11 +26,6 @@ internal static unsafe partial class Native
     [LibraryImport("hid.dll")] [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HidD_GetProductString(SafeFileHandle device, char* buffer, uint bytes);
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct SYSTEM_POWER_STATUS { public byte AcLine, BatteryFlag, Percent, Saver; public int Life, FullLife; }
-    [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
-
     // ---- Input ----
     public const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     public const uint MOUSEEVENTF_MOVE = 1, MOUSEEVENTF_LEFTDOWN = 2, MOUSEEVENTF_LEFTUP = 4, MOUSEEVENTF_RIGHTDOWN = 8, MOUSEEVENTF_RIGHTUP = 0x10,

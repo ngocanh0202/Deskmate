@@ -20,7 +20,7 @@
       <StackPanel Style="{StaticResource Card}">
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <FontIcon Glyph="&#xE977;" FontSize="28"/>
+          <FontIcon Glyph="&#xE7F4;" FontSize="28"/>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Vm.PeerName, Mode=OneWay}" Style="{StaticResource CardTitle}" TextTrimming="CharacterEllipsis"/>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -33,8 +33,8 @@
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.ProblemText, Mode=OneWay}"/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Điều khiển" Style="{StaticResource CardTitle}"/>
-        <ToggleSwitch Header="Cho phép PC điều khiển laptop này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.AllowControl, Mode=TwoWay}"/>
-        <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource Hint}"><Run Text="Địa chỉ IP của laptop này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses, Mode=OneWay}"/></TextBlock>
+        <ToggleSwitch Header="Cho phép máy chính điều khiển máy này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.AllowControl, Mode=TwoWay}"/>
+        <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource Hint}"><Run Text="Địa chỉ IP của máy này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses, Mode=OneWay}"/></TextBlock>
       </StackPanel>
       <views:SoundCard/>
       <StackPanel Style="{StaticResource Card}">
@@ -42,11 +42,11 @@
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel>
-            <TextBlock Text="Laptop này" Style="{StaticResource Hint}"/>
+            <TextBlock Text="Máy này" Style="{StaticResource Hint}"/>
             <ItemsControl ItemsSource="{x:Bind Vm.OwnDevices, Mode=OneWay}" ItemTemplate="{StaticResource DeviceTemplate}" IsTabStop="False"/>
           </StackPanel>
           <StackPanel Grid.Column="1" Visibility="{x:Bind Vm.HasPeerDevices, Mode=OneWay}">
-            <TextBlock Text="PC" Style="{StaticResource Hint}"/>
+            <TextBlock Text="Máy chính" Style="{StaticResource Hint}"/>
             <ItemsControl ItemsSource="{x:Bind Vm.PeerDevices, Mode=OneWay}" ItemTemplate="{StaticResource DeviceTemplate}" IsTabStop="False"/>
           </StackPanel>
         </Grid>
@@ -63,7 +63,7 @@
         <ToggleSwitch Header="Chạy với quyền admin" OnContent="Bật" OffContent="Tắt" Visibility="{x:Bind Vm.CanRunElevated}" IsOn="{x:Bind Vm.RunElevated, Mode=TwoWay}"/>
         <TextBlock Text="Cần khi bạn muốn dùng chuột và bàn phím chung với cửa sổ quyền admin, như Task Manager." Visibility="{x:Bind Vm.CanRunElevated}" Style="{StaticResource Hint}"/>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Quên PC này" Click="OnForget"/>
+          <Button Content="Quên máy chính" Click="OnForget"/>
           <Button Content="Đổi vai trò" Click="OnChangeRole"/>
         </StackPanel>
       </StackPanel>

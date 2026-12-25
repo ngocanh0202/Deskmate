@@ -18,8 +18,6 @@ public sealed unsafe class DeviceWatcher : IDeviceSource, IDisposable
     public DeviceSnapshot Current { get; private set; }
     public event Action? Changed;
 
-    public static bool HasBattery() => Native.GetSystemPowerStatus(out var s) && s.BatteryFlag != 255 && (s.BatteryFlag & 128) == 0;
-
     void Check()
     {
         try

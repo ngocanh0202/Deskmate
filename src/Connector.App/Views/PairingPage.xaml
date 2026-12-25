@@ -11,15 +11,15 @@
       <StackPanel Visibility="{x:Bind Vm.IsFinding, Mode=OneWay}" Spacing="16">
         <StackPanel Visibility="{x:Bind Vm.IsPc}" Spacing="16">
           <StackPanel Style="{StaticResource Card}">
-            <TextBlock Text="Chọn laptop" Style="{StaticResource CardTitle}"/>
-            <TextBlock Text="Trên laptop, mở Deskmate và chọn vai trò Laptop." Style="{StaticResource Hint}"/>
+            <TextBlock Text="Chọn máy phụ" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="Trên máy kia, mở Deskmate và chọn vai trò Máy phụ." Style="{StaticResource Hint}"/>
             <ProgressBar IsIndeterminate="True"/>
             <ListView ItemsSource="{x:Bind Vm.Found}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLaptopClick">
               <ListView.ItemTemplate>
                 <DataTemplate x:DataType="net:FoundLaptop">
                   <Grid ColumnSpacing="12" Padding="0,8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <FontIcon Glyph="&#xE7F8;"/>
+                    <FontIcon Glyph="&#xE7F4;"/>
                     <StackPanel Grid.Column="1">
                       <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Text="{x:Bind Address.ToString()}" Style="{StaticResource Hint}"/>
@@ -30,24 +30,24 @@
             </ListView>
           </StackPanel>
           <StackPanel Style="{StaticResource Card}">
-            <TextBlock Text="Hoặc nhập địa chỉ IP của laptop" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="Hoặc nhập địa chỉ IP của máy phụ" Style="{StaticResource CardTitle}"/>
             <Grid ColumnSpacing="8">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <TextBox Text="{x:Bind Vm.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="192.168.1.20" AutomationProperties.Name="Địa chỉ IP của laptop"/>
+              <TextBox Text="{x:Bind Vm.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="192.168.1.20" AutomationProperties.Name="Địa chỉ IP của máy phụ"/>
               <Button Grid.Column="1" Content="Kết nối" Click="{x:Bind Vm.ConnectTyped}"/>
             </Grid>
           </StackPanel>
         </StackPanel>
 
         <StackPanel Visibility="{x:Bind Vm.IsLaptop}" Style="{StaticResource Card}">
-          <TextBlock Text="Đang chờ PC kết nối" Style="{StaticResource CardTitle}"/>
+          <TextBlock Text="Đang chờ máy chính kết nối" Style="{StaticResource CardTitle}"/>
           <ProgressBar IsIndeterminate="True"/>
-          <TextBlock TextWrapping="Wrap"><Run Text="Trên PC, mở Deskmate và chọn máy tên"/><Run Text=" "/><Run Text="{x:Bind Vm.MachineName}" FontWeight="SemiBold"/><Run Text="."/></TextBlock>
-          <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True"><Run Text="Địa chỉ IP của laptop này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses}" FontWeight="SemiBold"/></TextBlock>
+          <TextBlock TextWrapping="Wrap"><Run Text="Trên máy chính, mở Deskmate và chọn máy tên"/><Run Text=" "/><Run Text="{x:Bind Vm.MachineName}" FontWeight="SemiBold"/><Run Text="."/></TextBlock>
+          <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True"><Run Text="Địa chỉ IP của máy này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses}" FontWeight="SemiBold"/></TextBlock>
         </StackPanel>
 
         <InfoBar IsOpen="True" Visibility="{x:Bind Vm.ShowHelp, Mode=OneWay}" IsClosable="False" Severity="Informational" Title="Hai máy chưa thấy nhau?"
-                 Message="Kiểm tra hai máy cùng một mạng Wi-Fi, laptop đang mở Deskmate, và Windows đã cho phép Deskmate qua tường lửa. Nếu mạng là của bạn, hãy đặt mạng đó thành Private trong Cài đặt của Windows."/>
+                 Message="Kiểm tra hai máy cùng một mạng Wi-Fi, máy phụ đang mở Deskmate, và Windows đã cho phép Deskmate qua tường lửa. Nếu mạng là của bạn, hãy đặt mạng đó thành Private trong Cài đặt của Windows."/>
       </StackPanel>
 
       <StackPanel Visibility="{x:Bind Vm.IsComparing, Mode=OneWay}" Style="{StaticResource Card}">

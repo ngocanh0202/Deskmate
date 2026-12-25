@@ -20,7 +20,7 @@
       <StackPanel Style="{StaticResource Card}">
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <FontIcon Glyph="&#xE7F8;" FontSize="28"/>
+          <FontIcon Glyph="&#xE7F4;" FontSize="28"/>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Vm.PeerName, Mode=OneWay}" Style="{StaticResource CardTitle}" TextTrimming="CharacterEllipsis"/>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -34,13 +34,13 @@
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.ProblemText, Mode=OneWay}"/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Chuột và bàn phím" Style="{StaticResource CardTitle}"/>
-        <ToggleSwitch Header="Dùng chung với laptop" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.InputEnabled, Mode=TwoWay}"/>
-        <RadioButtons Header="Laptop nằm bên nào của PC?" MaxColumns="2" SelectedIndex="{x:Bind Vm.SideIndex, Mode=TwoWay}">
+        <ToggleSwitch Header="Dùng chung với máy phụ" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.InputEnabled, Mode=TwoWay}"/>
+        <RadioButtons Header="Máy phụ nằm bên nào của máy này?" MaxColumns="2" SelectedIndex="{x:Bind Vm.SideIndex, Mode=TwoWay}">
           <x:String>Bên trái</x:String>
           <x:String>Bên phải</x:String>
         </RadioButtons>
         <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasInputNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.InputNote, Mode=OneWay}"/>
-        <TextBlock Text="Rê chuột qua mép màn hình để sang laptop, rê ngược lại để về. Nếu chuột bị kẹt, bấm Ctrl+Alt+F12. Bấm Ctrl+Alt+F11 để khóa việc chuyển máy khi chơi game." Style="{StaticResource Hint}"/>
+        <TextBlock Text="Rê chuột qua mép màn hình để sang máy phụ, rê ngược lại để về. Nếu chuột bị kẹt, bấm Ctrl+Alt+F12. Bấm Ctrl+Alt+F11 để khóa việc chuyển máy khi chơi game." Style="{StaticResource Hint}"/>
       </StackPanel>
       <views:SoundCard/>
       <StackPanel Style="{StaticResource Card}">
@@ -48,11 +48,11 @@
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel>
-            <TextBlock Text="PC này" Style="{StaticResource Hint}"/>
+            <TextBlock Text="Máy này" Style="{StaticResource Hint}"/>
             <ItemsControl ItemsSource="{x:Bind Vm.OwnDevices, Mode=OneWay}" ItemTemplate="{StaticResource DeviceTemplate}" IsTabStop="False"/>
           </StackPanel>
           <StackPanel Grid.Column="1" Visibility="{x:Bind Vm.HasPeerDevices, Mode=OneWay}">
-            <TextBlock Text="Laptop" Style="{StaticResource Hint}"/>
+            <TextBlock Text="Máy phụ" Style="{StaticResource Hint}"/>
             <ItemsControl ItemsSource="{x:Bind Vm.PeerDevices, Mode=OneWay}" ItemTemplate="{StaticResource DeviceTemplate}" IsTabStop="False"/>
           </StackPanel>
         </Grid>
@@ -69,7 +69,7 @@
         <ToggleSwitch Header="Chạy với quyền admin" OnContent="Bật" OffContent="Tắt" Visibility="{x:Bind Vm.CanRunElevated}" IsOn="{x:Bind Vm.RunElevated, Mode=TwoWay}"/>
         <TextBlock Text="Cần khi bạn muốn dùng chuột và bàn phím chung với cửa sổ quyền admin, như Task Manager." Visibility="{x:Bind Vm.CanRunElevated}" Style="{StaticResource Hint}"/>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Quên laptop này" Click="OnForget"/>
+          <Button Content="Quên máy phụ" Click="OnForget"/>
           <Button Content="Đổi vai trò" Click="OnChangeRole"/>
         </StackPanel>
       </StackPanel>

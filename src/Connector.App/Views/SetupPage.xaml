@@ -4,26 +4,24 @@
   <ScrollViewer>
     <StackPanel Padding="24,8,24,24" Spacing="16">
       <TextBlock Text="Máy này là máy nào?" Style="{StaticResource TitleTextBlockStyle}"/>
-      <TextBlock Text="Cài Deskmate trên cả hai máy, rồi chọn vai trò cho từng máy." TextWrapping="Wrap"/>
-      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16" Click="OnPc" AutomationProperties.Name="PC chính">
+      <TextBlock Text="Cài Deskmate trên cả hai máy, rồi chọn một máy chính và một máy phụ. PC hay laptop làm vai nào cũng được." TextWrapping="Wrap"/>
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16" Click="OnPc" AutomationProperties.Name="Máy chính">
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <FontIcon Glyph="&#xE977;" FontSize="32"/>
+          <FontIcon Glyph="&#xE962;" FontSize="32"/>
           <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock Text="PC chính" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-            <TextBlock Text="Máy có chuột và bàn phím bạn muốn dùng chung." Style="{StaticResource Hint}"/>
-            <TextBlock x:Name="PcSuggested" Text="Gợi ý cho máy này" Visibility="Collapsed" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+            <TextBlock Text="Máy chính" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+            <TextBlock Text="Máy cắm chuột và bàn phím bạn muốn dùng cho cả hai máy." Style="{StaticResource Hint}"/>
           </StackPanel>
         </Grid>
       </Button>
-      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16" Click="OnLaptop" AutomationProperties.Name="Laptop">
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16" Click="OnLaptop" AutomationProperties.Name="Máy phụ">
         <Grid ColumnSpacing="16">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <FontIcon Glyph="&#xE7F8;" FontSize="32"/>
+          <FontIcon Glyph="&#xE7F4;" FontSize="32"/>
           <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock Text="Laptop" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-            <TextBlock Text="Máy đặt bên cạnh, nhận chuột, phím và phát tiếng của PC." Style="{StaticResource Hint}"/>
-            <TextBlock x:Name="LaptopSuggested" Text="Gợi ý cho máy này" Visibility="Collapsed" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+            <TextBlock Text="Máy phụ" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+            <TextBlock Text="Máy đặt bên cạnh, được điều khiển bằng chuột và bàn phím của máy chính." Style="{StaticResource Hint}"/>
           </StackPanel>
         </Grid>
       </Button>

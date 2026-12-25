@@ -23,7 +23,7 @@ public sealed class PcViewModel : SessionViewModel
 
     public string InputNote =>
         _input?.Locked == true ? "Đang khóa việc chuyển máy. Bấm Ctrl+Alt+F11 để mở khóa."
-        : Connected && !_session.LaptopAllowsControl ? "Laptop đang tắt quyền điều khiển. Hãy bật lại trong Deskmate trên laptop."
+        : Connected && !_session.LaptopAllowsControl ? "Máy phụ đang tắt quyền điều khiển. Hãy bật lại trong Deskmate trên máy đó."
         : "";
     public bool HasInputNote => InputNote.Length > 0;
 

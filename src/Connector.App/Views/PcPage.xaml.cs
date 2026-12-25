@@ -14,11 +14,11 @@ public sealed partial class PcPage : Page
 
     async void OnForget(object s, RoutedEventArgs e)
     {
-        if (await Dialogs.ConfirmAsync(this, "Quên laptop này?", "Hai máy sẽ ngắt kết nối. Muốn dùng lại thì phải ghép đôi lại.", "Quên")) Vm.ForgetPeer();
+        if (await Dialogs.ConfirmAsync(this, "Quên máy phụ?", "Hai máy sẽ ngắt kết nối. Muốn dùng lại thì phải ghép đôi lại.", "Quên")) Vm.ForgetPeer();
     }
 
     async void OnChangeRole(object s, RoutedEventArgs e)
     {
-        if (await Dialogs.ConfirmAsync(this, "Đổi vai trò của máy này?", "Máy này sẽ quên laptop đã ghép đôi và chọn lại từ đầu.", "Đổi vai trò")) App.Host.SetRole(Role.Unset);
+        if (await Dialogs.ConfirmAsync(this, "Đổi vai trò của máy này?", "Máy này sẽ quên máy phụ đã ghép đôi và chọn lại từ đầu.", "Đổi vai trò")) App.Host.SetRole(Role.Unset);
     }
 }

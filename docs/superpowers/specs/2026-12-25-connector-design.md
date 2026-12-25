@@ -184,3 +184,7 @@ Phần này thay các chỗ nói về tiếng ở trên khi hai bên khác nhau.
 - **[Đề xuất]** PC hỏi laptop các địa chỉ đang cắm dây (gói `DESKMATE?2`, bản cũ bỏ qua), rồi kết nối tới đó với cùng chứng chỉ đã ghép đôi. Không đổi phiên bản giao thức.
 - **[Đề xuất]** Lựa chọn ít trễ nằm ở máy phát. Bộ đệm bắt đầu ở 30 ms thay vì 60 ms, tối đa 60 ms thay vì 120 ms.
 - **[Đề xuất]** Không ẩn con trỏ của Windows, mà đưa nó vào mép phải màn hình. App có bị tắt đột ngột thì chuột vẫn bình thường. Lúc mới kết nối, laptop chỉ làm vậy nếu 10 giây qua không ai dùng.
+
+## Bổ sung: máy chính và máy phụ (sau v0.3.1)
+
+- **[Bạn]** App chỉ để hai máy dùng phụ kiện của nhau, nên không gọi là "PC chính" và "Laptop" nữa mà là "máy chính" và "máy phụ". Loại máy không ảnh hưởng gì; app cũng không gợi ý vai trò theo pin nữa. Trong code vẫn giữ tên `Pc` và `Laptop`.

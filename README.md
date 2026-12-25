@@ -2,7 +2,7 @@
 
 # Deskmate
 
-Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
+Cho hai máy Windows đặt cạnh nhau dùng chung chuột, bàn phím và loa. Rê chuột qua mép màn hình là sang máy bên cạnh, rê ngược lại là về. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
 
 > Đang phát triển.
 
@@ -11,23 +11,25 @@ Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạn
 Cần Windows 11 (64-bit) trên cả hai máy.
 
 1. Tải `Deskmate-Setup.exe` ở mục **Releases**. Muốn thử bản đang phát triển thì mở tab **Actions** của repo này, chọn lần **Build** mới nhất có dấu xanh, rồi tải **Deskmate-Setup** ở mục Artifacts. Bạn cần đăng nhập GitHub.
-2. Chạy bộ cài trên **cả PC và laptop**. App chưa có chữ ký số nên Windows có thể cảnh báo: chọn **More info**, rồi **Run anyway**.
+2. Chạy bộ cài trên **cả hai máy**. App chưa có chữ ký số nên Windows có thể cảnh báo: chọn **More info**, rồi **Run anyway**.
 
 ## Ghép đôi
 
-1. Trên laptop, mở Deskmate và chọn **Laptop**.
-2. Trên PC, mở Deskmate, chọn **PC chính**, rồi chọn tên laptop trong danh sách.
+Máy cắm chuột và bàn phím bạn muốn dùng chung là **máy chính**, máy kia là **máy phụ**. PC hay laptop làm vai nào cũng được.
+
+1. Trên máy phụ, mở Deskmate và chọn **Máy phụ**.
+2. Trên máy chính, mở Deskmate, chọn **Máy chính**, rồi chọn tên máy phụ trong danh sách.
 3. Hai máy hiện một mã 6 số. Nếu giống nhau, bấm **Khớp** trên cả hai máy.
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
 
 ## Nhờ máy kia phát tiếng
 
-Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên PC, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.
+Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.
 
 Tiếng tới trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Muốn bớt trễ:
 
-- Cắm dây mạng. Có thể cắm cả hai máy vào router, hoặc nối thẳng hai máy bằng một sợi dây. Khi thấy máy đặt là Laptop có dây mạng, PC tự chuyển kết nối sang dây sau vài giây; tiếng ngắt một chút lúc chuyển. Không có dây thì nên dùng Wi-Fi 5 GHz.
+- Cắm dây mạng. Có thể cắm cả hai máy vào router, hoặc nối thẳng hai máy bằng một sợi dây. Khi thấy máy phụ có dây mạng, máy chính tự chuyển kết nối sang dây sau vài giây; tiếng ngắt một chút lúc chuyển. Không có dây thì nên dùng Wi-Fi 5 GHz.
 - Trên máy phát giùm, chọn **Ưu tiên ít trễ** ở mục **Âm thanh**. Nếu nghe bị rè thì chọn lại **Ưu tiên mượt**.
 
 ### Máy không có loa
@@ -44,20 +46,20 @@ Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cà
 
 | Phím | Tác dụng |
 |---|---|
-| `Ctrl+Alt+F12` | Đưa chuột về PC ngay, dùng khi chuột bị kẹt ở laptop |
+| `Ctrl+Alt+F12` | Đưa chuột về máy chính ngay, dùng khi chuột bị kẹt ở máy phụ |
 | `Ctrl+Alt+F11` | Khóa hoặc mở việc chuyển máy, tiện khi chơi game |
 
-`Ctrl+Alt+Del` và `Win+L` luôn tác động lên PC.
+`Ctrl+Alt+Del` và `Win+L` luôn tác động lên máy chính.
 
 ## Cửa sổ quyền admin
 
-Windows không cho app thường điều khiển cửa sổ chạy quyền admin, ví dụ Task Manager. Khi gặp, Deskmate sẽ hỏi bạn có cho nó chạy quyền admin không. Từ chối thì chỉ việc dùng chung chuột, phím tạm dừng khi cửa sổ đó đang mở. Màn hình khóa và hộp thoại xin quyền của Windows trên laptop thì phải dùng bàn phím của laptop.
+Windows không cho app thường điều khiển cửa sổ chạy quyền admin, ví dụ Task Manager. Khi gặp, Deskmate sẽ hỏi bạn có cho nó chạy quyền admin không. Từ chối thì chỉ việc dùng chung chuột, phím tạm dừng khi cửa sổ đó đang mở. Màn hình khóa và hộp thoại xin quyền của Windows trên máy phụ thì phải dùng bàn phím của máy phụ.
 
-## Không tìm thấy laptop?
+## Không tìm thấy máy phụ?
 
 - Hai máy có cùng một mạng Wi-Fi không? Mạng dành cho khách thường không cho các máy thấy nhau.
-- Laptop có đang mở Deskmate không?
-- Trên PC, thử nhập địa chỉ IP mà Deskmate hiện trên laptop.
+- Máy phụ có đang mở Deskmate không?
+- Trên máy chính, thử nhập địa chỉ IP mà Deskmate hiện trên máy phụ.
 - Hai máy phải dùng cùng một phiên bản Deskmate.
 
 ## Bảo mật

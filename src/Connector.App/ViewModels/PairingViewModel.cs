@@ -75,7 +75,7 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
         IsBusy = true; Error = "";
         try { Begin(await App.Host.Pc!.BeginPairAsync(address, _stop.Token)); }
         catch (VersionMismatchException) { Error = "Hai máy đang dùng hai phiên bản Deskmate khác nhau. Hãy cài cùng một phiên bản."; }
-        catch (IOException) { Error = "Không kết nối được. Trên laptop, hãy mở Deskmate và để ở màn hình ghép đôi."; }
+        catch (IOException) { Error = "Không kết nối được. Trên máy phụ, hãy mở Deskmate và để ở màn hình ghép đôi."; }
         catch (OperationCanceledException) { }
         finally { IsBusy = false; }
     }
