@@ -17,6 +17,7 @@ public sealed record AppSettings
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     public bool AskElevation { get; init; } = true;
+    public bool AutoCheckUpdates { get; init; } = true;
     public PairedMachine? Peer { get; init; }
     public MuteState? PendingMuteRestore { get; init; }
 }

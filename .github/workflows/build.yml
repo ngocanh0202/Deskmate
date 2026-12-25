@@ -63,10 +63,13 @@ jobs:
           $run = Start-Process $app '--tray' -PassThru
           Start-Sleep 8
           if ($run.HasExited) { throw "The app stopped by itself: $($run.ExitCode)" }
-          # Installing over a running copy must close it.
-          $p = Start-Process publish\Deskmate-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          # An update must close the running copy and open the new one. Not -Wait: that would wait for the new copy too.
+          $p = Start-Process publish\Deskmate-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/relaunch=1' -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "The update did not finish" }
           if ($p.ExitCode) { throw "Upgrade failed: $($p.ExitCode)" }
           if (-not $run.WaitForExit(2000)) { throw "The old copy is still running" }
+          Start-Sleep 5
+          if (-not (Get-Process Deskmate -ErrorAction SilentlyContinue)) { throw "The new copy did not open" }
           Start-Process "$env:ProgramFiles\Deskmate\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 3
           if (Test-Path $app) { throw "Uninstall left the app behind" }

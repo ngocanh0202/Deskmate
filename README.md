@@ -2,13 +2,13 @@
 
 Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
 
-> Đang phát triển. Phần phát tiếng của PC ra loa laptop chưa có trong bản hiện tại.
+> Đang phát triển.
 
 ## Cài đặt
 
 Cần Windows 11 (64-bit) trên cả hai máy.
 
-1. Tải `Deskmate-Setup.exe`: mở tab **Actions** của repo này, chọn lần **Build** mới nhất có dấu xanh, rồi tải **Deskmate-Setup** ở mục Artifacts. Bạn cần đăng nhập GitHub.
+1. Tải `Deskmate-Setup.exe` ở mục **Releases**. Muốn thử bản đang phát triển thì mở tab **Actions** của repo này, chọn lần **Build** mới nhất có dấu xanh, rồi tải **Deskmate-Setup** ở mục Artifacts. Bạn cần đăng nhập GitHub.
 2. Chạy bộ cài trên **cả PC và laptop**. App chưa có chữ ký số nên Windows có thể cảnh báo: chọn **More info**, rồi **Run anyway**.
 
 ## Ghép đôi
@@ -18,6 +18,16 @@ Cần Windows 11 (64-bit) trên cả hai máy.
 3. Hai máy hiện một mã 6 số. Nếu giống nhau, bấm **Khớp** trên cả hai máy.
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
+
+## Phát tiếng của PC ra loa laptop
+
+Trên PC, ở mục **Tiếng của PC**, chọn **Loa laptop** hoặc **Cả hai**. Khi chọn **Loa laptop**, loa PC im và phím âm lượng của PC chỉnh tiếng trên laptop. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại PC.
+
+Tiếng tới laptop trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Wi-Fi 5 GHz hoặc mạng dây cho kết quả tốt nhất.
+
+## Cập nhật
+
+Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**.
 
 ## Phím tắt
 
@@ -41,7 +51,7 @@ Windows không cho app thường điều khiển cửa sổ chạy quyền admin
 
 ## Bảo mật
 
-Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không gửi gì ra Internet và không ghi lại phím bạn gõ.
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không.
 
 ## Dành cho người phát triển
 

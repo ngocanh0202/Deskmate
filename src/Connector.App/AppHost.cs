@@ -22,6 +22,7 @@ public sealed class AppHost
         _cert = MachineCertificate.LoadOrCreate(directory);
         Settings = new(new SettingsStore(directory));
         Prompt = new(Settings);
+        Updates = new(Settings, directory);
         _admin.Changed += OnAdminWindow;
         ApplyAutoStart();
         Settings.Changed += ApplyAutoStart;
@@ -29,6 +30,7 @@ public sealed class AppHost
 
     public SettingsService Settings { get; }
     public ElevationPrompt Prompt { get; }
+    public ViewModels.UpdateViewModel Updates { get; }
     /// <summary>An admin window is in the way and the user has not been asked yet.</summary>
     public event Action? ElevationWanted;
     public DeviceWatcher Devices { get; } = new();
