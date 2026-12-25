@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Connector.Core;
+using Connector.Platform.Os;
 using Connector.Platform.Sessions;
 
 namespace Connector.App.ViewModels;
@@ -62,6 +63,18 @@ public abstract class SessionViewModel : INotifyPropertyChanged, IDisposable
         .. d.Keyboards.Select(n => new DeviceLine(KeyboardGlyph, n, inputInUse)),
         .. d.Speakers.Select(n => new DeviceLine(SpeakerGlyph, n, speakerInUse)),
     ];
+
+    public bool CanRunElevated => Elevation.UserCanElevate || Elevation.IsElevated;
+    public bool RunElevated
+    {
+        get => S.RunElevated;
+        set
+        {
+            if (value == S.RunElevated) return;
+            if (!value || Elevation.IsElevated) Settings.Update(s => s with { RunElevated = value });
+            else if (!App.RestartElevated()) Refresh(); // said no: put the switch back
+        }
+    }
 
     public void ForgetPeer() { _session.ForgetPeer(); App.Host.RaiseRouteChanged(); }
 

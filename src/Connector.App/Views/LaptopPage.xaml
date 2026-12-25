@@ -52,6 +52,8 @@
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Khác" Style="{StaticResource CardTitle}"/>
         <ToggleSwitch Header="Khởi động cùng Windows" OnContent="Bật" OffContent="Tắt" IsEnabled="False"/>
+        <ToggleSwitch Header="Chạy với quyền admin" OnContent="Bật" OffContent="Tắt" Visibility="{x:Bind Vm.CanRunElevated}" IsOn="{x:Bind Vm.RunElevated, Mode=TwoWay}"/>
+        <TextBlock Text="Cần khi bạn muốn dùng chuột và bàn phím chung với cửa sổ quyền admin, như Task Manager." Visibility="{x:Bind Vm.CanRunElevated}" Style="{StaticResource Hint}"/>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Quên PC này" Click="OnForget"/>
           <Button Content="Đổi vai trò" Click="OnChangeRole"/>

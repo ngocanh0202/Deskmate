@@ -10,11 +10,23 @@ using Connector.Platform.Sessions;
 namespace Connector.App;
 
 /// <summary>Owns everything that outlives a page, and the session for the current role.</summary>
-public sealed class AppHost(string directory)
+public sealed class AppHost
 {
-    readonly X509Certificate2 _cert = MachineCertificate.LoadOrCreate(directory);
+    readonly X509Certificate2 _cert;
+    readonly AdminWindowWatcher _admin = new();
 
-    public SettingsService Settings { get; } = new(new SettingsStore(directory));
+    public AppHost(string directory)
+    {
+        _cert = MachineCertificate.LoadOrCreate(directory);
+        Settings = new(new SettingsStore(directory));
+        Prompt = new(Settings);
+        _admin.Changed += OnAdminWindow;
+    }
+
+    public SettingsService Settings { get; }
+    public ElevationPrompt Prompt { get; }
+    /// <summary>An admin window is in the way and the user has not been asked yet.</summary>
+    public event Action? ElevationWanted;
     public DeviceWatcher Devices { get; } = new();
     public MonitorReader Monitors { get; } = new();
     public PcSession? Pc { get; private set; }
@@ -27,6 +39,14 @@ public sealed class AppHost(string directory)
 
     /// <summary>The page to show may have changed: role chosen, paired, or forgotten.</summary>
     public event Action? RouteChanged;
+
+    void OnAdminWindow(bool active)
+    {
+        if (Input is { } input) input.AdminWindowActive = active;
+        if (_laptopInput is not null) Laptop?.Send(new AdminWindowActive(active));
+        bool sharing = Session?.State == LinkState.Connected && (Pc is null ? Settings.Current.AllowControl : Settings.Current.InputEnabled);
+        if (sharing && Prompt.ShouldAsk(active, Elevation.IsElevated, Elevation.UserCanElevate)) ElevationWanted?.Invoke();
+    }
 
     public void SetRole(Role role)
     {
@@ -45,7 +65,7 @@ public sealed class AppHost(string directory)
         {
             case Role.Pc:
                 Pc = new(Settings, _cert, name, Devices, Ports.Default);
-                try { Input = new(Pc, Monitors); }
+                try { Input = new(Pc, Monitors) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
                 break;
             case Role.Laptop:

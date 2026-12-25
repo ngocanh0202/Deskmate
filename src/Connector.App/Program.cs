@@ -1,5 +1,10 @@
+using System.Diagnostics;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
+using Connector.Core;
+using Connector.Platform.Os;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -11,20 +16,41 @@ public static class Program
     public static string DataDirectory { get; private set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Deskmate");
 
+    /// <summary>Arguments a restarted copy needs to use the same data.</summary>
+    public static string[] ProfileArgs { get; private set; } = [];
+
     [STAThread]
     static int Main(string[] args)
     {
 #if DEBUG
         // Lets both roles run on one machine during development.
-        if (Array.IndexOf(args, "--profile") is >= 0 and var i && i + 1 < args.Length) DataDirectory = Path.GetFullPath(args[i + 1]);
+        if (Array.IndexOf(args, "--profile") is >= 0 and var i && i + 1 < args.Length) { DataDirectory = Path.GetFullPath(args[i + 1]); ProfileArgs = ["--profile", DataDirectory]; }
 #endif
+        // An admin copy starts before the normal one has let go of the ports and the mutex.
+        if (Array.IndexOf(args, "--wait-pid") is >= 0 and var w && w + 1 < args.Length && int.TryParse(args[w + 1], out int pid))
+        {
+            try { using var old = Process.GetProcessById(pid); old.WaitForExit(10_000); } catch (ArgumentException) { } // already gone
+        }
+
         var id = "Deskmate-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataDirectory.ToLowerInvariant())))[..16];
-        using var showWindow = new EventWaitHandle(false, EventResetMode.AutoReset, id + "-show");
-        using var single = new Mutex(false, id);
+        // Open to this user by name: an admin copy's objects would otherwise be closed to a normal second launch.
+        var me = WindowsIdentity.GetCurrent().User!;
+        var eventAccess = new EventWaitHandleSecurity();
+        eventAccess.AddAccessRule(new(me, EventWaitHandleRights.FullControl, AccessControlType.Allow));
+        using var showWindow = EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, id + "-show", out _, eventAccess);
+        var mutexAccess = new MutexSecurity();
+        mutexAccess.AddAccessRule(new(me, MutexRights.FullControl, AccessControlType.Allow));
+        using var single = MutexAcl.Create(false, id, out _, mutexAccess);
         bool first;
         try { first = single.WaitOne(0); }
         catch (AbandonedMutexException) { first = true; } // the last run crashed
         if (!first) { showWindow.Set(); return 0; }
+
+        if (Elevation.UserCanElevate && new SettingsStore(DataDirectory).Load().RunElevated && Elevation.RestartElevated(args))
+        {
+            single.ReleaseMutex();
+            return 0;
+        }
 
         ThreadPool.RegisterWaitForSingleObject(showWindow, (_, _) => App.ShowMainWindow(), null, -1, executeOnlyOnce: false);
         WinRT.ComWrappersSupport.InitializeComWrappers();

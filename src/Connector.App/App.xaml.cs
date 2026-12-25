@@ -1,3 +1,4 @@
+using Connector.Platform.Os;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -7,6 +8,7 @@ public partial class App : Application
 {
     static MainWindow? _window;
     static DispatcherQueue? _ui;
+    static ElevationWindow? _elevation;
 
     public static AppHost Host { get; private set; } = null!;
 
@@ -16,9 +18,34 @@ public partial class App : Application
     {
         _ui = DispatcherQueue.GetForCurrentThread();
         Host = new AppHost(Program.DataDirectory);
+        Host.ElevationWanted += () => OnUi(AskElevation);
         _window = new MainWindow();
         _window.Activate();
         Host.ApplyRole();
+    }
+
+    static void AskElevation()
+    {
+        if (_elevation is not null) return;
+        _elevation = new ElevationWindow();
+        _elevation.Closed += (_, _) => _elevation = null;
+        _elevation.AppWindow.Show(activateWindow: false);
+    }
+
+    /// <summary>Hands over to an admin copy and exits. Returns false, changing nothing, if the user said no to Windows.</summary>
+    public static bool RestartElevated()
+    {
+        if (!Elevation.RestartElevated(Program.ProfileArgs)) return false;
+        Host.Settings.Update(s => s with { RunElevated = true });
+        Quit();
+        return true;
+    }
+
+    /// <summary>Gives input back, disconnects and ends the app.</summary>
+    public static void Quit()
+    {
+        Host.StopSession();
+        Current.Exit();
     }
 
     /// <summary>Runs on the UI thread. Safe to call from any thread.</summary>

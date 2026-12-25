@@ -245,4 +245,29 @@ public sealed class SharedInputTests : SessionTestBase
         Assert.Equal(Owner.Pc, _hook.Engine.Owner);
         Assert.True(_hook.Engine.NothingHeld);
     }
+
+    [Fact]
+    public async Task Admin_window_on_the_pc_returns_input_and_blocks_crossing()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540);
+        pc.AdminWindowActive = true;
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        Push(-1, 540);
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        pc.AdminWindowActive = false;
+        Push(-1, 540);
+        Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
+    }
+
+    [Fact]
+    public async Task Admin_window_on_the_laptop_returns_input_once()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540);
+        _laptop.Send(new AdminWindowActive(true));
+        await Until(() => _hook.Engine.Owner == Owner.Pc);
+        Push(-1, 540);
+        Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
+    }
 }

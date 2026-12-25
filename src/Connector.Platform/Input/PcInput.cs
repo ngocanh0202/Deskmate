@@ -20,11 +20,23 @@ public sealed class PcInput : IDisposable
         _engine = new(layout.Current);
         _engine.Changed += () => Changed?.Invoke();
         Hook = createHook(_engine, session.Send);
+        _session.Message += OnMessage;
         _session.Changed += Update;
         _session.Settings.Changed += Update;
         _layout.Changed += Update;
         _windows.Locked += OnPcLocked;
         Update();
+    }
+
+    bool _adminWindow;
+    /// <summary>
+    /// Set while an admin program is active on the PC. The hook cannot keep keys away from it,
+    /// so switching stops until another window is active.
+    /// </summary>
+    public bool AdminWindowActive
+    {
+        get => _adminWindow;
+        set { if (_adminWindow == value) return; _adminWindow = value; Update(); }
     }
 
     public IInputHook Hook { get; }
@@ -37,13 +49,16 @@ public sealed class PcInput : IDisposable
     {
         var s = _session.Settings.Current;
         var laptop = _session.State == LinkState.Connected ? _session.LaptopLayout : null;
-        bool enabled = s.InputEnabled && _session.LaptopAllowsControl;
+        bool enabled = s.InputEnabled && _session.LaptopAllowsControl && !_adminWindow;
         if (laptop is null || !enabled || s.LaptopSide != _engine.LaptopSide) Hook.Apply(_engine.ForceReturn());
         _engine.LaptopSide = s.LaptopSide;
         _engine.PcLayout = _layout.Current;
         _engine.LaptopLayout = laptop;
         _engine.Enabled = enabled;
     });
+
+    // Injected input does not reach an admin window there. The user may still go back to click elsewhere.
+    void OnMessage(ControlMessage m) { if (m is AdminWindowActive { Active: true }) ForceReturn(); }
 
     public void ForceReturn() => Hook.Invoke(() => Hook.Apply(_engine.ForceReturn()));
     public void ToggleLock() => Hook.Invoke(_engine.ToggleLock);
@@ -53,6 +68,7 @@ public sealed class PcInput : IDisposable
 
     public void Dispose()
     {
+        _session.Message -= OnMessage;
         _session.Changed -= Update;
         _session.Settings.Changed -= Update;
         _layout.Changed -= Update;

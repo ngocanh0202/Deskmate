@@ -1,0 +1,15 @@
+<Window x:Class="Connector.App.ElevationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Deskmate">
+  <Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>
+  <StackPanel Padding="20" Spacing="12">
+    <TextBlock Text="Cửa sổ này chạy quyền admin. Cho phép Deskmate chạy quyền admin?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+    <TextBlock Text="Nếu không, chuột và bàn phím dùng chung sẽ tạm dừng khi cửa sổ loại này đang mở. Mọi thứ khác vẫn chạy như thường." Style="{StaticResource Hint}"/>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Cho phép" Style="{StaticResource AccentButtonStyle}" Click="OnAllow"/>
+      <Button Content="Để sau" Click="OnLater"/>
+      <Button Content="Không hỏi lại" Click="OnNever"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
