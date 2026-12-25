@@ -59,7 +59,7 @@ Windows không cho app thường điều khiển cửa sổ chạy quyền admin
 
 ## Bảo mật
 
-Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không.
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới hoặc loa ảo khi bạn bấm.
 
 ## Dành cho người phát triển
 
