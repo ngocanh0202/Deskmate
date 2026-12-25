@@ -2,7 +2,25 @@ namespace Connector.Core;
 
 public enum MouseButton : byte { Left, Right, Middle, X1, X2 }
 
-public abstract record InputMessage;
+public abstract record ControlMessage;
+public sealed record Hello(int ProtocolVersion, string MachineName) : ControlMessage;
+public sealed record LayoutMsg(IReadOnlyList<RectI> Monitors) : ControlMessage;
+public sealed record DevicesMsg(DeviceSnapshot Devices) : ControlMessage;
+public sealed record DeviceSnapshot(IReadOnlyList<string> Mice, IReadOnlyList<string> Keyboards, IReadOnlyList<string> Speakers);
+/// <summary>Laptop to PC: whether the laptop's user lets the PC control it.</summary>
+public sealed record ControlAllowed(bool Allowed) : ControlMessage;
+/// <summary>Laptop to PC: an admin window is blocking injected input.</summary>
+public sealed record AdminWindowActive(bool Active) : ControlMessage;
+public sealed record AudioStart(byte[] Key) : ControlMessage;
+public sealed record AudioStop : ControlMessage;
+public sealed record Ping : ControlMessage;
+public sealed record Pong : ControlMessage;
+public sealed record PairCommit(byte[] Hash) : ControlMessage;
+public sealed record PairNonce(byte[] Nonce) : ControlMessage;
+public sealed record PairConfirm(bool Accepted) : ControlMessage;
+
+/// <summary>Messages that act on the laptop's mouse and keyboard.</summary>
+public abstract record InputMessage : ControlMessage;
 public sealed record MouseMoveTo(int X, int Y) : InputMessage;
 public sealed record MouseButtonMsg(MouseButton Button, bool Down) : InputMessage;
 public sealed record MouseWheel(int Delta, bool Horizontal) : InputMessage;
