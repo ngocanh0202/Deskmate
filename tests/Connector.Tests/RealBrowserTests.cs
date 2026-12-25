@@ -56,11 +56,8 @@ public sealed class RealBrowserTests : SessionTestBase
         SetThreadDpi(-4);
         var site = Serve();
         var program = BrowserTabs.ProgramPath(browser)!;
-        var profile = Path.Combine(Path.GetTempPath(), "deskmate-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(profile);
-        File.WriteAllText(Path.Combine(profile, "user.js"), string.Concat(((string[])["browser.aboutwelcome.enabled", "datareporting.policy.dataSubmissionEnabled",
-            "browser.shell.checkDefaultBrowser", "browser.preonboarding.enabled"]).Select(p => $"user_pref(\"{p}\",false);")) + "user_pref(\"termsofuse.bypassNotification\",true);user_pref(\"browser.startup.homepage_override.mstone\",\"ignore\");");
-        string[] own = browser == "firefox" ? ["-profile", profile] : ["--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
+        // The usual profile, because that is where pages from another machine open. Firefox gets its first-run settings from build.yml.
+        string[] own = browser == "firefox" ? [] : ["--no-first-run", "--no-default-browser-check", "--window-position=300,100", "--window-size=900,600"];
         Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + "a.html"]));
         await Task.Delay(7000, Ct);
         foreach (var page in (string[])["b.html?x=1#h", "c.html"]) { Process.Start(new ProcessStartInfo(program, (string[])[.. own, site + page])); await Task.Delay(2500, Ct); }
@@ -72,6 +69,18 @@ public sealed class RealBrowserTests : SessionTestBase
         var tab = Windows(browser).SelectMany(w => look.Parts(w).Tabs).First(t => t.CachedName.StartsWith("Trang b"));
         var r = tab.CurrentBoundingRectangle;
         var start = new PointI(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2);
+
+        SetCursorPos(start.X, start.Y); await Task.Delay(200, Ct);
+        Mouse(MOUSEEVENTF_LEFTDOWN, 0, 0); Mouse(MOUSEEVENTF_LEFTUP, 0, 0); await Task.Delay(500, Ct);
+        foreach (var w in Windows(browser))
+        {
+            var a = look.Automation(); var under = a.ElementFromPoint(new() { x = start.X, y = start.Y });
+            var (tabs, pages) = look.Parts(w);
+            Say($"{browser} [{BrowserTabs.Title(w)}] under: {under.CurrentControlType} {under.CurrentName}, same: {tabs.FindIndex(t => a.CompareElements(t, under) != 0)}");
+            foreach (var d in pages) Say($"   page [{d.CachedName}] {(d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue}");
+        }
+        var since = Stopwatch.StartNew(); Say($"{browser} found {look.At(start, () => true)} in {since.ElapsedMilliseconds} ms");
+        SetCursorPos(start.X, start.Y + 300); await Task.Delay(800, Ct); // or the next press is a double click
 
         PairDirectly();
         InputHook hook = null!; SwitchEngine engine = null!;

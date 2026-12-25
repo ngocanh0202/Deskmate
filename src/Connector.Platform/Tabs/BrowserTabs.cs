@@ -126,7 +126,7 @@ public sealed unsafe partial class BrowserTabs : IBrowserTabs
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; }
     }
 
-    static string Title(nint window)
+    internal static string Title(nint window)
     {
         var text = stackalloc char[1024];
         return new(text, 0, GetWindowText(window, text, 1024));

@@ -49,6 +49,9 @@ jobs:
       - name: Drag tabs out of real browsers
         shell: pwsh
         run: |
+          $firefox = Split-Path (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe').'(default)'
+          New-Item "$firefox\distribution" -ItemType Directory -Force | Out-Null
+          '{"policies":{"OverrideFirstRunPage":"","OverridePostUpdatePage":"","DisableTelemetry":true,"DontCheckDefaultBrowser":true,"SkipTermsOfUse":true}}' | Out-File "$firefox\distribution\policies.json" -Encoding ascii
           tests\Connector.Tests\bin\Debug\net10.0-windows10.0.22621.0\Connector.Tests.exe -explicit only -class Connector.Tests.RealBrowserTests -diagnostics | Tee-Object out.txt
           if ($LASTEXITCODE) { throw "It failed" }
           if (-not (Select-String -Path out.txt 'Total: 3,')) { throw "The tests did not run" }
