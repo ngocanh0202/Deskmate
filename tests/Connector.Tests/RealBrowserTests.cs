@@ -148,7 +148,17 @@ public sealed class RealBrowserTests : SessionTestBase
                 return false;
             }, TimeSpan.FromSeconds(30));
             Say($"{browser} private: [{BrowserTabs.Title(w)}] [{look.Automation().ElementFromHandle(w).CurrentName}]");
-            await Until(() => { try { return look.Parts(w).Pages.Any(d => (d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue?.EndsWith("p.html") == true); } catch (System.Runtime.InteropServices.COMException) { return false; } });
+            var seen = ""; // a browser that has just started can take a while to tell the address
+            try
+            {
+                await Until(() =>
+                {
+                    try { seen = string.Join(" | ", look.Parts(w).Pages.Select(d => (d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue ?? "no address")); }
+                    catch (System.Runtime.InteropServices.COMException e) { seen = e.Message; }
+                    return seen.Split(" | ").Any(u => u.EndsWith("p.html"));
+                }, TimeSpan.FromSeconds(30));
+            }
+            finally { Say($"{browser} private pages: [{seen}]"); }
             Assert.True(BrowserTabs.IsPrivate(BrowserTabs.Title(w)) || look.IsMarkedPrivate(w));
             Assert.Null(look.At(new(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2), look.Front, () => true));
         }
