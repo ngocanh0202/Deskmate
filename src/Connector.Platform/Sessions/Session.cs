@@ -34,6 +34,8 @@ public abstract class Session : IAsyncDisposable
     protected string MachineName { get; }
     protected CancellationTokenSource Stop { get; } = new();
     public Ports Ports { get; }
+    /// <summary>This is the PC's link to the second machine beside it.</summary>
+    public bool Second { get; init; }
     public SettingsService Settings { get; }
 
     public LinkState State
@@ -52,7 +54,10 @@ public abstract class Session : IAsyncDisposable
         }
         RaiseChanged();
     }
-    public string? PeerName => Settings.Current.Peer?.Name;
+    protected PairedMachine? Peer => PeerIn(Settings.Current);
+    PairedMachine? PeerIn(AppSettings s) => Second ? s.Peer2 : s.Peer;
+    protected AppSettings WithPeer(AppSettings s, PairedMachine? peer) => Second ? s with { Peer2 = peer } : s with { Peer = peer };
+    public string? PeerName => Peer?.Name;
     public DeviceSnapshot? PeerDevices { get; private set; }
     public System.Net.IPAddress? PeerAddress { get { lock (_gate) return _channel?.PeerAddress; } }
 
@@ -95,7 +100,7 @@ public abstract class Session : IAsyncDisposable
                     if (_channel != channel) return;
                     _channel = null;
                     PeerDevices = null;
-                    var next = Settings.Current.Peer is null ? LinkState.Disconnected : LinkState.Searching;
+                    var next = Peer is null ? LinkState.Disconnected : LinkState.Searching;
                     if (!Stop.IsCancellationRequested && !ct.IsCancellationRequested) { changed = _state != next; _state = next; }
                 }
                 if (changed) RaiseChanged();
@@ -121,13 +126,15 @@ public abstract class Session : IAsyncDisposable
     protected async Task<bool> ConfirmAsync(PairingSession pairing, bool accept, string? address, CancellationToken ct)
     {
         if (!await pairing.ConfirmAsync(accept, ct).ConfigureAwait(false)) return false;
-        Settings.Update(s => s with { Peer = new(pairing.PeerName, pairing.PeerCertSha256Hex, address) });
+        // A machine that is known in the other place stays there; its own link connects again by itself.
+        Settings.Update(s => (Second ? s.Peer : s.Peer2)?.CertSha256Hex == pairing.PeerCertSha256Hex ? s
+            : WithPeer(s, new(pairing.PeerName, pairing.PeerCertSha256Hex, address)));
         return true;
     }
 
     public virtual void ForgetPeer()
     {
-        Settings.Update(s => s with { Peer = null });
+        Settings.Update(s => WithPeer(s, null));
         CloseChannel();
         State = LinkState.Disconnected;
     }

@@ -49,6 +49,7 @@ public abstract class SessionTestBase : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await _pc.DisposeAsync(); await _laptop.DisposeAsync();
+        if (_pc2 is not null) { await _pc2.DisposeAsync(); await _third.DisposeAsync(); }
         Directory.Delete(_dir, true);
     }
 
@@ -65,6 +66,27 @@ public abstract class SessionTestBase : IAsyncLifetime
         var end = DateTime.UtcNow + (limit ?? Wait);
         while (!ok()) { Assert.True(DateTime.UtcNow < end, "Timed out waiting for the condition."); await Task.Delay(20, Ct); }
     }
+    // ---- A second machine beside the PC. On one test machine it needs ports of its own.
+    readonly Ports _ports2 = new(FreeTcp(), FreeUdp(), FreeUdp());
+    protected readonly FakeDevices _thirdDevices = new("Loa máy ba");
+    protected SettingsService _thirdSettings = null!;
+    protected PcSession _pc2 = null!;
+    protected LaptopSession _third = null!;
+
+    protected void AddThird(bool pair = true)
+    {
+        _thirdSettings = new(new(Path.Combine(_dir, "third")));
+        var cert = MachineCertificate.LoadOrCreate(Path.Combine(_dir, "third"));
+        var pc = MachineCertificate.LoadOrCreate(Path.Combine(_dir, "pc"));
+        _third = new(_thirdSettings, cert, "Third", _thirdDevices, new FakeLayout(LaptopScreen), _ports2 with { Audio = FreeUdp() });
+        _pc2 = new(_pcSettings, pc, "PC", new FakeDevices("Loa PC"), _ports2) { Second = true };
+        if (!pair) return;
+        _pcSettings.Update(s => s with { Peer2 = new("Third", MachineCertificate.Sha256Hex(cert), "127.0.0.1") });
+        _thirdSettings.Update(s => s with { Peer = new("PC", MachineCertificate.Sha256Hex(pc), null) });
+    }
+    protected bool AllConnected => BothConnected && _pc2.State == LinkState.Connected && _third.State == LinkState.Connected
+        && _pc.PeerDevices is not null && _pc2.PeerDevices is not null && _laptop.PeerDevices is not null && _third.PeerDevices is not null;
+
     protected bool BothConnected => _pc.State == LinkState.Connected && _laptop.State == LinkState.Connected;
 
     static int FreeTcp() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
@@ -105,6 +127,44 @@ public sealed class SessionTests : SessionTestBase
         Assert.Equal([false, false], results);
         Assert.Null(_pcSettings.Current.Peer);
         Assert.Null(_laptopSettings.Current.Peer);
+    }
+
+    [Fact]
+    public async Task A_second_machine_can_be_paired_beside_the_first()
+    {
+        PairDirectly(); AddThird(pair: false);
+        _laptop.Start(); _pc.Start(); _pc2.Start(); _third.Start(); _third.PairingOpen = true;
+        await Until(() => BothConnected);
+        Assert.Equal(LinkState.Disconnected, _pc2.State);
+        var first = _pcSettings.Current.Peer;
+        bool dropped = false; _pc.LinkDown += () => dropped = true;
+        var incoming = new TaskCompletionSource<PairingSession>();
+        _third.PairingStarted += s => incoming.TrySetResult(s);
+        var a = await _pc2.BeginPairAsync(IPAddress.Loopback, Ct);
+        var b = await incoming.Task.WaitAsync(Wait, Ct);
+        await Task.WhenAll(_pc2.ConfirmPairAsync(a, true, Ct), _third.ConfirmPairAsync(b, true, Ct));
+        await Until(() => AllConnected);
+        Assert.Equal("Third", _pcSettings.Current.Peer2!.Name);
+        Assert.Equal(first, _pcSettings.Current.Peer);
+        Assert.False(dropped);
+        _pc2.ForgetPeer();
+        Assert.Null(_pcSettings.Current.Peer2); Assert.NotNull(_pcSettings.Current.Peer);
+        Assert.True(BothConnected);
+    }
+
+    [Fact]
+    public async Task Pairing_the_first_machine_again_does_not_add_it_twice()
+    {
+        AddThird(); // the same machine, known in the first place instead
+        _pcSettings.Update(s => s with { Peer = s.Peer2, Peer2 = null });
+        _thirdSettings.Update(s => s with { Peer = null });
+        _third.Start(); _third.PairingOpen = true;
+        var incoming = new TaskCompletionSource<PairingSession>();
+        _third.PairingStarted += s => incoming.TrySetResult(s);
+        var a = await _pc2.BeginPairAsync(IPAddress.Loopback, Ct);
+        var b = await incoming.Task.WaitAsync(Wait, Ct);
+        await Task.WhenAll(_pc2.ConfirmPairAsync(a, true, Ct), _third.ConfirmPairAsync(b, true, Ct));
+        Assert.NotNull(_pcSettings.Current.Peer); Assert.Null(_pcSettings.Current.Peer2);
     }
 
     [Fact]
@@ -272,11 +332,11 @@ public class SessionWatcherTests
 public sealed class SharedInputTests : SessionTestBase
 {
     /// <summary>Runs everything at once on the calling thread and records what would reach Windows.</summary>
-    sealed class FakeHook(SwitchEngine engine, Action<InputMessage> toLaptop) : IInputHook
+    sealed class FakeHook(SwitchEngine engine, Action<InputMessage, bool> toLaptop) : IInputHook
     {
         public SwitchEngine Engine => engine;
         public void Invoke(Action a) { lock (engine) a(); }
-        public void Apply(EngineResult r) { foreach (var m in r.ToLaptop) toLaptop(m); }
+        public void Apply(EngineResult r) { foreach (var m in r.ToLaptop) toLaptop(m, r.ToSecond); }
         public void Dispose() { }
     }
 
@@ -325,6 +385,32 @@ public sealed class SharedInputTests : SessionTestBase
         _idle = TimeSpan.FromMinutes(1);
         var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
         await Until(() => _sink.Sent.Count == 1 && IsHiding(_sink.Sent[0]));
+    }
+
+    [Fact]
+    public async Task Two_machines_each_get_the_input_meant_for_them()
+    {
+        AddThird();
+        var sink3 = new FakeSink();
+        PairDirectly();
+        using var laptop = new LaptopInput(_laptop, new InputInjector(_sink, () => LaptopScreen), () => default);
+        using var third = new LaptopInput(_third, new InputInjector(sink3, () => LaptopScreen), () => default);
+        using var pc = new PcInput(_pc, new FakeLayout(new([new(0, 0, 1920, 1080)])), (e, send) => _hook = new(e, send), _pc2);
+        _laptop.Start(); _third.Start(); _pc.Start(); _pc2.Start();
+        await Until(() => AllConnected && _hook.Engine is { LaptopLayout: not null, Enabled: true, SecondLayout: not null });
+
+        Push(1920, 540); Key(0x1E, true);
+        await Until(() => sink3.Sent.Count >= 2);
+        Assert.Empty(_sink.Sent);
+        _laptop.Send(new AdminWindowActive(true)); // on the machine that is not being used
+        await Task.Delay(200, Ct);
+        Assert.True(_hook.Engine.OnSecond && _hook.Engine.Owner == Owner.Laptop);
+
+        await _laptop.DisposeAsync();
+        await Until(() => _hook.Engine.LaptopLayout is null);
+        Assert.Equal(Owner.Laptop, _hook.Engine.Owner); // losing the other one changes nothing here
+        _thirdSettings.Update(s => s with { AllowControl = false });
+        await Until(() => _hook.Engine is { Owner: Owner.Pc, SecondLayout: null });
     }
 
     [Fact]

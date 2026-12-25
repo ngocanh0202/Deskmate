@@ -169,7 +169,7 @@ public sealed class SharedAudioTests : SessionTestBase
     public async Task Follows_the_setting_and_gives_sound_back_when_the_laptop_goes()
     {
         PairDirectly();
-        using var laptop = new SoundPlayer(_laptop, () => true, play: false);
+        using var laptop = new SoundPlayer(_laptop, (_, _) => true, play: false);
         using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null);
@@ -289,4 +289,63 @@ public sealed class SharedAudioTests : SessionTestBase
         Assert.False(_mute.Muted);
         Assert.False(_capture.Running);
     }
+
+    /// <summary>The PC with a machine on each side, all able to send and play.</summary>
+    async Task Three(Func<SoundSender, SoundSender, SoundSender, SoundPlayer, SoundPlayer, SoundPlayer, Task> test, Action? before = null)
+    {
+        PairDirectly(); AddThird(); before?.Invoke();
+        using var pcOut = new SoundSender(_pc, _mute, _capture, _pc2);
+        using var aOut = new SoundSender(_laptop, new NoMute(), new FakeCapture());
+        using var bOut = new SoundSender(_third, new NoMute(), new FakeCapture());
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false, _pc2);
+        using var aIn = new SoundPlayer(_laptop, aOut.OtherStarts, play: false);
+        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, play: false);
+        _laptop.Start(); _third.Start(); _pc.Start(); _pc2.Start();
+        await Until(() => AllConnected);
+        await test(pcOut, aOut, bOut, pcIn, aIn, bIn);
+    }
+
+    [Fact]
+    public Task The_pc_sends_to_the_machine_that_was_picked() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    {
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => pcOut.IsSending && aIn.IsReceiving && !bIn.IsReceiving);
+        _pcSettings.Update(s => s with { SoundToSecond = true });
+        await Until(() => pcOut.IsSending && bIn.IsReceiving && !aIn.IsReceiving);
+        await _third.DisposeAsync();
+        await Until(() => !pcOut.IsSending && !_mute.Muted, TimeSpan.FromSeconds(4)); // it does not move to the other machine by itself
+        Assert.False(aIn.IsReceiving);
+    });
+
+    [Fact]
+    public Task Only_one_of_three_machines_sends_and_the_later_choice_wins() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    {
+        await Task.Delay(3100, Ct);
+        _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => aOut.IsSending && pcIn.IsReceiving);
+        _thirdSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => bOut.IsSending && !aOut.IsSending && pcIn.IsReceiving);
+        await Task.Delay(700, Ct);
+        Assert.True(bOut.IsSending && pcIn.IsReceiving && !aOut.IsSending && !aIn.IsReceiving);
+        Assert.Equal(SoundTarget.Here, _laptopSettings.Current.SoundTarget);
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other }); // to the laptop, while the third one sends
+        await Until(() => pcOut.IsSending && aIn.IsReceiving && !bOut.IsSending && !pcIn.IsReceiving);
+        Assert.Equal(SoundTarget.Here, _thirdSettings.Current.SoundTarget);
+    });
+
+    [Fact]
+    public Task When_all_were_set_to_send_only_the_pc_does() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    {
+        await Until(() => pcOut.IsSending && aIn.IsReceiving && !aOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving);
+        await Task.Delay(700, Ct);
+        Assert.True(pcOut.IsSending && aIn.IsReceiving && !aOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving && !bIn.IsReceiving);
+    }, () => { foreach (var s in new[] { _pcSettings, _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
+
+    [Fact]
+    public Task When_both_side_machines_were_set_to_send_one_of_them_does() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    {
+        await Until(() => pcIn.IsReceiving && aOut.IsSending != bOut.IsSending);
+        await Task.Delay(1000, Ct);
+        Assert.True(pcIn.IsReceiving && aOut.IsSending != bOut.IsSending);
+    }, () => { foreach (var s in new[] { _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
 }

@@ -25,7 +25,7 @@ public sealed unsafe class InputHook : IInputHook
     static InputHook? _current;
 
     readonly SwitchEngine _engine;
-    readonly Action<InputMessage> _toLaptop;
+    readonly Action<InputMessage, bool> _toLaptop;
     readonly InputInjector _local;
     readonly ConcurrentQueue<Action> _work = new();
     readonly Thread _thread;
@@ -39,8 +39,9 @@ public sealed unsafe class InputHook : IInputHook
     /// <summary>Given a volume key (VK 0xAD mute, 0xAE down, 0xAF up). True means it was used and Windows must not see it.</summary>
     public Func<ushort, bool>? VolumeKey { get; set; }
 
+    /// <param name="toLaptop">Sends a message, to the second machine when true.</param>
     /// <exception cref="Win32Exception">Windows refused the hooks.</exception>
-    public InputHook(SwitchEngine engine, Action<InputMessage> toLaptop)
+    public InputHook(SwitchEngine engine, Action<InputMessage, bool> toLaptop)
     {
         if (Interlocked.CompareExchange(ref _current, this, null) is not null) throw new InvalidOperationException("Only one input hook can run.");
         (_engine, _toLaptop) = (engine, toLaptop);
@@ -117,7 +118,7 @@ public sealed unsafe class InputHook : IInputHook
     {
         // At once: the next event's position is relative to wherever the cursor is now.
         if (r.SetPcCursor is { } p) SetCursorPos(p.X, p.Y);
-        foreach (var m in r.ToLaptop) _toLaptop(m);
+        foreach (var m in r.ToLaptop) _toLaptop(m, r.ToSecond);
         // After the callback returns: injecting calls the hooks again.
         if (r.InjectOnPc.Count > 0) Post(() => { foreach (var m in r.InjectOnPc) _local.Apply(m); });
     }

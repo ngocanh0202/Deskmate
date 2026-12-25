@@ -8,8 +8,8 @@ using Microsoft.Win32;
 namespace Connector.Platform.Audio;
 
 /// <summary>
-/// Sends this machine's sound to the other one as the settings ask. Both machines have one, but only one sends at a time:
-/// otherwise each would send back what it is playing for the other. One worker compares what is wanted with what is
+/// Sends this machine's sound to another one as the settings ask. Every machine has one of these, but only one sends at a time:
+/// otherwise each would send back what it is playing for another. The PC sees to that when there are three. One worker compares what is wanted with what is
 /// running, on every change and twice a second, so lost devices and outside changes repair themselves.
 /// </summary>
 public sealed class SoundSender : IDisposable
@@ -17,7 +17,10 @@ public sealed class SoundSender : IDisposable
     const ushort VkMute = 0xAD, VkDown = 0xAE, VkUp = 0xAF;
     const int VolumeStep = 2, TogetherMs = 3000;
 
-    readonly Session _session;
+    readonly Session[] _sessions; // two when a PC has a machine on each side
+    readonly SettingsService _settings;
+    readonly Dictionary<Session, long> _linkUpAt = [];
+    readonly List<Action> _unsubscribe = [];
     readonly IEndpointMute _speakers;
     readonly ILoopbackCapture _capture;
     readonly PcMuteGuard _guard;
@@ -25,20 +28,26 @@ public sealed class SoundSender : IDisposable
     readonly Thread _worker;
     volatile bool _stop, _silent, _linkChanged, _resting;
     long _restUntil;
-    long _linkUpAt;
     volatile AudioFrameSender? _sender;
     IPAddress? _other;
+    volatile Session? _to;
     string? _device;
 
-    public SoundSender(Session session) : this(session, new WindowsEndpointMute(), new LoopbackCapture()) { }
-    internal SoundSender(Session session, IEndpointMute speakers, ILoopbackCapture capture)
+    public SoundSender(Session session, Session? second = null) : this(session, new WindowsEndpointMute(), new LoopbackCapture(), second) { }
+    internal SoundSender(Session session, IEndpointMute speakers, ILoopbackCapture capture, Session? second = null)
     {
-        (_session, _speakers, _capture) = (session, speakers, capture);
-        _guard = new(speakers, session.Settings);
-        _session.LinkUp += OnLinkUp;
-        _session.LinkDown += OnLinkDown;
-        _session.Changed += Wake;
-        _session.Settings.Changed += Wake;
+        (_settings, _speakers, _capture) = (session.Settings, speakers, capture);
+        _sessions = second is null ? [session] : [session, second];
+        _guard = new(speakers, _settings);
+        foreach (var s in _sessions)
+        {
+            void Up() { lock (_linkUpAt) _linkUpAt[s] = Environment.TickCount64; }
+            // A new connection needs a new AudioStart, even if the old one dropped and came back between two checks.
+            void Down() { if (s == (_to ?? Target)) _linkChanged = true; Wake(); }
+            s.LinkUp += Up; s.LinkDown += Down; s.Changed += Wake;
+            _unsubscribe.Add(() => { s.LinkUp -= Up; s.LinkDown -= Down; s.Changed -= Wake; });
+        }
+        _settings.Changed += Wake;
         SystemEvents.SessionEnding += OnWindowsEnding;
         SystemEvents.SessionEnded += OnWindowsEnded;
         _worker = new(Work) { IsBackground = true, Name = "Sound sender" };
@@ -56,20 +65,33 @@ public sealed class SoundSender : IDisposable
     public event Action? Changed;
 
     void Wake() => _wake.Set();
-    // A new connection needs a new AudioStart, even if the old one dropped and came back between two checks.
-    void OnLinkDown() { _linkChanged = true; Wake(); }
 
-    void OnLinkUp() => Interlocked.Exchange(ref _linkUpAt, Environment.TickCount64);
+    /// <summary>The machine this one's sound goes to when the settings say "other".</summary>
+    public Session Target => _sessions.Length > 1 && _settings.Current is { SoundToSecond: true, Peer2: not null } ? _sessions[1] : _sessions[0];
+
+    /// <summary>Makes a machine stop sending its sound here, by claiming to start. It gives way to the later choice.</summary>
+    static void Silence(Session s) { s.Send(new AudioStart(new byte[32])); s.Send(new AudioStop()); }
 
     /// <summary>The other machine wants to play its sound here. The later choice wins, so this machine stops sending its own.
     /// When both start at once, because both were set while apart, the PC goes on and the laptop stops.</summary>
+    /// <param name="playing">The machine whose sound is being played here now.</param>
     /// <returns>False when its sound must not be played.</returns>
-    public bool OtherStarts()
+    public bool OtherStarts(Session from, Session? playing)
     {
-        if (_session.Settings.Current.SoundTarget == SoundTarget.Here) return true;
-        bool together = Environment.TickCount64 - Interlocked.Read(ref _linkUpAt) < TogetherMs;
-        if (together && _session is PcSession && _session.PeerDevices is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null) return false;
-        _session.Settings.Update(s => s with { SoundTarget = SoundTarget.Here });
+        bool together;
+        lock (_linkUpAt) together = Environment.TickCount64 - _linkUpAt.GetValueOrDefault(from) < TogetherMs;
+        var target = Target;
+        bool sending = _settings.Current.SoundTarget != SoundTarget.Here;
+        bool mayGoOn = from is PcSession && (sending
+            ? target.PeerDevices is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null
+            : playing is not null && playing != from);
+        if (together && mayGoOn)
+        {
+            if (!sending || from != target) Silence(from); // the target hears our own AudioStart
+            return false;
+        }
+        foreach (var s in _sessions) if (s != from) Silence(s);
+        if (sending) _settings.Update(s => s with { SoundTarget = SoundTarget.Here });
         return true;
     }
 
@@ -95,19 +117,22 @@ public sealed class SoundSender : IDisposable
 
     void Step()
     {
-        var s = _session.Settings.Current;
-        var other = _session.State == LinkState.Connected && _session.PeerDevices is { Speakers.Count: > 0 } ? _session.PeerAddress : null;
+        var s = _settings.Current;
+        var target = Target;
+        var other = target.State == LinkState.Connected && target.PeerDevices is { Speakers.Count: > 0 } ? target.PeerAddress : null;
         var device = _speakers.DefaultDeviceId();
         if (s.SoundTarget == SoundTarget.Here || other is null || device is null) { StopSending(); Speak(); return; }
 
-        if (_sender is null || !other.Equals(_other) || _linkChanged)
+        if (_sender is null || target != _to || !other.Equals(_other) || _linkChanged)
         {
             StopSending();
             _linkChanged = false;
             var key = RandomNumberGenerator.GetBytes(32);
-            _sender = new(new(other, _session.Ports.Audio), key);
+            _sender = new(new(other, target.Ports.Audio), key);
             _other = other;
-            _session.Send(new AudioStart(key));
+            _to = target;
+            foreach (var third in _sessions) if (third != target) Silence(third);
+            target.Send(new AudioStart(key));
             Task.Run(() => Changed?.Invoke());
         }
         _sender.VolumePercent = s.OtherVolume;
@@ -130,7 +155,8 @@ public sealed class SoundSender : IDisposable
         _capture.Stop();
         _sender.Dispose();
         _sender = null;
-        _session.Send(new AudioStop());
+        _to?.Send(new AudioStop());
+        _to = null;
         Task.Run(() => Changed?.Invoke());
     }
 
@@ -144,7 +170,7 @@ public sealed class SoundSender : IDisposable
         {
             if (vk == VkUp) Muted = false;
             int step = vk == VkDown ? -VolumeStep : VolumeStep;
-            Task.Run(() => _session.Settings.Update(s => s with { OtherVolume = Math.Clamp(s.OtherVolume + step, 0, 100) }));
+            Task.Run(() => _settings.Update(s => s with { OtherVolume = Math.Clamp(s.OtherVolume + step, 0, 100) }));
         }
         Wake();
         Task.Run(() => Changed?.Invoke());
@@ -174,10 +200,8 @@ public sealed class SoundSender : IDisposable
 
     public void Dispose()
     {
-        _session.LinkUp -= OnLinkUp;
-        _session.LinkDown -= OnLinkDown;
-        _session.Changed -= Wake;
-        _session.Settings.Changed -= Wake;
+        foreach (var u in _unsubscribe) u();
+        _settings.Changed -= Wake;
         SystemEvents.SessionEnding -= OnWindowsEnding;
         SystemEvents.SessionEnded -= OnWindowsEnded;
         Shut();

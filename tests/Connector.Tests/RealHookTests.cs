@@ -13,7 +13,7 @@ public class RealHookTests
         GetCursorPos(out var before);
         var sent = new List<InputMessage>();
         var engine = new SwitchEngine(new MonitorReader().Current) { LaptopLayout = new([new(0, 0, 1600, 900)]), Enabled = true };
-        using var hook = new InputHook(engine, sent.Add) { AcceptInjected = true };
+        using var hook = new InputHook(engine, (m, _) => sent.Add(m)) { AcceptInjected = true };
         try
         {
             SetCursorPos(engine.PcLayout.Bounds.Left + 3, 300);
@@ -53,7 +53,7 @@ public class HarmlessHookTests
     public void Hooks_are_renewed_even_while_the_laptop_has_input()
     {
         var engine = new SwitchEngine(new([new(0, 0, 1920, 1080)])) { LaptopLayout = new([new(0, 0, 1600, 900)]), Enabled = true };
-        using var hook = new InputHook(engine, _ => { });
+        using var hook = new InputHook(engine, (_, _) => { });
         hook.Invoke(() => // real input waits these few milliseconds, so it never meets the crossed engine
         {
             engine.MouseMove(-1, 500);

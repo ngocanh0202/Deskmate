@@ -7,6 +7,8 @@ public sealed record EngineResult(
     bool Swallow, IReadOnlyList<InputMessage> ToLaptop,
     IReadOnlyList<InputMessage> InjectOnPc, PointI? SetPcCursor)
 {
+    /// <summary>The messages are for the second machine, not the first.</summary>
+    public bool ToSecond { get; init; }
     public static readonly EngineResult Pass = new(false, [], [], null);
     public static readonly EngineResult Drop = new(true, [], [], null);
     public static EngineResult Send(InputMessage m) => new(true, [m], [], null);
@@ -38,8 +40,12 @@ public sealed class SwitchEngine(ScreenLayout pc)
 
     public Side LaptopSide { get; set; }
     public ScreenLayout PcLayout { get; set; } = pc;
-    /// <summary>Null while disconnected. Call <see cref="ForceReturn"/> before clearing it.</summary>
+    /// <summary>Null while disconnected. Call <see cref="ForceReturn"/> before clearing it or <see cref="SecondLayout"/>.</summary>
     public ScreenLayout? LaptopLayout { get; set; }
+    /// <summary>The second machine, always on the side opposite <see cref="LaptopSide"/>. Null while input may not go there.</summary>
+    public ScreenLayout? SecondLayout { get; set; }
+    /// <summary>While <see cref="Owner"/> is the laptop: it is the second machine that has input.</summary>
+    public bool OnSecond { get; private set; }
     public bool Enabled { get; set; }
     public bool Locked { get; private set; }
     public Owner Owner { get; private set; }
@@ -47,7 +53,10 @@ public sealed class SwitchEngine(ScreenLayout pc)
     public PointI Park => PcLayout.HidingPlace;
     public event Action? Changed;
 
-    Side LaptopInnerSide => LaptopSide == Side.Left ? Side.Right : Side.Left;
+    /// <summary>The machine that has input: where it stands, and its monitors.</summary>
+    Side ThereSide => OnSecond ? LaptopSide.Opposite() : LaptopSide;
+    ScreenLayout There => (OnSecond ? SecondLayout : LaptopLayout)!;
+    EngineResult Send(InputMessage m) => EngineResult.Send(m) with { ToSecond = OnSecond };
 
     /// <param name="cursor">Where the PC cursor was before this move. Null means at <see cref="Park"/>.</param>
     public EngineResult MouseMove(int x, int y, PointI? cursor = null)
@@ -55,12 +64,15 @@ public sealed class SwitchEngine(ScreenLayout pc)
         bool maySwitch = !Locked && !_buttons.Any;
         if (Owner == Owner.Pc)
         {
-            if (!maySwitch || !Enabled || LaptopLayout is null || !PcLayout.IsBeyond(LaptopSide, x)) return EngineResult.Pass;
-            _laptopPos = LaptopLayout.Entry(LaptopInnerSide, PcLayout.FractionY(y));
+            bool first = Enabled && LaptopLayout is not null && PcLayout.IsBeyond(LaptopSide, x);
+            bool second = SecondLayout is not null && PcLayout.IsBeyond(LaptopSide.Opposite(), x);
+            if (!maySwitch || !(first || second)) return EngineResult.Pass;
+            OnSecond = second;
+            _laptopPos = There.Entry(ThereSide.Opposite(), PcLayout.FractionY(y));
             InputMessage[] release = [.. _keys.Pc.Select(k => new KeyMsg(k.Scan, k.Extended, false))];
             _keys.Orphan(_keys.Pc);
             SetOwner(Owner.Laptop);
-            return new(true, [new MouseMoveTo(_laptopPos.X, _laptopPos.Y)], release, Park);
+            return new(true, [new MouseMoveTo(_laptopPos.X, _laptopPos.Y)], release, Park) { ToSecond = OnSecond };
         }
 
         // Another program, a game or a new monitor layout can move the cursor away from its place.
@@ -69,19 +81,19 @@ public sealed class SwitchEngine(ScreenLayout pc)
         int dx = x - from.X, dy = y - from.Y;
         if (dx == 0 && dy == 0) return EngineResult.Drop with { SetPcCursor = putBack };
         var target = new PointI(_laptopPos.X + dx, _laptopPos.Y + dy);
-        if (maySwitch && LaptopLayout!.IsBeyond(LaptopInnerSide, target.X))
+        if (maySwitch && There.IsBeyond(ThereSide.Opposite(), target.X))
         {
-            _laptopPos = LaptopLayout.Clamp(target);
+            _laptopPos = There.Clamp(target);
             return ForceReturn();
         }
-        _laptopPos = LaptopLayout!.Clamp(target);
-        return EngineResult.Send(new MouseMoveTo(_laptopPos.X, _laptopPos.Y)) with { SetPcCursor = putBack };
+        _laptopPos = There.Clamp(target);
+        return Send(new MouseMoveTo(_laptopPos.X, _laptopPos.Y)) with { SetPcCursor = putBack };
     }
 
     public EngineResult Button(MouseButton b, bool down) => Press(_buttons, b, down, new MouseButtonMsg(b, down));
 
     public EngineResult Wheel(int delta, bool horizontal) =>
-        Owner == Owner.Pc ? EngineResult.Pass : EngineResult.Send(new MouseWheel(delta, horizontal));
+        Owner == Owner.Pc ? EngineResult.Pass : Send(new MouseWheel(delta, horizontal));
 
     public EngineResult Key(ushort scan, bool extended, bool down)
     {
@@ -112,9 +124,11 @@ public sealed class SwitchEngine(ScreenLayout pc)
         if (Owner == Owner.Pc) return EngineResult.Pass;
         _keys.Orphan(_keys.Laptop);
         _buttons.Orphan(_buttons.Laptop);
-        var cursor = PcLayout.Entry(LaptopSide, LaptopLayout!.FractionY(_laptopPos.Y));
+        var cursor = PcLayout.Entry(ThereSide, There.FractionY(_laptopPos.Y));
+        var result = new EngineResult(true, [new ReleaseAll()], [], cursor) { ToSecond = OnSecond };
+        OnSecond = false;
         SetOwner(Owner.Pc);
-        return new(true, [new ReleaseAll()], [], cursor);
+        return result;
     }
 
     public bool NothingHeld => !_keys.Any && !_buttons.Any && _modifiers.Count == 0;
@@ -129,10 +143,10 @@ public sealed class SwitchEngine(ScreenLayout pc)
             if (held.Orphans.Contains(id)) return EngineResult.Drop;
             if (Owner == Owner.Pc) { held.Pc.Add(id); return EngineResult.Pass; }
             held.Laptop.Add(id);
-            return EngineResult.Send(message);
+            return Send(message);
         }
         if (held.Orphans.Remove(id)) return EngineResult.Drop;
-        if (held.Laptop.Remove(id)) return EngineResult.Send(message);
+        if (held.Laptop.Remove(id)) return Send(message);
         held.Pc.Remove(id);
         return Owner == Owner.Pc ? EngineResult.Pass : EngineResult.Drop;
     }

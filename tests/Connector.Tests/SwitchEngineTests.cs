@@ -76,6 +76,41 @@ public class SwitchEngineTests
         Assert.Equal(new PointI(1919, 540), r.SetPcCursor);
     }
 
+    static readonly ScreenLayout Second = new([new(0, 0, 1280, 720)]);
+
+    [Theory, InlineData(Side.Left), InlineData(Side.Right)]
+    public void A_second_machine_sits_on_the_opposite_side(Side firstSide)
+    {
+        var e = New(firstSide); e.SecondLayout = Second;
+        bool secondRight = firstSide == Side.Left;
+        int beyondFirst = secondRight ? -1 : 1920, beyondSecond = secondRight ? 1920 : -1, back = secondRight ? -5 : 5;
+
+        var r = e.MouseMove(beyondSecond, 540);
+        Assert.True(r.ToSecond); Assert.True(e.OnSecond);
+        Assert.Equal(new MouseMoveTo(secondRight ? 0 : 1279, 360), Assert.Single(r.ToLaptop));
+        Assert.True(e.Key(A, false, true).ToSecond);
+        Assert.True(e.Button(MouseButton.Right, true).ToSecond); Assert.True(e.Button(MouseButton.Right, false).ToSecond);
+        Assert.True(e.Wheel(120, false).ToSecond);
+        r = e.MouseMove(e.Park.X + back, e.Park.Y);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.True(r.ToSecond); Assert.Contains(new ReleaseAll(), r.ToLaptop);
+        Assert.Equal(new PointI(secondRight ? 1919 : 0, 540), r.SetPcCursor);
+        Assert.False(e.Key(A, false, false).ToSecond && e.OnSecond);
+
+        r = e.MouseMove(beyondFirst, 540);
+        Assert.False(r.ToSecond); Assert.False(e.OnSecond);
+        Assert.Equal(new MouseMoveTo(secondRight ? 1599 : 0, 450), Assert.Single(r.ToLaptop));
+        Assert.False(e.ForceReturn().ToSecond);
+    }
+
+    [Fact]
+    public void The_second_machine_works_without_the_first()
+    {
+        var e = New(); e.LaptopLayout = null; e.Enabled = false; e.SecondLayout = Second;
+        e.MouseMove(-1, 540); Assert.Equal(Owner.Pc, e.Owner);
+        e.MouseMove(1920, 540); Assert.Equal(Owner.Laptop, e.Owner);
+    }
+
     [Fact]
     public void Dragging_does_not_cross_either_way()
     {

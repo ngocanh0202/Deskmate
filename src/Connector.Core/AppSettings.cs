@@ -28,6 +28,19 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; } = AppTheme.Windows;
     public bool AutoCheckUpdates { get; init; } = true;
     public PairedMachine? Peer { get; init; }
+    /// <summary>A second machine beside the PC, on the side opposite <see cref="LaptopSide"/>. Only on the PC, and only with a <see cref="Peer"/>.</summary>
+    public PairedMachine? Peer2 { get; init; }
+    /// <summary>The PC's sound goes to the second machine rather than the first.</summary>
+    public bool SoundToSecond { get; init; }
+
+    /// <summary>The settings after forgetting one machine. A second machine then becomes the first, but stays on its side.</summary>
+    public AppSettings Without(bool second)
+    {
+        var s = SoundToSecond == second ? this with { SoundTarget = SoundTarget.Here } : this;
+        s = s with { SoundToSecond = false, Peer2 = null };
+        if (second) return s;
+        return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = LaptopSide.Opposite() };
+    }
     /// <summary>Usually none or one. A device unplugged while muted stays here until it is back.</summary>
     public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];
 }

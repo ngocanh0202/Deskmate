@@ -34,7 +34,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     {
         _run?.Cancel();
         CloseChannel();
-        if (Settings.Current.Peer is null) { State = LinkState.Disconnected; return; }
+        if (Peer is null) { State = LinkState.Disconnected; return; }
         _run = CancellationTokenSource.CreateLinkedTokenSource(Stop.Token);
         var ct = _run.Token;
         _ = Task.Run(() => Run(ct));
@@ -56,7 +56,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
         SetState(LinkState.Searching, ct);
         try
         {
-            while (Settings.Current.Peer is { } peer)
+            while (Peer is { } peer)
             {
                 bool wrongVersion = false;
                 try
@@ -71,7 +71,7 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
                         {
                             var address = channel.PeerAddress.ToString();
                             var name = channel.PeerName;
-                            Settings.Update(s => s.Peer is null ? s : s with { Peer = s.Peer with { Name = name, LastAddress = address } });
+                            Settings.Update(s => (Second ? s.Peer2 : s.Peer) is { } p && p.CertSha256Hex == peer.CertSha256Hex ? WithPeer(s, p with { Name = name, LastAddress = address }) : s);
                             next = await Live(channel, peer, wired, ct).ConfigureAwait(false);
                         }
                         finally { await channel.DisposeAsync().ConfigureAwait(false); } // also when cancelled just before adopting

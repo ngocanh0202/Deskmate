@@ -4,22 +4,29 @@ using Connector.Platform.Sessions;
 
 namespace Connector.Platform.Audio;
 
-/// <summary>Plays the other machine's sound when it asks for that.</summary>
+/// <summary>Plays another machine's sound when it asks for that.</summary>
 public sealed class SoundPlayer : IDisposable
 {
-    readonly Session _session;
-    readonly Func<bool> _otherStarts;
+    readonly SettingsService _settings;
+    readonly List<Action> _unsubscribe = [];
+    readonly Func<Session, Session?, bool> _otherStarts;
     readonly bool _play;
     readonly Lock _gate = new();
     AudioReceiver? _receiver;
+    Session? _from;
 
-    public SoundPlayer(Session session, Func<bool> otherStarts) : this(session, otherStarts, play: true) { }
-    internal SoundPlayer(Session session, Func<bool> otherStarts, bool play)
+    public SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, Session? second = null) : this(session, otherStarts, play: true, second) { }
+    internal SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, bool play, Session? second = null)
     {
-        (_session, _otherStarts, _play) = (session, otherStarts, play);
-        _session.Message += OnMessage;
-        _session.LinkDown += Stop;
-        _session.Settings.Changed += OnSettings;
+        (_settings, _otherStarts, _play) = (session.Settings, otherStarts, play);
+        foreach (var s in second is null ? (Session[])[session] : [session, second])
+        {
+            void Got(ControlMessage m) => OnMessage(s, m);
+            void Down() => Stop(s);
+            s.Message += Got; s.LinkDown += Down;
+            _unsubscribe.Add(() => { s.Message -= Got; s.LinkDown -= Down; });
+        }
+        _settings.Changed += OnSettings;
     }
 
     /// <summary>Started or stopped. Raised on any thread.</summary>
@@ -28,38 +35,41 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>Null when no sound is coming in.</summary>
     public double? LatencyMs { get { lock (_gate) return _receiver?.LatencyMs; } }
 
-    void OnMessage(ControlMessage m)
+    void OnMessage(Session session, ControlMessage m)
     {
-        if (m is AudioStop) Stop();
-        if (m is not AudioStart start || _session.PeerAddress is not { } from || !_otherStarts()) return;
+        if (m is AudioStop) Stop(session);
+        if (m is not AudioStart start || session.PeerAddress is not { } from) return;
+        Session? playing;
+        lock (_gate) playing = _from;
+        if (!_otherStarts(session, playing)) return;
         lock (_gate)
         {
             _receiver?.Dispose();
-            _receiver = null;
-            try { _receiver = new(_session.Ports.Audio, start.Key, from, _play) { LowDelay = _session.Settings.Current.LowDelay }; }
+            (_receiver, _from) = (null, null);
+            try { _receiver = new(session.Ports.Audio, start.Key, from, _play) { LowDelay = _settings.Current.LowDelay }; _from = session; }
             catch (SocketException) { } // another program has the port
         }
         Changed?.Invoke();
     }
 
-    void OnSettings() { lock (_gate) if (_receiver is not null) _receiver.LowDelay = _session.Settings.Current.LowDelay; }
+    void OnSettings() { lock (_gate) if (_receiver is not null) _receiver.LowDelay = _settings.Current.LowDelay; }
 
-    void Stop()
+    /// <param name="from">Only if this one is being played. Null for any.</param>
+    void Stop(Session? from)
     {
         lock (_gate)
         {
-            if (_receiver is null) return;
+            if (_receiver is null || (from is not null && from != _from)) return;
             _receiver.Dispose();
-            _receiver = null;
+            (_receiver, _from) = (null, null);
         }
         Changed?.Invoke();
     }
 
     public void Dispose()
     {
-        _session.Message -= OnMessage;
-        _session.LinkDown -= Stop;
-        _session.Settings.Changed -= OnSettings;
-        Stop();
+        foreach (var u in _unsubscribe) u();
+        _settings.Changed -= OnSettings;
+        Stop(null);
     }
 }

@@ -1,6 +1,7 @@
 namespace Connector.Core;
 
 public enum Side { Left, Right }
+public static class Sides { public static Side Opposite(this Side s) => s == Side.Left ? Side.Right : Side.Left; }
 public readonly record struct PointI(int X, int Y);
 /// <summary>Right and Bottom are exclusive.</summary>
 public readonly record struct RectI(int Left, int Top, int Right, int Bottom);

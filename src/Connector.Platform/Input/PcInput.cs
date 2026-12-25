@@ -8,20 +8,24 @@ namespace Connector.Platform.Input;
 public sealed class PcInput : IDisposable
 {
     readonly PcSession _session;
+    readonly PcSession? _second;
+    readonly Action<ControlMessage> _onFirst, _onSecond;
     readonly ILayoutSource _layout;
     readonly SwitchEngine _engine;
     readonly SessionWatcher _windows = new();
 
-    public PcInput(PcSession session, ILayoutSource layout) : this(session, layout, (e, send) => new InputHook(e, send)) { }
+    public PcInput(PcSession session, ILayoutSource layout, PcSession? second = null) : this(session, layout, (e, send) => new InputHook(e, send), second) { }
 
-    internal PcInput(PcSession session, ILayoutSource layout, Func<SwitchEngine, Action<InputMessage>, IInputHook> createHook)
+    internal PcInput(PcSession session, ILayoutSource layout, Func<SwitchEngine, Action<InputMessage, bool>, IInputHook> createHook, PcSession? second = null)
     {
-        (_session, _layout) = (session, layout);
+        (_session, _layout, _second) = (session, layout, second);
+        (_onFirst, _onSecond) = (m => OnMessage(m, false), m => OnMessage(m, true));
         _engine = new(layout.Current);
         _engine.Changed += () => Changed?.Invoke();
-        Hook = createHook(_engine, session.Send);
-        _session.Message += OnMessage;
+        Hook = createHook(_engine, (m, toSecond) => (toSecond ? second! : session).Send(m));
+        _session.Message += _onFirst;
         _session.Changed += Update;
+        if (second is not null) { second.Message += _onSecond; second.Changed += Update; }
         _session.Settings.Changed += Update;
         _layout.Changed += Update;
         _windows.Locked += OnPcLocked;
@@ -49,16 +53,22 @@ public sealed class PcInput : IDisposable
     {
         var s = _session.Settings.Current;
         var laptop = _session.State == LinkState.Connected ? _session.LaptopLayout : null;
-        bool enabled = s.InputEnabled && _session.LaptopAllowsControl && !_adminWindow;
-        if (laptop is null || !enabled || s.LaptopSide != _engine.LaptopSide) Hook.Apply(_engine.ForceReturn());
+        bool share = s.InputEnabled && !_adminWindow, enabled = share && _session.LaptopAllowsControl;
+        var second = share && _second is { State: LinkState.Connected, LaptopAllowsControl: true } ? _second.LaptopLayout : null;
+        bool lost = _engine.OnSecond ? second is null : laptop is null || !enabled;
+        if (lost || s.LaptopSide != _engine.LaptopSide) Hook.Apply(_engine.ForceReturn());
         _engine.LaptopSide = s.LaptopSide;
         _engine.PcLayout = _layout.Current;
         _engine.LaptopLayout = laptop;
+        _engine.SecondLayout = second;
         _engine.Enabled = enabled;
     });
 
     // Injected input does not reach an admin window there. The user may still go back to click elsewhere.
-    void OnMessage(ControlMessage m) { if (m is AdminWindowActive { Active: true }) ForceReturn(); }
+    void OnMessage(ControlMessage m, bool second)
+    {
+        if (m is AdminWindowActive { Active: true }) Hook.Invoke(() => { if (_engine.OnSecond == second) Hook.Apply(_engine.ForceReturn()); });
+    }
 
     public void ForceReturn() => Hook.Invoke(() => Hook.Apply(_engine.ForceReturn()));
     public void ToggleLock() => Hook.Invoke(_engine.ToggleLock);
@@ -68,8 +78,9 @@ public sealed class PcInput : IDisposable
 
     public void Dispose()
     {
-        _session.Message -= OnMessage;
+        _session.Message -= _onFirst;
         _session.Changed -= Update;
+        if (_second is not null) { _second.Message -= _onSecond; _second.Changed -= Update; }
         _session.Settings.Changed -= Update;
         _layout.Changed -= Update;
         _windows.Dispose();

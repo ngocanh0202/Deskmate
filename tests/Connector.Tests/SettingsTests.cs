@@ -24,7 +24,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Saved_settings_come_back_and_no_temp_file_is_left()
     {
-        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Theme = AppTheme.Dark, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), PendingMutes = [new("dev", true)] };
+        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Theme = AppTheme.Dark, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), Peer2 = new("Máy ba", "CD34", null), SoundToSecond = true, PendingMutes = [new("dev", true)] };
         Store.Save(new AppSettings());
         Store.Save(s);
         var back = Store.Load();
@@ -97,4 +97,30 @@ public class LivenessTimerTests
         time.Ms = 4000; Assert.False(t.IsDead);
         time.Ms = 4200; Assert.True(t.IsDead);
     }
+
+}
+
+public class ForgettingTests
+{
+    static readonly PairedMachine A = new("A", "AA", null), B = new("B", "BB", null);
+
+    [Theory, InlineData(false, SoundTarget.Here), InlineData(true, SoundTarget.Other)]
+    public void Forgetting_the_first_machine_moves_the_second_into_its_place(bool soundToSecond, SoundTarget expected)
+    {
+        var s = new AppSettings { Peer = A, Peer2 = B, LaptopSide = Side.Left, SoundTarget = SoundTarget.Other, SoundToSecond = soundToSecond }.Without(second: false);
+        Assert.Equal(B, s.Peer); Assert.Null(s.Peer2);
+        Assert.Equal(Side.Right, s.LaptopSide); // it stays where it stands on the desk
+        Assert.Equal(expected, s.SoundTarget); Assert.False(s.SoundToSecond);
+    }
+
+    [Theory, InlineData(false, SoundTarget.Other), InlineData(true, SoundTarget.Here)]
+    public void Forgetting_the_second_machine_changes_nothing_for_the_first(bool soundToSecond, SoundTarget expected)
+    {
+        var s = new AppSettings { Peer = A, Peer2 = B, SoundTarget = SoundTarget.Other, SoundToSecond = soundToSecond }.Without(second: true);
+        Assert.Equal(A, s.Peer); Assert.Null(s.Peer2); Assert.Equal(Side.Left, s.LaptopSide);
+        Assert.Equal(expected, s.SoundTarget); Assert.False(s.SoundToSecond);
+    }
+
+    [Fact]
+    public void Forgetting_the_only_machine_leaves_none() => Assert.Null(new AppSettings { Peer = A }.Without(second: false).Peer);
 }
