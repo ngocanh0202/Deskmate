@@ -3,6 +3,8 @@
 Trạng thái: người dùng đã duyệt ngày 2026-12-25.
 Ký hiệu: **[Bạn]** là điều người dùng đã nói hoặc chọn. **[Đề xuất]** là lựa chọn của người thiết kế, có thể sửa.
 
+**Tên app:** Deskmate ("bạn cùng bàn"), hiện ở mọi nơi người dùng nhìn thấy. Tên trong code vẫn là `Connector`. Chỗ nào trong tài liệu này ghi chữ "Connector" trên giao diện thì hiểu là "Deskmate".
+
 ## 1. Mục đích
 
 **[Bạn]** Có một laptop đặt bên trái và một PC bên phải. Muốn dùng chuột, bàn phím của PC cho cả hai máy (rê chuột qua mép trái màn hình PC thì sang laptop), và có thể cho tiếng của PC phát ra loa laptop. Tất cả trong một ứng dụng.

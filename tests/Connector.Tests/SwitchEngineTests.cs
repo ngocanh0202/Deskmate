@@ -1,0 +1,205 @@
+using Connector.Core;
+namespace Connector.Tests;
+
+public class SwitchEngineTests
+{
+    const ushort Ctrl = 0x1D, Alt = 0x38, F11 = 0x57, F12 = 0x58, A = 0x1E;
+    static readonly ScreenLayout Pc = new([new(0, 0, 1920, 1080)]);
+    static readonly ScreenLayout Laptop = new([new(0, 0, 1600, 900)]);
+
+    static SwitchEngine New(Side side = Side.Left) => new(Pc) { LaptopSide = side, LaptopLayout = Laptop, Enabled = true };
+    static SwitchEngine Crossed() { var e = New(); e.MouseMove(-1, 540); Assert.Equal(Owner.Laptop, e.Owner); return e; }
+
+    [Fact]
+    public void Pushing_past_the_left_edge_crosses()
+    {
+        var e = New();
+        var r = e.MouseMove(-1, 540);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        Assert.True(r.Swallow);
+        Assert.Equal(new MouseMoveTo(1599, 450), Assert.Single(r.ToLaptop));
+        Assert.Equal(new PointI(960, 540), e.Park);
+        Assert.Equal(e.Park, r.SetPcCursor);
+    }
+
+    [Fact]
+    public void Touching_the_edge_is_not_enough()
+    {
+        var e = New();
+        Assert.False(e.MouseMove(0, 540).Swallow);
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void Moves_on_the_laptop_are_relative_and_clamped()
+    {
+        var e = Crossed();
+        var r = e.MouseMove(e.Park.X - 100, e.Park.Y + 10);
+        Assert.True(r.Swallow);
+        Assert.Equal(new MouseMoveTo(1499, 460), Assert.Single(r.ToLaptop));
+        r = e.MouseMove(e.Park.X - 5000, e.Park.Y - 5000);
+        Assert.Equal(new MouseMoveTo(0, 0), Assert.Single(r.ToLaptop));
+    }
+
+    [Fact]
+    public void Pushing_past_the_laptops_inner_edge_returns()
+    {
+        var e = Crossed();
+        var r = e.MouseMove(e.Park.X + 5, e.Park.Y);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.True(r.Swallow);
+        Assert.Equal(new PointI(0, 540), r.SetPcCursor);
+        Assert.Contains(new ReleaseAll(), r.ToLaptop);
+    }
+
+    [Fact]
+    public void Right_side_mirrors()
+    {
+        var e = New(Side.Right);
+        var r = e.MouseMove(1920, 540);
+        Assert.Equal(new MouseMoveTo(0, 450), Assert.Single(r.ToLaptop));
+        r = e.MouseMove(e.Park.X - 5, e.Park.Y);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.Equal(new PointI(1919, 540), r.SetPcCursor);
+    }
+
+    [Fact]
+    public void Dragging_does_not_cross_either_way()
+    {
+        var e = New();
+        e.Button(MouseButton.Left, true);
+        e.MouseMove(-1, 540);
+        Assert.Equal(Owner.Pc, e.Owner);
+        e.Button(MouseButton.Left, false);
+        e.MouseMove(-1, 540);
+        e.Button(MouseButton.Left, true);
+        var r = e.MouseMove(e.Park.X + 5, e.Park.Y);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        Assert.Equal(new MouseMoveTo(1599, 450), Assert.Single(r.ToLaptop));
+    }
+
+    [Fact]
+    public void Disabled_or_disconnected_never_crosses()
+    {
+        var e = New(); e.Enabled = false; e.MouseMove(-1, 540);
+        Assert.Equal(Owner.Pc, e.Owner);
+        e = New(); e.LaptopLayout = null; e.MouseMove(-1, 540);
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void Key_held_while_crossing_is_released_on_the_pc_only()
+    {
+        var e = New();
+        Assert.False(e.Key(Ctrl, true, true).Swallow);
+        var r = e.MouseMove(-1, 540);
+        Assert.Contains(new KeyMsg(Ctrl, true, false), r.InjectOnPc);
+        r = e.Key(Ctrl, true, false);
+        Assert.True(r.Swallow);
+        Assert.Empty(r.ToLaptop);
+    }
+
+    [Fact]
+    public void Auto_repeat_of_a_key_held_while_crossing_stays_off_the_laptop()
+    {
+        var e = New();
+        e.Key(A, false, true);
+        e.MouseMove(-1, 540);
+        var r = e.Key(A, false, true);
+        Assert.True(r.Swallow);
+        Assert.Empty(r.ToLaptop);
+    }
+
+    [Fact]
+    public void Key_held_on_return_is_released_on_the_laptop_only()
+    {
+        var e = Crossed();
+        Assert.Equal(new KeyMsg(A, false, true), Assert.Single(e.Key(A, false, true).ToLaptop));
+        Assert.Contains(new ReleaseAll(), e.ForceReturn().ToLaptop);
+        var r = e.Key(A, false, false);
+        Assert.True(r.Swallow);
+        Assert.Empty(r.ToLaptop);
+        Assert.False(e.Key(A, false, true).Swallow);
+    }
+
+    [Fact]
+    public void Buttons_wheel_and_keys_go_to_the_owner()
+    {
+        var e = Crossed();
+        Assert.Equal(new MouseButtonMsg(MouseButton.Right, true), Assert.Single(e.Button(MouseButton.Right, true).ToLaptop));
+        Assert.Equal(new MouseWheel(-120, false), Assert.Single(e.Wheel(-120, false).ToLaptop));
+        e = New();
+        Assert.False(e.Button(MouseButton.Right, true).Swallow);
+        Assert.False(e.Wheel(-120, false).Swallow);
+    }
+
+    [Fact]
+    public void Ctrl_alt_f12_returns()
+    {
+        var e = Crossed();
+        e.Key(Ctrl, false, true); e.Key(Alt, false, true);
+        var r = e.Key(F12, false, true);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.True(r.Swallow);
+        Assert.DoesNotContain(r.ToLaptop, m => m is KeyMsg);
+        Assert.True(e.Key(F12, false, false).Swallow);
+    }
+
+    [Fact]
+    public void F12_without_modifiers_or_on_the_pc_is_an_ordinary_key()
+    {
+        var e = Crossed();
+        Assert.Equal(new KeyMsg(F12, false, true), Assert.Single(e.Key(F12, false, true).ToLaptop));
+        e = New();
+        e.Key(Ctrl, false, true); e.Key(Alt, false, true);
+        Assert.False(e.Key(F12, false, true).Swallow);
+    }
+
+    [Fact]
+    public void Ctrl_alt_f11_toggles_the_lock_once_per_press()
+    {
+        var e = New();
+        int changes = 0; e.Changed += () => changes++;
+        e.Key(Ctrl, false, true); e.Key(Alt, true, true);
+        Assert.True(e.Key(F11, false, true).Swallow);
+        e.Key(F11, false, true); // auto-repeat
+        Assert.True(e.Locked);
+        Assert.Equal(1, changes);
+        e.Key(F11, false, false);
+        e.MouseMove(-1, 540);
+        Assert.Equal(Owner.Pc, e.Owner);
+        e.Key(F11, false, true);
+        Assert.False(e.Locked);
+    }
+
+    [Fact]
+    public void Locked_on_the_laptop_stays_there()
+    {
+        var e = Crossed();
+        e.Key(Ctrl, false, true); e.Key(Alt, false, true); e.Key(F11, false, true);
+        e.MouseMove(e.Park.X + 5, e.Park.Y);
+        Assert.Equal(Owner.Laptop, e.Owner);
+    }
+
+    [Fact] public void Force_return_on_the_pc_does_nothing() => Assert.Equal(EngineResult.Pass, New().ForceReturn());
+
+    [Fact]
+    public void Force_return_puts_the_cursor_back_at_the_edge()
+    {
+        var r = Crossed().ForceReturn();
+        Assert.Equal(new PointI(0, 540), r.SetPcCursor);
+    }
+}
+
+public class SwitchEngineForgetTests
+{
+    [Fact]
+    public void Missed_key_ups_do_not_leave_the_shortcut_half_pressed()
+    {
+        var e = new SwitchEngine(new([new(0, 0, 1920, 1080)]));
+        e.Key(0x1D, false, true); e.Key(0x38, false, true); // Ctrl+Alt+Del: the ups never arrive
+        e.ForgetHeld();
+        Assert.False(e.Key(0x57, false, true).Swallow);
+        Assert.False(e.Locked);
+    }
+}

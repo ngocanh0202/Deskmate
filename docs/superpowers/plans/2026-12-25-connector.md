@@ -22,7 +22,8 @@
 - No clipboard, file transfer, reverse control, or more than two machines.
 - NAudio.Wasapi stays pinned at 3.4.0. NuGet also lists 22.0.0, an unexplained version jump; do not take it without checking where it came from.
 - Ports: TCP 47800 (control, laptop listens), UDP 47801 (discovery, laptop listens), UDP 47802 (audio, laptop listens). The PC needs no inbound firewall rule.
-- Settings and certificate live in `%LOCALAPPDATA%\Connector`.
+- Settings and certificate live in `%LOCALAPPDATA%\Deskmate`.
+- The user-facing name is **Deskmate**: window titles, tray, notifications, exe name, installer, install folder, firewall rules and README. Where UI text in this plan says `Connector`, write `Deskmate`. Projects and namespaces stay `Connector.*`.
 
 ## Review Focus
 
