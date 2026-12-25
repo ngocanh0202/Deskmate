@@ -96,8 +96,10 @@ public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, Ca
     public static int RunSetup(string name, string zip)
     {
         if (!Elevation.IsElevated || CableDriver.Named(name) is not { } driver) return 1;
-        var work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminFolder + Guid.NewGuid().ToString("N"));
-        try { return RunAsync(Unpack(zip, work, driver), null, CancellationToken.None).GetAwaiter().GetResult() ? 0 : 1; }
+        var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var work = Path.Combine(programs, AdminFolder + Guid.NewGuid().ToString("N"));
+        // Not started in its own folder: what it opens and leaves open would start there too, and keep the folder from being deleted.
+        try { return RunAsync(Unpack(zip, work, driver), null, CancellationToken.None, programs).GetAwaiter().GetResult() ? 0 : 1; }
         catch (Exception e) when (e is DownloadException or IOException or UnauthorizedAccessException or InvalidDataException) { return 1; }
         finally { Delete(work); }
     }
@@ -118,11 +120,11 @@ public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, Ca
         try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    static async Task<bool> RunAsync(string setup, string? arguments, CancellationToken ct)
+    static async Task<bool> RunAsync(string setup, string? arguments, CancellationToken ct, string? startIn = null)
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(setup, arguments ?? "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup)! });
+            using var p = Process.Start(new ProcessStartInfo(setup, arguments ?? "") { UseShellExecute = true, WorkingDirectory = startIn ?? Path.GetDirectoryName(setup)! });
             if (p is not null) await p.WaitForExitAsync(ct).ConfigureAwait(false);
             return true;
         }
