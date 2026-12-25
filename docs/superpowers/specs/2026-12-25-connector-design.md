@@ -207,6 +207,8 @@ Giao thức lên phiên bản 3, nên mọi máy phải cập nhật cùng nhau.
 
 **Micro.** Máy có micro gửi, máy kia phát vào một cáp ảo để phần mềm khác thu lại. Micro chỉ mở sau khi máy kia trả lời là nhận được. Cáp đang là loa mặc định thì không dùng được, vì tiếng của máy đó sẽ lẫn vào micro.
 
+**Tự cài đặt micro (v0.5.3).** Khi micro của máy kia đang vào, cáp ảo là micro mặc định của Windows; dừng thì trả lại như cũ. Micro cũ được ghi xuống đĩa trước khi đổi, để tiến trình canh hoặc lần mở sau trả lại nếu app bị tắt đột ngột. Người dùng tự chọn micro khác trong lúc đó thì giữ lựa chọn của họ. Sau khi cài cáp, loa mặc định cũng được trả về như trước khi cài. Hai cáp cùng bận chỉ vì một cáp dùng cho cuộc gọi thì cuộc gọi chuyển sang chung loa chính. Windows không có cách chính thức để đổi thiết bị mặc định, nên khi không đổi được thì app chỉ tên micro cần chọn.
+
 Cáp thứ hai đã xem xét:
 
 - Hi-Fi Cable: driver cũ, chữ ký không phải của Microsoft; bộ cài bị kẹt khi thử.

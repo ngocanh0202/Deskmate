@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Connector.Core;
+using Connector.Platform.Audio;
 using Connector.Platform.Os;
 using Connector.Platform.Sessions;
 
@@ -41,18 +42,30 @@ public sealed partial class VirtualSpeakerViewModel : ObservableObject
         ? removing ? "Trong cửa sổ VB-CABLE, bấm Remove Driver." : "Trong cửa sổ VB-CABLE, bấm Install Driver."
         : removing ? "Trong cửa sổ Virtual Audio Cable, bấm Yes để gỡ." : "Trong cửa sổ Virtual Audio Cable, bấm Yes, I accept, Install. Khi nó hỏi về thiết bị mặc định, bấm No.";
 
+    /// <summary>The setup, or Windows a little later, may make the new cable the default speaker. Then this machine's sound would go into it.</summary>
+    static async Task PutBackDefaults(DefaultsBefore before)
+    {
+        foreach (int wait in (int[])[0, 2000, 4000, 6000])
+        {
+            await Task.Delay(wait);
+            await Task.Run(before.PutBack);
+        }
+    }
+
     /// <summary>Installs, or removes if it is there, in the maker's window.</summary>
     public async void OpenSetup()
     {
         if (IsBusy) return;
         bool was = Installed;
         IsBusy = true;
+        var before = new DefaultsBefore(new WindowsDefaultDevices());
         Message = was && !First ? Steps(true) : "Đang tải bộ cài…";
         try
         {
             bool allowed = was && !First ? await _speaker.RemoveAsync(CancellationToken.None)
                 : await _speaker.OpenSetupAsync(p => { if (p >= 1) App.OnUi(() => Message = Steps(was)); }, CancellationToken.None);
             Installed = _driver.IsInstalled;
+            if (Installed && !was) _ = PutBackDefaults(before);
             Message = !allowed ? "Windows chưa được cho phép mở bộ cài. Bạn có thể thử lại."
                 : Installed == was ? $"{char.ToUpper(Name[0])}{Name[1..]} {(was ? "vẫn còn trên máy" : "chưa được cài")}."
                 : !First ? (Installed ? "Đã cài cáp ảo thứ hai." : "Đã gỡ cáp ảo thứ hai.")

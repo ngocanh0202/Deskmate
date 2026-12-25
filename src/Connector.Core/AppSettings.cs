@@ -10,6 +10,9 @@ public sealed record PairedMachine(string Name, string CertSha256Hex, string? La
 /// <summary>The mute state to put back if the app stopped while it was holding the speakers silent.</summary>
 public sealed record MuteState(string DeviceId, bool WasMuted);
 
+/// <summary>The default microphone to put back, for one of the uses Windows tells apart, if it is still ours.</summary>
+public sealed record PreviousMicrophone(int Use, string Was, string Ours);
+
 public sealed record AppSettings
 {
     public Role Role { get; init; } = Role.Unset;
@@ -49,4 +52,8 @@ public sealed record AppSettings
     }
     /// <summary>Usually none or one. A device unplugged while muted stays here until it is back.</summary>
     public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];
+    /// <summary>The default microphones to put back when the other machine's microphone stops.</summary>
+    public IReadOnlyList<PreviousMicrophone> PendingMicrophones { get; init; } = [];
+    /// <summary>The user said no to a virtual cable, so it is not offered by itself again.</summary>
+    public bool CableDeclined { get; init; }
 }

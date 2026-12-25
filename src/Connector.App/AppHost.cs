@@ -64,7 +64,7 @@ public sealed class AppHost
     /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
     public event Action? StatusChanged;
 
-    /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced.</summary>
+    /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced or the default microphone is ours.</summary>
     void StartWatchdog()
     {
         if (_watchdog) return;
@@ -145,6 +145,7 @@ public sealed class AppHost
             _clipboard = new(session, new WindowsClipboard(), Pc2);
             MicrophoneOut = new(session);
             MicrophoneIn = new(session, Pc2);
+            MicrophoneIn.Taking += StartWatchdog;
             _tabs = new(session, new BrowserTabs(), Input, Pc2);
             if (Input?.Hook is InputHook hook) hook.VolumeKey = Sender.OnVolumeKey;
         }

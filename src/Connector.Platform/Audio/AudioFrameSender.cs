@@ -26,6 +26,8 @@ public sealed class AudioFrameSender : IDisposable
         _socket.Connect(laptop);
     }
 
+    /// <summary>Of what goes out, after the volume.</summary>
+    public LevelMeter Level { get; } = new();
     public volatile int VolumePercent = 100;
     public volatile bool Muted;
     /// <summary>Something was played on this machine in the last 3 seconds, whatever the volume here.</summary>
@@ -56,6 +58,7 @@ public sealed class AudioFrameSender : IDisposable
         float gain = Muted ? 0 : VolumePercent * VolumePercent / 10_000f;
         if (gain != 1) foreach (ref short s in MemoryMarshal.Cast<byte, short>(_frame.AsSpan())) s = (short)(s * gain);
 
+        Level.Feed(MemoryMarshal.Cast<byte, short>(_frame.AsSpan()));
         _silent = _frame.AsSpan().ContainsAnyExcept((byte)0) ? 0 : _silent + 1;
         if (_silent > SilentFramesBeforePause) return;
         try { _socket.Send(_codec.Seal(_seq++, _frame)); }

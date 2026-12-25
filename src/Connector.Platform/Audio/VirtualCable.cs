@@ -9,7 +9,8 @@ namespace Connector.Platform.Audio;
 /// </summary>
 /// <param name="Speaker">Device id of the end to play on.</param>
 /// <param name="Microphone">The name other programs show for the other end.</param>
-public sealed record VirtualCable(string Speaker, string Microphone)
+/// <param name="MicrophoneId">The device id of that end.</param>
+public sealed record VirtualCable(string Speaker, string Microphone, string MicrophoneId)
 {
     /// <summary>A cable that is free, or null.</summary>
     public static VirtualCable? Find()
@@ -38,7 +39,7 @@ public sealed record VirtualCable(string Speaker, string Microphone)
             // VB-CABLE's second speaker, for 16 channels, leads to the same microphone and cannot be used together with the first.
             var speaker = speakers.FirstOrDefault(s => s.Name.Contains(maker, StringComparison.OrdinalIgnoreCase) && !s.Name.Contains("16", StringComparison.Ordinal));
             var microphone = microphones.FirstOrDefault(m => m.Name.Contains(maker, StringComparison.OrdinalIgnoreCase));
-            if (speaker.Id is not null && microphone.Id is not null) return new(speaker.Id, microphone.Name);
+            if (speaker.Id is not null && microphone.Id is not null) return new(speaker.Id, microphone.Name, microphone.Id);
         }
         return null;
     }

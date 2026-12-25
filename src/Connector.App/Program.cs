@@ -24,7 +24,12 @@ public static class Program
     /// <summary>Started by Windows: stay in the tray.</summary>
     public static bool StartHidden { get; private set; }
 
-    static void RestoreSound() => new PcMuteGuard(new WindowsEndpointMute(), new(new SettingsStore(DataDirectory))).RestorePending();
+    static void RestoreSound()
+    {
+        var settings = new SettingsService(new SettingsStore(DataDirectory));
+        new PcMuteGuard(new WindowsEndpointMute(), settings).RestorePending();
+        new MicrophoneDefaults(new WindowsDefaultDevices(), settings).Release();
+    }
 
     /// <summary>The installer cannot replace files while the sound watchdog or the closing app still uses them.</summary>
     static void WaitForOthers()

@@ -52,6 +52,13 @@ jobs:
             New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow
           } }
           .github/install-vac.ps1
+      - name: Change the default devices and put them back
+        shell: pwsh
+        run: |
+          $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
+          & $t -explicit only -method "*Windows_defaults_can_be_changed_and_put_back" -diagnostics | Tee-Object out.txt
+          if ($LASTEXITCODE) { throw "It failed" }
+          if (-not (Select-String -Path out.txt 'Total: 1,')) { throw "The test did not run" }
       - name: Bring in a microphone
         shell: pwsh
         run: |

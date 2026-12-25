@@ -29,7 +29,7 @@ public sealed class SettingsTests : IDisposable
         Store.Save(s);
         var back = Store.Load();
         Assert.Equal(s.PendingMutes, back.PendingMutes);
-        Assert.Equal(s, back with { PendingMutes = s.PendingMutes });
+        Assert.Equal(s, back with { PendingMutes = s.PendingMutes, PendingMicrophones = s.PendingMicrophones });
         Assert.Equal(["settings.json"], Directory.GetFiles(_dir).Select(Path.GetFileName));
     }
 

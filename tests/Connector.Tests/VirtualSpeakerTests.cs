@@ -145,6 +145,35 @@ public sealed class VirtualSpeakerTests : IDisposable
         Assert.InRange(own, 0, voice / 50);
     }
 
+    /// <summary>With both cables installed: Windows really changes its defaults, and gets its own back.</summary>
+    [Fact(Explicit = true)]
+    public void Windows_defaults_can_be_changed_and_put_back()
+    {
+        var devices = new WindowsDefaultDevices();
+        using var e = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+        string[] Ids(NAudio.CoreAudioApi.DataFlow f) => [.. e.EnumerateAudioEndPoints(f, NAudio.CoreAudioApi.DeviceState.Active).Select(d => d.ID)];
+        string Now() => string.Join(", ", from f in (NAudio.CoreAudioApi.DataFlow[])[NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DataFlow.Capture] from u in FakeDefaults.Uses select devices.Get(f, u));
+        var before = Now();
+
+        var settings = new Platform.Sessions.SettingsService(new Core.SettingsStore(_dir));
+        var guard = new MicrophoneDefaults(devices, settings);
+        foreach (var microphone in Ids(NAudio.CoreAudioApi.DataFlow.Capture)) Assert.True(guard.Engage(microphone));
+        Assert.NotEqual(before, Now());
+        guard.Release();
+        Assert.Equal(before, Now());
+
+        // Both cables taken, one of them for calls only.
+        var main = devices.Get(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia)!;
+        var snapshot = new DefaultsBefore(devices);
+        string Maker(string id) { using var d = e.GetDevice(id); return VirtualSpeaker.Makers.First(m => d.FriendlyName.Contains(m)); }
+        Assert.True(devices.Set(Ids(NAudio.CoreAudioApi.DataFlow.Render).First(i => Maker(i) != Maker(main)), NAudio.CoreAudioApi.Role.Communications));
+        Assert.Null(VirtualCable.Find());
+        Assert.True(DefaultsBefore.JoinSpeakers(devices));
+        Assert.NotNull(VirtualCable.Find());
+        snapshot.PutBack();
+        Assert.Equal(before, Now());
+    }
+
     readonly Tone _voice = new(1000);
     static double Level(short[] s, double hz)
     {

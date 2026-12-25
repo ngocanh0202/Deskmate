@@ -5,9 +5,11 @@
     <TextBlock Text="Micro" Style="{StaticResource CardTitle}"/>
     <ToggleSwitch Header="Cho máy kia dùng micro của máy này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.Share, Mode=TwoWay}"/>
     <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" TextWrapping="Wrap"/>
+    <ProgressBar Value="{x:Bind Vm.SendingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsSending, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của micro máy này"/>
     <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+    <ProgressBar Value="{x:Bind Vm.ReceivingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của micro máy kia"/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsCable, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.NeedsText, Mode=OneWay}"/>
-    <TextBlock Text="Ví dụ: bật ở laptop để nói vào micro của laptop khi gọi Discord trên PC." Style="{StaticResource Hint}"/>
+    <TextBlock Text="Ví dụ: bật ở laptop để nói vào micro của laptop khi gọi Discord trên PC. Khi nói, vạch âm lượng phải nhảy ở cả hai máy." Style="{StaticResource Hint}"/>
     <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowCable, Mode=OneWay}">
       <TextBlock Text="{x:Bind Vm.CableText, Mode=OneWay}" Style="{StaticResource Hint}"/>
       <StackPanel Orientation="Horizontal" Spacing="8">

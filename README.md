@@ -47,8 +47,10 @@ Loa ảo là [VB-CABLE](https://www.vb-cable.com) của VB-Audio, không phải 
 Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord trên PC.
 
 1. Trên laptop, ở mục **Micro**, bật **Cho máy kia dùng micro của máy này**.
-2. Nếu PC cần cáp ảo thì Deskmate trên PC sẽ báo và có nút cài.
-3. Khi PC báo đang nhận micro, trong Discord chọn đúng tên micro mà Deskmate hiện ra. Đừng để “Default”, vì có thể trúng micro khác.
+2. Nếu PC cần cáp ảo thì Deskmate trên PC sẽ hỏi để cài. Chỉ phải cài một lần.
+3. Trong Discord trên PC, để thiết bị đầu vào là **Default**. Deskmate tự đặt micro của laptop làm micro mặc định của Windows, và trả lại như cũ khi bạn tắt hoặc mất kết nối.
+
+Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy.
 
 Micro chỉ mở khi bạn bật mục này và máy kia đã sẵn sàng nhận. Mặc định là tắt.
 

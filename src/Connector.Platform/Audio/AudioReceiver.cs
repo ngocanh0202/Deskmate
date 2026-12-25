@@ -26,6 +26,8 @@ public sealed class AudioReceiver : IDisposable
         if (play) _playing = Task.Run(PlayLoop);
     }
 
+    /// <summary>Of what comes in.</summary>
+    public LevelMeter Level { get; } = new();
     internal JitterBuffer Buffer { get; } = new();
     public bool LowDelay { get => Buffer.LowDelay; set => Buffer.LowDelay = value; }
     /// <summary>About how long sound takes from leaving the other machine to being heard, without the network itself.</summary>
@@ -43,7 +45,10 @@ public sealed class AudioReceiver : IDisposable
             {
                 int n = _udp.Client.ReceiveFrom(packet, ref sender);
                 if (((IPEndPoint)sender).Address.Equals(from) && codec.TryOpen(packet.AsSpan(0, n), pcm, out uint seq))
+                {
                     Buffer.Push(seq, MemoryMarshal.Cast<byte, short>(pcm.AsSpan()));
+                    Level.Feed(MemoryMarshal.Cast<byte, short>(pcm.AsSpan()));
+                }
             }
             catch (SocketException) { } // too large, or closing
             catch (ObjectDisposedException) { return; }

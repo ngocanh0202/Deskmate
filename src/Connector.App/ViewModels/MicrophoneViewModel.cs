@@ -9,7 +9,9 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     readonly MicrophoneSender? _out = App.Host.MicrophoneOut;
     readonly MicrophoneReceiver? _in = App.Host.MicrophoneIn;
     readonly Timer _timer; // the free cable can change without an event
+    readonly Timer _levels;
     volatile string? _incoming;
+    volatile bool _isDefault;
     bool _disposed;
 
     public MicrophoneViewModel()
@@ -19,6 +21,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
         App.Host.Settings.Changed += Refresh;
         First.PropertyChanged += OnCable; Second.PropertyChanged += OnCable;
         _timer = new(_ => Look(), null, 0, 3000);
+        _levels = new(_ => Measure(), null, 100, 100);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -27,10 +30,29 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     void Look()
     {
         var (name, needs) = (_in?.Microphone, _in?.NeedsCable == true);
-        if (name == _incoming && needs == NeedsCable) return;
-        (_incoming, NeedsCable) = (name, needs);
+        bool isDefault = _in?.IsDefault == true;
+        if (name == _incoming && needs == NeedsCable && isDefault == _isDefault) return;
+        (_incoming, NeedsCable, _isDefault) = (name, needs, isDefault);
         Refresh();
     }
+
+    void Measure()
+    {
+        if (!IsSending && !IsReceiving) return;
+        // Falls slowly, so that the bar can be followed.
+        var (sending, receiving) = (Math.Max(_out?.Level ?? 0, SendingLevel - 8), Math.Max(_in?.Level ?? 0, ReceivingLevel - 8));
+        App.OnUi(() =>
+        {
+            if (_disposed) return;
+            (SendingLevel, ReceivingLevel) = (sending, receiving);
+            PropertyChanged?.Invoke(this, new(nameof(SendingLevel)));
+            PropertyChanged?.Invoke(this, new(nameof(ReceivingLevel)));
+        });
+    }
+    /// <summary>0 to 100.</summary>
+    public double SendingLevel { get; private set; }
+    public double ReceivingLevel { get; private set; }
+    public bool IsSending => _out?.State == MicrophoneState.On;
 
     static VirtualSpeakerViewModel First => App.Host.VirtualSpeaker;
     static VirtualSpeakerViewModel Second => App.Host.SecondCable;
@@ -51,12 +73,16 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     public bool HasSendingText => SendingText.Length > 0;
 
     public bool IsReceiving => _incoming is not null;
-    public string ReceivingText => $"Đang nhận micro của máy kia. Trong Discord hay phần mềm gọi khác, hãy chọn micro tên là “{_incoming}”.";
+    public string ReceivingText => "Đang nhận micro của máy kia. " + (_isDefault
+        ? "Deskmate đã đặt nó làm micro mặc định của Windows. Trong Discord hay phần mềm gọi khác, hãy để thiết bị đầu vào là Default."
+        : $"Trong Discord hay phần mềm gọi khác, hãy chọn micro tên là “{_incoming}”.");
 
     public bool NeedsCable { get; private set; }
-    public string NeedsText => Second.Installed ? "Cáp ảo thứ hai đã cài nhưng chưa dùng được. Hãy khởi động lại máy này."
+    public string NeedsText => Second.Installed ? "Cáp ảo thứ hai đã cài nhưng chưa dùng được. Hãy khởi động lại máy này. Nếu vẫn vậy, mở Cài đặt Windows, mục Âm thanh, và chọn lại loa bạn vẫn dùng."
         : First.Installed ? "Máy kia muốn cho máy này dùng micro. Loa ảo VB-CABLE ở đây đang bận phát tiếng của máy này, nên cần thêm một cáp ảo nữa, nếu không bạn bè sẽ nghe lẫn tiếng của máy này."
         : "Máy kia muốn cho máy này dùng micro. Máy này cần loa ảo VB-CABLE để các phần mềm khác nhận được micro đó.";
+    /// <summary>The other machine's microphone waits only for a cable that can be installed here, and the user has not said no.</summary>
+    public bool ShouldOffer => NeedsCable && !Cable.Installed && Cable.CanStart && !App.Host.Settings.Current.CableDeclined;
     public bool ShowCable => (NeedsCable && !Cable.Installed) || Second.Installed || Cable.HasMessage;
     public string CableText => IsSecond ? "Cáp ảo thứ hai là Virtual Audio Cable Lite của Eugene Muzychenko, miễn phí khi dùng ở nhà." : "VB-CABLE là của hãng VB-Audio, miễn phí cho cá nhân.";
     public Uri CableSite => new(IsSecond ? "https://vac.muzychenko.net/en/" : "https://vb-audio.com/Cable/");
@@ -65,6 +91,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
     {
         _disposed = true;
         _timer.Dispose();
+        _levels.Dispose();
         if (_out is not null) _out.Changed -= Refresh;
         if (_in is not null) _in.Changed -= Look;
         App.Host.Settings.Changed -= Refresh;

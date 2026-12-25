@@ -27,7 +27,7 @@ public sealed class MicrophoneSender : IDisposable
     volatile bool _stop, _linkChanged;
     /// <summary>The other machine's last answer. Null until it comes.</summary>
     volatile object? _answer;
-    AudioFrameSender? _sender;
+    volatile AudioFrameSender? _sender;
     IPAddress? _address;
     string? _device;
     long _askedAt;
@@ -46,6 +46,8 @@ public sealed class MicrophoneSender : IDisposable
     /// <summary>After a refusal: how long until asking again, because a virtual cable may have been installed.</summary>
     internal TimeSpan AskAgain { get; init; } = TimeSpan.FromSeconds(5);
     public MicrophoneState State { get; private set; }
+    /// <summary>How loud the microphone was since the last look, 0 to 100.</summary>
+    public double Level => State == MicrophoneState.On ? _sender?.Level.Take() ?? 0 : 0;
     public event Action? Changed;
 
     void Got(ControlMessage m) { if (m is MicrophoneReady r) { _answer = r.Ok; Wake(); } }
