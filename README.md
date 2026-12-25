@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.png" width="128" alt="Biểu tượng Deskmate: laptop đứng cạnh màn hình PC"></p>
+
 # Deskmate
 
 Dùng chung chuột và bàn phím của PC cho chiếc laptop đặt bên cạnh. Rê chuột qua mép màn hình là sang laptop, rê ngược lại là về PC. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
