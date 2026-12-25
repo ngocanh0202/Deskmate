@@ -14,7 +14,7 @@ public sealed partial class ElevationWindow : Window
         var presenter = OverlappedPresenter.CreateForDialog();
         presenter.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(presenter);
-        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        Theme.Follow(this);
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         var size = new SizeInt32((int)(420 * scale), (int)(220 * scale));
         var area = DisplayArea.Primary.WorkArea;

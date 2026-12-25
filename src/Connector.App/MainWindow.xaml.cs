@@ -17,9 +17,7 @@ public sealed partial class MainWindow : Window
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         int workHeight = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea.Height;
         AppWindow.Resize(new SizeInt32((int)(520 * scale), Math.Min((int)(860 * scale), workHeight - 40)));
-#if DEBUG
-        if (Environment.GetCommandLineArgs().Contains("--light")) ((FrameworkElement)Content).RequestedTheme = ElementTheme.Light;
-#endif
+        Theme.Follow(this);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Deskmate.ico"));
         AppWindow.Closing += (window, e) => { e.Cancel = true; window.Hide(); }; // it stays in the tray
         App.Host.RouteChanged += () => App.OnUi(Navigate);

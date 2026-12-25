@@ -57,6 +57,11 @@
       <views:UpdateCard/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Khác" Style="{StaticResource CardTitle}"/>
+        <RadioButtons Header="Giao diện" MaxColumns="3" SelectedIndex="{x:Bind Vm.ThemeIndex, Mode=TwoWay}">
+          <x:String>Theo Windows</x:String>
+          <x:String>Sáng</x:String>
+          <x:String>Tối</x:String>
+        </RadioButtons>
         <ToggleSwitch Header="Khởi động cùng Windows" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.StartWithWindows, Mode=TwoWay}"/>
         <ToggleSwitch Header="Chạy với quyền admin" OnContent="Bật" OffContent="Tắt" Visibility="{x:Bind Vm.CanRunElevated}" IsOn="{x:Bind Vm.RunElevated, Mode=TwoWay}"/>
         <TextBlock Text="Cần khi bạn muốn dùng chuột và bàn phím chung với cửa sổ quyền admin, như Task Manager." Visibility="{x:Bind Vm.CanRunElevated}" Style="{StaticResource Hint}"/>

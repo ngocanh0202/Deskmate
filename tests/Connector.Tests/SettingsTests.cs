@@ -14,6 +14,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(Role.Unset, s.Role);
         Assert.Equal(Side.Left, s.LaptopSide);
         Assert.Equal(AudioTarget.Pc, s.AudioTarget);
+        Assert.Equal(AppTheme.Windows, s.Theme);
         Assert.Equal(100, s.LaptopVolume);
         Assert.True(s.InputEnabled && s.AllowControl && s.AskElevation);
         Assert.False(s.StartWithWindows || s.RunElevated);
@@ -23,7 +24,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Saved_settings_come_back_and_no_temp_file_is_left()
     {
-        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), PendingMutes = [new("dev", true)] };
+        var s = new AppSettings { Role = Role.Laptop, LaptopSide = Side.Right, Theme = AppTheme.Dark, Peer = new("Máy Ánh", "AB12", "192.168.1.5"), PendingMutes = [new("dev", true)] };
         Store.Save(new AppSettings());
         Store.Save(s);
         var back = Store.Load();
