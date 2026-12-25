@@ -134,8 +134,10 @@ public sealed class ClipboardSharingTests : SessionTestBase
         _laptop.Start(); _pc.Start(); await Until(() => BothConnected);
         var rng = new Random(1);
         _pc.SendBulk(ClipboardPacking.Pack(new(ClipboardKind.Image, ClipboardPackingTests.Dib(1500, 1000, _ => (byte)rng.Next(256))))!);
+        await Until(() => { lock (order) return order.Any(m => m is ClipboardStart); });
         await Until(() => { lock (order) return order.OfType<ClipboardPart>().Sum(p => p.Data.Length) >= order.OfType<ClipboardStart>().Single().Length; });
-        lock (order) Assert.InRange(order.FindIndex(m => m is KeyMsg), 0, int.MaxValue);
+        await Until(() => { lock (order) return order.Any(m => m is KeyMsg); });
+        lock (order) TestContext.Current.SendDiagnosticMessage($"Key {order.FindIndex(m => m is KeyMsg)} of {order.Count}, first {string.Join(",", order.Take(6).Select(m => m.GetType().Name))}");
         lock (order) Assert.True(order.FindIndex(m => m is KeyMsg) < order.Count - 50, "The key waited for the picture.");
     }
 }
