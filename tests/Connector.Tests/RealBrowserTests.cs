@@ -128,11 +128,21 @@ public sealed class RealBrowserTests : SessionTestBase
         var look = new BrowserTabs();
         try
         {
-            await Until(() => Windows(browser).SelectMany(w => look.Parts(w).Tabs).Any(t => t.CachedName.StartsWith("Trang p")), TimeSpan.FromSeconds(20));
-            await Task.Delay(1000, Ct);
-            var w = Windows(browser).First(w => look.Parts(w).Tabs.Any(t => t.CachedName.StartsWith("Trang p")));
-            var r = look.Parts(w).Tabs.First(t => t.CachedName.StartsWith("Trang p")).CurrentBoundingRectangle;
+            await Task.Delay(5000, Ct); // it may not answer while it starts
+            nint w = 0; Interop.UIAutomationClient.tagRECT r = default;
+            await Until(() =>
+            {
+                try
+                {
+                    foreach (var each in Windows(browser))
+                        if (look.Parts(each).Tabs.FirstOrDefault(t => t.CachedName.StartsWith("Trang p")) is { } tab) { (w, r) = (each, tab.CurrentBoundingRectangle); return true; }
+                }
+                catch (System.Runtime.InteropServices.COMException) { }
+                return false;
+            }, TimeSpan.FromSeconds(30));
             Say($"{browser} private: [{BrowserTabs.Title(w)}] [{look.Automation().ElementFromHandle(w).CurrentName}]");
+            await Until(() => { try { return look.Parts(w).Pages.Any(d => (d.GetCurrentPattern(10002) as Interop.UIAutomationClient.IUIAutomationValuePattern)?.CurrentValue?.EndsWith("p.html") == true); } catch (System.Runtime.InteropServices.COMException) { return false; } });
+            Assert.True(BrowserTabs.IsPrivate(BrowserTabs.Title(w)) || BrowserTabs.IsPrivate(look.Automation().ElementFromHandle(w).CurrentName));
             Assert.Null(look.At(new(r.left + (r.right - r.left) / 3, (r.top + r.bottom) / 2), look.Front, () => true));
         }
         finally { foreach (var p in Process.GetProcessesByName(browser)) try { p.Kill(); } catch (Exception) { } }
