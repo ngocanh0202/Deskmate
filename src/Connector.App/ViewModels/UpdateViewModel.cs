@@ -52,7 +52,12 @@ public sealed partial class UpdateViewModel : ObservableObject
             if (_found is not null) Message = $"Có bản mới {_found.Version}. Hãy cập nhật trên cả hai máy.";
             else if (!quiet) Message = "Bạn đang dùng bản mới nhất.";
         }
-        catch (DownloadException) { if (!quiet) Message = "Chưa kiểm tra được. Hãy xem lại kết nối Internet rồi thử lại."; }
+        catch (DownloadException e)
+        {
+            if (!quiet) Message = e.RetryAt is { } at
+                ? $"GitHub đang giới hạn số lần kiểm tra từ mạng này. Hãy thử lại sau {at.ToLocalTime():HH:mm}, hoặc tải ở trang tải về."
+                : $"Chưa hỏi được GitHub (lỗi: {e.Reason}). Hãy thử lại, hoặc tải ở trang tải về.";
+        }
         finally { IsBusy = false; }
     }
 
@@ -69,7 +74,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             await Task.Run(() => Updater.Install(file, info));
             Message = "Chưa cập nhật vì Windows chưa được cho phép cài. Bạn có thể thử lại.";
         }
-        catch (DownloadException) { Message = "Tải bản mới không thành công. Bạn thử lại nhé."; }
+        catch (DownloadException e) { Message = $"Tải bản mới không thành công (lỗi: {e.Reason}). Hãy thử lại, hoặc tải ở trang tải về."; }
         finally { IsBusy = false; }
     }
 }

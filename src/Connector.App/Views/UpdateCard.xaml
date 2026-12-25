@@ -9,6 +9,7 @@
     <StackPanel Orientation="Horizontal" Spacing="8">
       <Button Content="Cập nhật ngay" Style="{StaticResource AccentButtonStyle}" Visibility="{x:Bind Vm.HasUpdate, Mode=OneWay}" IsEnabled="{x:Bind Vm.CanInstall, Mode=OneWay}" Click="{x:Bind Vm.Install}"/>
       <Button Content="Kiểm tra bản mới" IsEnabled="{x:Bind Vm.CanCheck, Mode=OneWay}" Click="{x:Bind Vm.CheckNow}"/>
+      <HyperlinkButton Content="Trang tải về" NavigateUri="https://github.com/ngocanh0202/Deskmate/releases/latest"/>
     </StackPanel>
     <ToggleSwitch Header="Tự kiểm tra mỗi ngày" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.Automatic, Mode=TwoWay}"/>
   </StackPanel>

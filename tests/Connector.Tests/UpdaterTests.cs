@@ -19,7 +19,7 @@ public sealed class UpdaterTests : IDisposable
     static string Json(string tag = "v1.2.0", string url = Good, string? digest = null, string name = "Deskmate-Setup.exe") =>
         $$"""{"tag_name":"{{tag}}","assets":[{"name":"{{name}}","browser_download_url":"{{url}}","digest":"{{digest ?? "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Setup))}}"}]}""";
     Updater New(string json, string current = "1.1.9", HttpStatusCode status = HttpStatusCode.OK) => new(
-        new FakeGitHub(u => u.Host == "api.github.com" ? new(status) { Content = new StringContent(json) } : new(HttpStatusCode.OK) { Content = new ByteArrayContent(Setup) }),
+        new FakeGitHub(u => u.Host == "api.github.com" ? new(status) { Content = new StringContent(json) } : u.AbsolutePath.EndsWith(".json") ? new(HttpStatusCode.NotFound) : new(HttpStatusCode.OK) { Content = new ByteArrayContent(Setup) }),
         Version.Parse(current), _dir);
 
     [Theory, InlineData("1.1.9", true), InlineData("1.2.0", false), InlineData("1.10.0", false), InlineData("0.9.0", true)]
@@ -34,6 +34,35 @@ public sealed class UpdaterTests : IDisposable
     [Theory, InlineData(HttpStatusCode.Forbidden, "{}"), InlineData(HttpStatusCode.OK, "not json"), InlineData(HttpStatusCode.OK, "[]")]
     public async Task Trouble_is_one_kind_of_error(HttpStatusCode status, string body) =>
         await Assert.ThrowsAsync<DownloadException>(() => New(body, status: status).CheckAsync(Ct));
+
+    static HttpResponseMessage Text(HttpStatusCode status, string body) => new(status) { Content = new StringContent(body) };
+    static readonly string Sha = Convert.ToHexStringLower(SHA256.HashData(Setup));
+    Updater WithFile(Func<HttpResponseMessage> file, Func<HttpResponseMessage> api) => new(
+        new FakeGitHub(u => u.Host == "api.github.com" ? api() : u.AbsolutePath.EndsWith("/latest/download/latest.json") ? file() : new(HttpStatusCode.NotFound)), new(1, 1, 9), _dir);
+
+    [Fact]
+    public async Task The_release_file_is_enough_without_the_limited_api()
+    {
+        var u = WithFile(() => Text(HttpStatusCode.OK, $$"""{"version":"1.2.0","sha256":"{{Sha}}"}"""), () => throw new InvalidOperationException("not needed"));
+        Assert.Equal(new UpdateInfo(new(1, 2, 0), Good, Sha), await u.CheckAsync(Ct));
+    }
+
+    [Theory, InlineData("{}"), InlineData("not json"), InlineData("{\"version\":\"1.2.0\",\"sha256\":\"12\"}")]
+    public async Task A_bad_release_file_falls_back_to_the_api(string body) =>
+        Assert.Equal(new(1, 2, 0), (await WithFile(() => Text(HttpStatusCode.OK, body), () => Text(HttpStatusCode.OK, Json())).CheckAsync(Ct))!.Version);
+
+    [Fact]
+    public async Task A_used_up_limit_says_when_to_try_again()
+    {
+        var at = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var u = WithFile(() => throw new HttpRequestException("down"), () =>
+        {
+            var r = Text(HttpStatusCode.Forbidden, "{}");
+            r.Headers.Add("X-RateLimit-Remaining", "0"); r.Headers.Add("X-RateLimit-Reset", "1800000000");
+            return r;
+        });
+        Assert.Equal(at, (await Assert.ThrowsAsync<DownloadException>(() => u.CheckAsync(Ct))).RetryAt);
+    }
 
     [Fact]
     public async Task Downloads_the_exact_file_and_reports_progress()

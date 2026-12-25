@@ -93,6 +93,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: Deskmate-Setup
-      - run: gh release create "$GITHUB_REF_NAME" Deskmate-Setup.exe --repo "$GITHUB_REPOSITORY" --title "Deskmate $GITHUB_REF_NAME" --generate-notes
+      # Read by src/Connector.Platform/Os/Updater.cs, so checking for updates does not use GitHub's limited API.
+      - run: printf '{"version":"%s","sha256":"%s"}\n' "${GITHUB_REF_NAME#v}" "$(sha256sum Deskmate-Setup.exe | cut -d' ' -f1)" | tee latest.json
+      - run: gh release create "$GITHUB_REF_NAME" Deskmate-Setup.exe latest.json --repo "$GITHUB_REPOSITORY" --title "Deskmate $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

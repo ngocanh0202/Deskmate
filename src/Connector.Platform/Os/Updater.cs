@@ -10,7 +10,8 @@ public sealed record UpdateInfo(Version Version, string Url, string Sha256);
 /// <summary>Finds and downloads newer releases from the project's GitHub page. It sends nothing about the user.</summary>
 public sealed class Updater(HttpMessageHandler http, Version current, string directory)
 {
-    const string Latest = "https://api.github.com/repos/ngocanh0202/Deskmate/releases/latest";
+    const string LatestFile = "https://github.com/ngocanh0202/Deskmate/releases/latest/download/latest.json"; // written by build.yml
+    const string LatestApi = "https://api.github.com/repos/ngocanh0202/Deskmate/releases/latest";
     const string Downloads = "https://github.com/ngocanh0202/Deskmate/releases/download/";
     const string SetupName = "Deskmate-Setup.exe";
 
@@ -24,14 +25,30 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
     /// <exception cref="DownloadException"/>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct)
     {
+        // The plain file has no limit. The API answers only 60 questions an hour from one network.
+        try { return await FromFile(ct).ConfigureAwait(false); }
+        catch (Exception e) when (IsTrouble(e, ct)) { }
+        try { return await FromApi(ct).ConfigureAwait(false); }
+        catch (Exception e) when (IsTrouble(e, ct)) { throw new DownloadException("Could not check for updates.", e); }
+    }
+
+    static bool IsTrouble(Exception e, CancellationToken ct) =>
+        e is HttpRequestException or IOException or JsonException or InvalidOperationException or KeyNotFoundException
+        || (e is OperationCanceledException && !ct.IsCancellationRequested);
+
+    async Task<UpdateInfo?> FromFile(CancellationToken ct)
+    {
+        using var json = await Read(LatestFile, ct).ConfigureAwait(false);
+        var sha = json.RootElement.GetProperty("sha256").GetString();
+        if (!Version.TryParse(json.RootElement.GetProperty("version").GetString(), out var version) || sha?.Length != 64) throw new JsonException("Not a release file.");
+        return version <= current ? null : new(version, $"{Downloads}v{version}/{SetupName}", sha);
+    }
+
+    async Task<UpdateInfo?> FromApi(CancellationToken ct)
+    {
         try
         {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(TimeSpan.FromSeconds(20));
-            using var r = await _client.GetAsync(Latest, limit.Token).ConfigureAwait(false);
-            if (r.StatusCode == HttpStatusCode.NotFound) return null; // no release yet
-            r.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await r.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
+            using var json = await Read(LatestApi, ct).ConfigureAwait(false);
             var root = json.RootElement;
             if (!Version.TryParse(root.GetProperty("tag_name").GetString()?.TrimStart('v'), out var version) || version <= current) return null;
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
@@ -44,11 +61,20 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
             }
             return null;
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException
-            || (e is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            throw new DownloadException("Could not check for updates.", e);
-        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { return null; } // no release yet
+    }
+
+    async Task<JsonDocument> Read(string url, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        using var r = await _client.GetAsync(url, limit.Token).ConfigureAwait(false);
+        if (r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
+            && r.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.First() == "0"
+            && r.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.First(), out var at))
+            throw new DownloadException("GitHub's limit is used up.") { RetryAt = DateTimeOffset.FromUnixTimeSeconds(at) };
+        r.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await r.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
     }
 
     /// <param name="progress">Given 0 to 1, on a background thread.</param>
