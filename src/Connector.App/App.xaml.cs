@@ -13,7 +13,19 @@ public partial class App : Application
 
     public static AppHost Host { get; private set; } = null!;
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+        UnhandledException += (_, e) => LogCrash(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
+    }
+
+    /// <summary>Keeps the last crash in crash.txt, which never contains input or keys.</summary>
+    static void LogCrash(Exception? e)
+    {
+        try { File.WriteAllText(Path.Combine(Program.DataDirectory, "crash.txt"), $"{DateTime.Now:s} {typeof(App).Assembly.GetName().Version}\n{e}"); }
+        catch (IOException) { }
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

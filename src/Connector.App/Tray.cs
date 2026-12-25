@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using Connector.Core;
 using Connector.Platform.Sessions;
@@ -11,6 +13,7 @@ namespace Connector.App;
 public sealed class Tray : IDisposable
 {
     readonly TaskbarIcon _icon;
+    bool _disposed;
     readonly MenuFlyoutItem _status = new() { IsEnabled = false };
     readonly ToggleMenuFlyoutItem _lock = new() { Text = "Khóa chuyển máy" };
 
@@ -31,8 +34,27 @@ public sealed class Tray : IDisposable
             LeftClickCommand = new RelayCommand(App.ShowMainWindow),
             NoLeftClickDelay = true,
         };
-        _icon.ForceCreate(enablesEfficiencyMode: false);
         Refresh();
+        _ = Show();
+    }
+
+    /// <summary>Windows refuses the icon while the taskbar is still starting, or while a crashed copy's icon lingers.</summary>
+    async Task Show()
+    {
+        // A steady id lets Windows remember where the user put the icon.
+        var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(Environment.ProcessPath + "|" + Program.DataDirectory)));
+        while (!_disposed)
+        {
+            try
+            {
+                _icon.Id = id;
+                _icon.ForceCreate(enablesEfficiencyMode: false);
+                return;
+            }
+            catch (InvalidOperationException) { }
+            id = Guid.NewGuid();
+            await Task.Delay(2000);
+        }
     }
 
     /// <summary>UI thread only.</summary>
@@ -46,5 +68,5 @@ public sealed class Tray : IDisposable
         _icon.ToolTipText = "Deskmate: " + _status.Text;
     }
 
-    public void Dispose() => _icon.Dispose();
+    public void Dispose() { _disposed = true; _icon.Dispose(); }
 }

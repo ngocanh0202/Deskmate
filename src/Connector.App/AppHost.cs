@@ -57,7 +57,7 @@ public sealed class AppHost
         if (_watchdog) return;
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--watchdog", Environment.ProcessId.ToString(), .. Program.ProfileArgs]) { UseShellExecute = false });
+            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, (string[])["--watchdog", Environment.ProcessId.ToString(), .. Program.ProfileArgs]) { UseShellExecute = false });
             _watchdog = true;
         }
         catch (Win32Exception) { } // the state is also on disk for the next start
