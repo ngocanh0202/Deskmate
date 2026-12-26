@@ -16,6 +16,8 @@ public interface IInputHook : IDisposable
     Action<int, int>? LeftDown { get; set; }
     /// <summary>A drag of a tab left this machine, for the second machine when true. Called on the hook thread.</summary>
     Action<bool>? TabCarried { get; set; }
+    /// <summary>Gets each key before the engine does. Use it and set it only inside <see cref="Invoke"/>.</summary>
+    RemoteKeys? Remote { get; set; }
 }
 
 /// <summary>
@@ -47,6 +49,7 @@ public sealed unsafe class InputHook : IInputHook
 
     public Action<int, int>? LeftDown { get; set; }
     public Action<bool>? TabCarried { get; set; }
+    public RemoteKeys? Remote { get; set; }
 
     /// <param name="toLaptop">Sends a message, to the second machine when true.</param>
     /// <exception cref="Win32Exception">Windows refused the hooks.</exception>
@@ -187,16 +190,18 @@ public sealed unsafe class InputHook : IInputHook
         return Swallowed(r.Swallow);
     }
 
-    bool Keyboard(in KBDLLHOOKSTRUCT e)
+    internal bool Keyboard(in KBDLLHOOKSTRUCT e)
     {
         if (e.Extra == unchecked((nuint)Own)) return false;
         if ((e.Flags & LLKHF_INJECTED) != 0 && !AcceptInjected) return false;
         if (e.Vk is >= 0xAD and <= 0xAF && VolumeKey is { } volume)
             return (e.Flags & LLKHF_UP) != 0 ? false : volume((ushort)e.Vk);
         if (e.Scan == 0) return false; // some media keys have no physical code to send
-        if (e.Scan > 0xFF) return _engine.Owner == Owner.Laptop; // the extra Ctrl that AltGr makes; the laptop makes its own
+        if (e.Scan > 0xFF) return _engine.Owner == Owner.Laptop || Remote?.Active == true; // the extra Ctrl that AltGr makes; the laptop makes its own
         const uint rightShift = 0x36; // reported as extended here, but it is not
-        var r = _engine.Key((ushort)e.Scan, (e.Flags & LLKHF_EXTENDED) != 0 && e.Scan != rightShift, (e.Flags & LLKHF_UP) == 0);
+        var k = new KeyMsg((ushort)e.Scan, (e.Flags & LLKHF_EXTENDED) != 0 && e.Scan != rightShift, (e.Flags & LLKHF_UP) == 0);
+        if (Remote?.Key(k) == true) return true;
+        var r = _engine.Key(k.Scan, k.Extended, k.Down);
         Apply(r);
         return Swallowed(r.Swallow);
     }

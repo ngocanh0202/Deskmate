@@ -89,6 +89,25 @@ public class HarmlessHookTests
         Assert.Equal([new MouseWheel(-120, false)], sent);
     }
 
+    [Fact]
+    public void Keys_go_to_a_remote_window_while_it_is_used()
+    {
+        var sent = new List<InputMessage>();
+        var engine = new SwitchEngine(new([new(0, 0, 1920, 1080)]));
+        using var hook = new InputHook(engine, (_, _) => { });
+        hook.Invoke(() =>
+        {
+            KBDLLHOOKSTRUCT tab = new() { Vk = 9, Scan = 15 }, altGr = new() { Vk = 0xA2, Scan = 0x21D };
+            Assert.False(hook.Keyboard(tab));
+            var keys = hook.Remote = new RemoteKeys(sent.Add); keys.Active = true;
+            Assert.True(hook.Keyboard(tab)); Assert.True(hook.Keyboard(tab with { Flags = 0x80 }));
+            Assert.True(hook.Keyboard(altGr)); // the other machine makes its own
+            keys.Active = false;
+            Assert.False(hook.Keyboard(altGr)); Assert.False(hook.Keyboard(tab)); Assert.False(hook.Keyboard(tab with { Flags = 0x80 }));
+        });
+        Assert.Equal([new KeyMsg(15, false, true), new KeyMsg(15, false, false), new ReleaseAll()], sent);
+    }
+
     [Fact(Explicit = true)] // needs a normal, unlocked desktop
     public void A_nudge_resets_the_idle_time()
     {

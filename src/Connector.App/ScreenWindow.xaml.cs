@@ -29,7 +29,7 @@ public sealed partial class ScreenWindow : Window
     /// <summary>Shows the pictures that arrive there from now on.</summary>
     public void Show(SwapChainTarget target)
     {
-        if (!target.Use(SetSwapChain)) return; // over already; what follows is on its way
+        if (!target.Use(Panel.SetSwapChain)) return; // over already; what follows is on its way
         _target = target;
         Fit();
         Activate();
@@ -42,19 +42,11 @@ public sealed partial class ScreenWindow : Window
     public void Finish()
     {
         _done = true;
-        SetSwapChain(0);
+        Panel.SetSwapChain(0);
         Close();
     }
 
-    /// <summary>As large as fits, the rest stays black. The same size as the screen is shown pixel for pixel.</summary>
-    void Fit()
-    {
-        if (_target is not { } t || Root.ActualWidth == 0) return;
-        double scale = Math.Min(Root.ActualWidth / t.Width, Root.ActualHeight / t.Height), pixel = 1 / Root.XamlRoot.RasterizationScale;
-        if (Math.Abs(scale / pixel - 1) < 0.002) scale = pixel;
-        (Panel.Width, Panel.Height) = (t.Width * scale, t.Height * scale);
-        t.SetScale((float)scale);
-    }
+    void Fit() { if (_target is { } t) Panel.Fit(Root, t); }
     void OnSize(object s, SizeChangedEventArgs e) => Fit();
     void OnScale(SwapChainPanel s, object e) => Fit();
 
@@ -71,14 +63,6 @@ public sealed partial class ScreenWindow : Window
 
     void OnEscape(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Close(); }
     void OnLeave(object s, RoutedEventArgs e) => Close();
-
-    unsafe void SetSwapChain(nint chain)
-    {
-        var id = new Guid("63aad0b8-7c24-40ff-85a8-640d944cc325"); // ISwapChainPanelNative
-        Marshal.ThrowExceptionForHR(Marshal.QueryInterface(((WinRT.IWinRTObject)Panel).NativeObject.ThisPtr, in id, out var native));
-        try { ((delegate* unmanaged[Stdcall]<nint, nint, int>)(*(nint**)native)[3])(native, chain); }
-        finally { Marshal.Release(native); }
-    }
 
     [LibraryImport("user32.dll")] private static partial int SetWindowPos(nint window, nint after, int x, int y, int w, int h, uint flags);
 }

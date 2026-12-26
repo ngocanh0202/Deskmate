@@ -51,6 +51,20 @@ public sealed class PcInput : IDisposable
         set { if (_firstIsScreen == value) return; _firstIsScreen = value; Update(); }
     }
 
+    bool _remote;
+    /// <summary>A window that shows another machine is being used, or not any more: then keys go there, and the cursor does not leave this machine.</summary>
+    public void UseRemote(RemoteKeys keys, bool active)
+    {
+        Hook.Invoke(() =>
+        {
+            if (Hook.Remote is { } other && other != keys) other.Active = false;
+            Hook.Remote = keys;
+            keys.Active = active;
+        });
+        _remote = active;
+        Update();
+    }
+
     public IInputHook Hook { get; }
     public Owner Owner => _engine.Owner;
     public bool Locked => _engine.Locked;
@@ -69,7 +83,7 @@ public sealed class PcInput : IDisposable
     {
         var s = _session.Settings.Current;
         var laptop = _session.State == LinkState.Connected && !_firstIsScreen ? _session.LaptopLayout : null;
-        bool share = s.InputEnabled && !_adminWindow, enabled = share && _session.LaptopAllowsControl;
+        bool share = s.InputEnabled && !_adminWindow && !_remote, enabled = share && _session.LaptopAllowsControl;
         var second = share && _second is { State: LinkState.Connected, LaptopAllowsControl: true } ? _second.LaptopLayout : null;
         bool lost = _engine.OnSecond ? second is null : laptop is null || !enabled;
         if (lost || s.LaptopSide != _engine.LaptopSide) Hook.Apply(_engine.ForceReturn());

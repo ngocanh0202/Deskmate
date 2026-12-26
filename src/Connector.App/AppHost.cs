@@ -8,6 +8,7 @@ using Connector.Platform.Clipboard;
 using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Os;
+using Connector.Platform.Remote;
 using Connector.Platform.Screen;
 using Connector.Platform.Sessions;
 using Connector.Platform.Tabs;
@@ -18,10 +19,12 @@ namespace Connector.App;
 public sealed class AppHost
 {
     readonly X509Certificate2 _cert;
+    readonly string _directory;
     readonly AdminWindowWatcher _admin = new();
 
     public AppHost(string directory)
     {
+        _directory = directory;
         _cert = MachineCertificate.LoadOrCreate(directory);
         Settings = new(new SettingsStore(directory));
         Prompt = new(Settings);
@@ -59,6 +62,13 @@ public sealed class AppHost
     public ScreenReceiver? ScreenIn { get; private set; }
     /// <summary>There is another picture to show in the whole screen, or none. Raised on any thread.</summary>
     public event Action? PictureChanged;
+    /// <summary>On the laptop: letting the PC see and control this machine.</summary>
+    public RemoteHost? RemoteIn { get; private set; }
+    public RemoteTunnel? Tunnel { get; private set; }
+    /// <summary>Somebody at the PC began or stopped controlling this machine. Raised on any thread.</summary>
+    public event Action? ControlledChanged;
+    /// <summary>The session is about to end, and with it whatever uses it.</summary>
+    public event Action? Stopping;
     LaptopInput? _laptopInput;
     TabSharing? _tabs;
     ClipboardSharing? _clipboard;
@@ -162,6 +172,9 @@ public sealed class AppHost
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
                 ScreenIn = new(Laptop, (w, h) => new SwapChainTarget(w, h));
                 ScreenIn.Changed += () => PictureChanged?.Invoke();
+                RemoteIn = new(Laptop, new InputInjector(() => Monitors.Current));
+                RemoteIn.Changed += () => ControlledChanged?.Invoke();
+                Tunnel = new(Laptop, RemoteIn, (kind, port) => TunnelProgram.Command(kind, port, _directory));
                 break;
         }
         void Status()
@@ -193,6 +206,9 @@ public sealed class AppHost
     /// <summary>Gives input back to the PC and disconnects. Also call it before the app exits.</summary>
     public void StopSession()
     {
+        Stopping?.Invoke();
+        Tunnel?.Dispose(); Tunnel = null;
+        RemoteIn?.Dispose(); RemoteIn = null;
         if (Screen is { } screen) { screen.Dispose(); if (!screen.IsAttached) Program.AfterPowerCut.Cancel(); Screen = null; }
         ScreenIn?.Dispose(); ScreenIn = null;
         _tabs?.Dispose(); _tabs = null;

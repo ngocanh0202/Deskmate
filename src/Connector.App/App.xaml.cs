@@ -1,5 +1,6 @@
 using Connector.Platform.Os;
 using Connector.Platform.Screen;
+using Connector.Platform.Sessions;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -12,6 +13,9 @@ public partial class App : Application
     static ElevationWindow? _elevation;
     static Tray? _tray;
     static ScreenWindow? _screen;
+    static RemoteWindow? _remote;
+    static PcSession? _remoteTo;
+    static ControlledWindow? _controlled;
 
     public static AppHost Host { get; private set; } = null!;
 
@@ -36,6 +40,8 @@ public partial class App : Application
         Host = new AppHost(Program.DataDirectory);
         Host.ElevationWanted += () => OnUi(AskElevation);
         Host.PictureChanged += () => OnUi(ShowPicture);
+        Host.ControlledChanged += () => OnUi(ShowControlled);
+        Host.Stopping += () => _remote?.Close();
         _window = new MainWindow();
         _tray = new Tray();
         Host.StatusChanged += () => OnUi(() => _tray?.Refresh());
@@ -55,6 +61,30 @@ public partial class App : Application
             _screen.Show(target);
         }
         else _screen?.Finish();
+    }
+
+    /// <summary>Shows a machine's screen in a window. There is one such window at a time.</summary>
+    public static void OpenRemote(PcSession session)
+    {
+        if (_remote is not null && _remoteTo != session) _remote.Close();
+        if (_remote is null)
+        {
+            var w = _remote = new RemoteWindow(session);
+            _remoteTo = session;
+            w.Closed += (_, _) => { if (_remote == w) _remote = null; };
+        }
+        _remote.Activate();
+    }
+
+    static void ShowControlled()
+    {
+        bool now = Host.RemoteIn?.IsControlled == true;
+        if (now && _controlled is null)
+        {
+            _controlled = new ControlledWindow(Host.Laptop?.PeerName ?? "Máy chính");
+            _controlled.AppWindow.Show(activateWindow: false);
+        }
+        else if (!now) { _controlled?.Finish(); _controlled = null; }
     }
 
     static void AskElevation()

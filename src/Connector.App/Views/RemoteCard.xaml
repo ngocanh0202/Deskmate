@@ -1,0 +1,32 @@
+<UserControl x:Class="Connector.App.Views.RemoteCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Style="{StaticResource Card}">
+    <TextBlock Text="Điều khiển từ xa" Style="{StaticResource CardTitle}"/>
+    <StackPanel Spacing="8" Visibility="{x:Bind First.IsThere, Mode=OneWay}">
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="{x:Bind First.Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{x:Bind First.Note, Mode=OneWay}" Style="{StaticResource Hint}"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="Điều khiển từ xa" VerticalAlignment="Center" Click="{x:Bind First.Open}"/>
+      </Grid>
+      <TextBox Header="Link khi khác mạng" PlaceholderText="https://…" IsSpellCheckEnabled="False" Text="{x:Bind First.Link, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+      <TextBlock Text="Link này không đúng. Hãy sao chép lại cả link từ Deskmate trên máy phụ." Visibility="{x:Bind First.IsBadLink, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+    <StackPanel Spacing="8" Visibility="{x:Bind Second.IsThere, Mode=OneWay}">
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="{x:Bind Second.Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{x:Bind Second.Note, Mode=OneWay}" Style="{StaticResource Hint}"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="Điều khiển từ xa" VerticalAlignment="Center" Click="{x:Bind Second.Open}"/>
+      </Grid>
+      <TextBox Header="Link khi khác mạng" PlaceholderText="https://…" IsSpellCheckEnabled="False" Text="{x:Bind Second.Link, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+      <TextBlock Text="Link này không đúng. Hãy sao chép lại cả link từ Deskmate trên máy phụ." Visibility="{x:Bind Second.IsBadLink, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+    <TextBlock Text="Mở một cửa sổ có màn hình của máy phụ. Khi cửa sổ đó đang được chọn, mọi phím đều sang máy phụ, kể cả Alt+Tab và phím Windows; bấm chuột ra ngoài cửa sổ là phím về lại máy này. Trên máy phụ phải bật Cho phép điều khiển từ xa." Style="{StaticResource Hint}"/>
+  </StackPanel>
+</UserControl>

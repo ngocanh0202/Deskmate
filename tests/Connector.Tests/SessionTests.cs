@@ -340,6 +340,7 @@ public sealed class SharedInputTests : SessionTestBase
         public void Invoke(Action a) { lock (engine) a(); }
         public Action<int, int>? LeftDown { get; set; }
         public Action<bool>? TabCarried { get; set; }
+        public RemoteKeys? Remote { get; set; }
         public void Apply(EngineResult r)
         {
             foreach (var m in r.ToLaptop) toLaptop(m, r.ToSecond);
@@ -372,6 +373,21 @@ public sealed class SharedInputTests : SessionTestBase
         await Until(() => _sink.Sent.Count >= 2);
         Assert.Equal(INPUT_MOUSE, _sink.Sent[0].Type);
         Assert.Equal(0x1E, _sink.Sent[1].Keyboard.Scan);
+    }
+
+    [Fact]
+    public async Task While_a_remote_window_is_used_keys_go_there_and_the_mouse_stays()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        var sent = new List<InputMessage>(); var keys = new RemoteKeys(sent.Add);
+        Push(-1, 540); Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
+        pc.UseRemote(keys, true);
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner); Assert.True(keys.Active); Assert.Same(keys, _hook.Remote);
+        Push(-1, 540); Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        pc.UseRemote(keys, false);
+        Assert.False(keys.Active); Assert.Equal([new ReleaseAll()], sent);
+        Assert.Same(keys, _hook.Remote); // keys still held are let go there
+        Push(-1, 540); Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
     }
 
     [Fact]

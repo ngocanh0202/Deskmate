@@ -121,12 +121,12 @@ public sealed partial class RemoteTunnel : IDisposable
             job.Add(p);
             ProcessId = p.Id;
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
-            while (Wanted == kind && !_restart && !p.HasExited)
+            while (Wanted == kind && !_restart && !p.HasExited && _session.Settings.Current.RemoteToken is { } token)
             {
                 string? address; bool over;
                 lock (output) (address, over) = (output.Address, output.IsOver);
                 if (over) break;
-                if (address is not null && _session.Settings.Current.RemoteToken is { } token) Set(TunnelState.Ready, RemoteAddress.Make(address, token));
+                if (address is not null) Set(TunnelState.Ready, RemoteAddress.Make(address, token));
                 _wake.WaitOne(1000);
             }
         }
@@ -134,7 +134,7 @@ public sealed partial class RemoteTunnel : IDisposable
         {
             try { if (!p.HasExited) p.Kill(true); p.WaitForExit(5000); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
         }
-        if (p.HasExited) p.WaitForExit(); // for the last lines
+        try { using var last = new CancellationTokenSource(2000); p.WaitForExitAsync(last.Token).GetAwaiter().GetResult(); } catch (OperationCanceledException) { } // for the last lines
         lock (output) return output;
     }
 
