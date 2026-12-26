@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <!-- Android 10, the first with TLS 1.3. -->
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Deskmate.Android</AssemblyName>
+    <RootNamespace>Connector.Android</RootNamespace>
+    <ApplicationId>io.github.ngocanh0202.deskmate</ApplicationId>
+    <ApplicationTitle>Deskmate</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- The settings are read by name. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Connector.Core/Connector.Core.csproj" />
+    <ProjectReference Include="../Connector.Link/Connector.Link.csproj" />
+  </ItemGroup>
+</Project>
