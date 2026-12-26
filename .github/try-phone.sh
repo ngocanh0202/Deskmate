@@ -4,6 +4,7 @@ set -u
 apk=$1 api=$2; app=io.github.ngocanh0202.deskmate; mkdir -p phone; failed=0
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 image="system-images;android-$api;google_apis;x86_64"
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME" # the tools disagree about the default
 yes | sdkmanager --install "$image" platform-tools emulator >/dev/null 2>&1
 echo no | avdmanager create avd -n phone -k "$image" -d pixel_5 --force >/dev/null
 emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >phone/emulator.txt 2>&1 &
