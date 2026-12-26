@@ -15,6 +15,7 @@ public class MessageCodecTests
         new KeyMsg(0x1D, true, false), new ReleaseAll(),
         new ClipboardStart(ClipboardKind.Image, 123456), new ClipboardPart([1, 2, 3]),
         new MicrophoneStart(B32), new MicrophoneStop(), new MicrophoneReady(true),
+        new ScreenStart(B32, 1920, 1200), new ScreenReady(false), new ScreenStop(),
         new TabGrabbed(), new TabCarry(), new TabOpen("msedge", "https://example.com/tìm?a=1"), new TabOpened(true),
     ];
 
@@ -27,6 +28,9 @@ public class MessageCodecTests
         Assert.IsType(m.GetType(), back);
         Assert.Equal(MessageCodec.Encode(m), MessageCodec.Encode(back));
     }
+
+    [Theory, InlineData(0, 1080), InlineData(1920, -2), InlineData(1921, 1080), InlineData(9000, 1080)]
+    public void Impossible_screens_are_rejected(int width, int height) => Assert.Throws<InvalidDataException>(() => RoundTrip(new ScreenStart(B32, width, height)));
 
     [Fact] public void Vietnamese_names_survive() => Assert.Equal("Máy của Ánh", ((Hello)RoundTrip(new Hello(1, "Máy của Ánh"))).MachineName);
     [Fact] public void Key_fields_survive() => Assert.Equal(new KeyMsg(0x1D, true, false), RoundTrip(new KeyMsg(0x1D, true, false)));

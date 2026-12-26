@@ -23,6 +23,12 @@ public sealed record MicrophoneStart(byte[] Key) : ControlMessage;
 public sealed record MicrophoneStop : ControlMessage;
 /// <summary>False when no program here could hear it, or when another machine's microphone took its place.</summary>
 public sealed record MicrophoneReady(bool Ok) : ControlMessage;
+/// <summary>To the machine that becomes a screen: a picture of this size comes on its own connection. The answer is <see cref="ScreenReady"/>.</summary>
+public sealed record ScreenStart(byte[] Key, int Width, int Height) : ControlMessage;
+/// <summary>False when the user there does not want it, or it cannot be shown.</summary>
+public sealed record ScreenReady(bool Ok) : ControlMessage;
+/// <summary>From the PC: no more pictures. To the PC: the user closed them.</summary>
+public sealed record ScreenStop : ControlMessage;
 /// <summary>To the PC: the left button went down on a browser tab, so a drag may carry it to another machine.</summary>
 public sealed record TabGrabbed : ControlMessage;
 /// <summary>Open the page of a carried tab. The answer is <see cref="TabOpened"/>.</summary>

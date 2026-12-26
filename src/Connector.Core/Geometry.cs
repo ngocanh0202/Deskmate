@@ -32,6 +32,14 @@ public sealed record ScreenLayout(IReadOnlyList<RectI> Monitors)
         get { var m = Monitors.MaxBy(m => m.Right); return new(m.Right - 1, (m.Top + m.Bottom) / 2); }
     }
 
+    /// <summary>Where one more monitor of this size goes: against the monitor at that edge, tops level.</summary>
+    public RectI Beside(Side side, int width, int height)
+    {
+        var m = side == Side.Left ? Monitors.MinBy(m => m.Left) : Monitors.MaxBy(m => m.Right);
+        int x = side == Side.Left ? m.Left - width : m.Right;
+        return new(x, m.Top, x + width, m.Top + height);
+    }
+
     public PointI Clamp(PointI p) => Nearest(Monitors, p);
 
     static PointI Nearest(IEnumerable<RectI> monitors, PointI p) => monitors

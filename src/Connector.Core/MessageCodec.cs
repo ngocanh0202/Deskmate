@@ -6,7 +6,7 @@ namespace Connector.Core;
 /// <summary>Frame: u16 LE body length, u8 type, body. The type byte is not counted in the length.</summary>
 public static class MessageCodec
 {
-    public const int ProtocolVersion = 3;
+    public const int ProtocolVersion = 4;
     public const int MaxFrame = 16 * 1024;
     const int MaxMonitors = 64, MaxCoordinate = 1_000_000;
 
@@ -18,6 +18,7 @@ public static class MessageCodec
         PairCommit, PairNonce, PairConfirm, MouseMoveTo, MouseButton, MouseWheel, Key, ReleaseAll,
         ClipboardStart, ClipboardPart, TabGrabbed, TabCarry, TabOpen, TabOpened,
         MicrophoneStart, MicrophoneStop, MicrophoneReady,
+        ScreenStart, ScreenReady, ScreenStop,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -66,6 +67,9 @@ public static class MessageCodec
             case MicrophoneStart a: B32(w, a.Key); return T.MicrophoneStart;
             case MicrophoneStop: return T.MicrophoneStop;
             case MicrophoneReady a: w.Write(a.Ok); return T.MicrophoneReady;
+            case ScreenStart a: B32(w, a.Key); w.Write(a.Width); w.Write(a.Height); return T.ScreenStart;
+            case ScreenReady a: w.Write(a.Ok); return T.ScreenReady;
+            case ScreenStop: return T.ScreenStop;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -109,6 +113,9 @@ public static class MessageCodec
             T.MicrophoneStart => new MicrophoneStart(r.Bytes(32).ToArray()),
             T.MicrophoneStop => new MicrophoneStop(),
             T.MicrophoneReady => new MicrophoneReady(r.Bool()),
+            T.ScreenStart => ReadScreenStart(ref r),
+            T.ScreenReady => new ScreenReady(r.Bool()),
+            T.ScreenStop => new ScreenStop(),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();
@@ -125,6 +132,12 @@ public static class MessageCodec
     {
         var m = new ClipboardStart((ClipboardKind)r.U8(), r.I32());
         return m.Kind <= ClipboardKind.Image && m.Length is > 0 and <= ClipboardPacking.MaxPacked ? m : throw new InvalidDataException("Bad clipboard.");
+    }
+
+    static ScreenStart ReadScreenStart(ref Reader r)
+    {
+        var m = new ScreenStart(r.Bytes(32).ToArray(), r.I32(), r.I32());
+        return m.Width is > 0 and <= Screen.ScreenModes.MaxWidth && m.Height is > 0 and <= Screen.ScreenModes.MaxHeight && (m.Width | m.Height) % 2 == 0 ? m : throw new InvalidDataException("Bad screen size.");
     }
 
     static LayoutMsg ReadLayout(ref Reader r)

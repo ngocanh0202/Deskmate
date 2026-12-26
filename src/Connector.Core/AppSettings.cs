@@ -29,6 +29,8 @@ public sealed record AppSettings
     public bool ShareTabs { get; init; } = true;
     /// <summary>The other machine may use this one's microphone. Off until the user asks for it, and again after any machine is forgotten. The PC sends it to the first machine only.</summary>
     public bool ShareMicrophone { get; init; }
+    /// <summary>On the PC: the first machine shows an extra monitor of this one instead of its own desktop.</summary>
+    public bool SecondScreen { get; init; }
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>
@@ -46,7 +48,7 @@ public sealed record AppSettings
     public AppSettings Without(bool second)
     {
         var s = SoundToSecond == second ? this with { SoundTarget = SoundTarget.Here } : this;
-        s = s with { SoundToSecond = false, ShareMicrophone = false, Peer2 = null };
+        s = s with { SoundToSecond = false, ShareMicrophone = false, SecondScreen = false, Peer2 = null };
         if (second) return s;
         return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = LaptopSide.Opposite() };
     }
