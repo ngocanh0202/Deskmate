@@ -9,6 +9,8 @@
     <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
     <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.9.0" />
     <InternalsVisibleTo Include="Connector.Tests" />
   </ItemGroup>
 </Project>
