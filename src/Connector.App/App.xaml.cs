@@ -73,6 +73,7 @@ public partial class App : Application
             _remoteTo = session;
             w.Closed += (_, _) => { if (_remote == w) _remote = null; };
         }
+        if (_remote.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } p) p.Restore();
         _remote.Activate();
     }
 

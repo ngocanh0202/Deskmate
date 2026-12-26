@@ -384,8 +384,10 @@ public sealed class SharedInputTests : SessionTestBase
         pc.UseRemote(keys, true);
         Assert.Equal(Owner.Pc, _hook.Engine.Owner); Assert.True(keys.Active); Assert.Same(keys, _hook.Remote);
         Push(-1, 540); Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        var win = new KeyMsg(0x5B, true, true); keys.Key(win);
+        pc.OnPcLocked(); Assert.Equal([win, new ReleaseAll()], sent); // its key-up goes to the lock screen
         pc.UseRemote(keys, false);
-        Assert.False(keys.Active); Assert.Equal([new ReleaseAll()], sent);
+        Assert.False(keys.Active); Assert.False(keys.Key(win));
         Assert.Same(keys, _hook.Remote); // keys still held are let go there
         Push(-1, 540); Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
     }

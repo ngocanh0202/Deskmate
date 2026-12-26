@@ -5,6 +5,9 @@
   <Grid x:Name="Root" Background="Black" RequestedTheme="Dark" SizeChanged="OnSize"
         PointerPressed="OnPointer" PointerMoved="OnPointer" PointerReleased="OnPointer" PointerWheelChanged="OnWheel" PointerCaptureLost="OnLost" PointerCanceled="OnLost">
     <SwapChainPanel x:Name="Panel" HorizontalAlignment="Center" VerticalAlignment="Center" CompositionScaleChanged="OnScale"/>
+    <Border x:Name="AdminNote" Background="#E0202020" CornerRadius="8" Padding="12,8" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
+      <TextBlock Text="Trên máy phụ đang mở cửa sổ quyền admin nên chuột và phím không tác động được. Muốn dùng, hãy bật Chạy với quyền admin trong Deskmate trên máy đó." TextWrapping="Wrap" MaxWidth="560"/>
+    </Border>
     <Border x:Name="Note" Background="#C0202020" CornerRadius="8" Padding="20" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
       <StackPanel Spacing="12">
         <ProgressRing x:Name="Busy" IsActive="True" HorizontalAlignment="Center"/>

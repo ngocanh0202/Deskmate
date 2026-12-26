@@ -8,13 +8,15 @@ namespace Connector.Platform.Net;
 /// <summary>The laptop's end: accepts the paired PC, and pairing requests while <see cref="PairingOpen"/>.</summary>
 public sealed class LaptopListener(X509Certificate2 cert, string machineName, int port) : IDisposable
 {
-    const int MaxUnauthenticated = 32, MaxPerAddress = 4;
+    const int MaxUnauthenticated = 32, MaxPerAddress = 4, MaxTunnel = 64;
     static readonly TimeSpan PairingLimit = TimeSpan.FromMinutes(2);
 
     readonly TcpListener _tcp = new(IPAddress.Any, port);
     /// <summary>Connections that have not proved who they are, by address, so one machine cannot use up the room of the others.</summary>
     readonly Dictionary<IPAddress, int> _waiting = [];
     readonly CancellationTokenSource _stop = new();
+    /// <summary>The same for those that came through a tunnel, oldest first.</summary>
+    readonly List<Stream> _tunnel = [];
     int _pairing;
 
     public string? PairedCert { get; set; }
@@ -57,8 +59,15 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
     /// <summary>For a connection that came through a tunnel. It can only be for remote control.</summary>
     public void AcceptRemote(Stream stream)
     {
-        if (Enter(IPAddress.None)) _ = Task.Run(() => Handle(stream, IPAddress.None, direct: false));
-        else stream.Dispose();
+        Stream? oldest = null;
+        lock (_tunnel)
+        {
+            // Everyone comes from the same address here. Whoever has been silent the longest makes room, not the newcomer, who may be the PC.
+            if (_tunnel.Count >= MaxTunnel) { oldest = _tunnel[0]; _tunnel.RemoveAt(0); }
+            _tunnel.Add(stream);
+        }
+        oldest?.Dispose();
+        _ = Task.Run(() => Handle(stream, null, direct: false));
     }
 
     bool Enter(IPAddress from)
@@ -82,21 +91,21 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
         return Handle(stream, from, direct: true);
     }
 
-    async Task Handle(Stream stream, IPAddress from, bool direct)
+    async Task Handle(Stream stream, IPAddress? from, bool direct)
     {
         PairingSession? pairing = null;
         bool handedOver = false, known = false;
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-            limit.CancelAfter(PairingOpen ? Handshake.PairTimeout : Handshake.Timeout);
+            limit.CancelAfter(PairingOpen && direct ? Handshake.PairTimeout : Handshake.Timeout);
             var ssl = await Handshake.ServerAsync(stream, cert, limit.Token).ConfigureAwait(false);
 
             if (ssl.NegotiatedApplicationProtocol == Handshake.Remote)
             {
                 known = PairedCert is { } p && p == Handshake.PeerHash(ssl);
                 if (!known) return;
-                var link = await Handshake.HelloAsync(ssl, from, Version, machineName, limit.Token).ConfigureAwait(false);
+                var link = await Handshake.HelloAsync(ssl, from ?? IPAddress.None, Version, machineName, limit.Token).ConfigureAwait(false);
                 if (!RemoteAllowed || RemoteConnected is not { } h) return; // which tells it that this is switched off
                 handedOver = true;
                 h(new RemoteLink(link, direct));
@@ -106,7 +115,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
             {
                 known = PairedCert is { } p && p == Handshake.PeerHash(ssl);
                 if (!known) return;
-                var link = await Handshake.HelloAsync(ssl, from, Version, machineName, limit.Token).ConfigureAwait(false);
+                var link = await Handshake.HelloAsync(ssl, from!, Version, machineName, limit.Token).ConfigureAwait(false);
                 handedOver = true;
                 Connected?.Invoke(new ControlChannel(link));
             }
@@ -114,7 +123,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
             {
                 try
                 {
-                    var link = await Handshake.HelloAsync(ssl, from, Version, machineName, limit.Token).ConfigureAwait(false);
+                    var link = await Handshake.HelloAsync(ssl, from!, Version, machineName, limit.Token).ConfigureAwait(false);
                     pairing = await PairingSession.AsLaptopAsync(link, MachineCertificate.Sha256Hex(cert), limit.Token).ConfigureAwait(false);
                     handedOver = true;
                 }
@@ -125,7 +134,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
         catch (Exception) { } // whatever a stranger sends, the listener carries on
         finally
         {
-            Leave(from);
+            if (from is not null) Leave(from); else lock (_tunnel) _tunnel.Remove(stream);
             if (!handedOver) stream.Dispose();
         }
 

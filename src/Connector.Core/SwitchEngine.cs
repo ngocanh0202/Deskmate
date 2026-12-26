@@ -150,6 +150,9 @@ public sealed class SwitchEngine(ScreenLayout pc)
         return Press(_keys, key, down, new KeyMsg(scan, extended, down));
     }
 
+    /// <summary>The key went down on this machine and has not come up.</summary>
+    public bool IsHeldHere(ushort scan, bool extended) => _keys.Pc.Contains((scan, extended));
+
     /// <summary>Gives input back to the PC. Does nothing when the PC already has it.</summary>
     public EngineResult ForceReturn()
     {

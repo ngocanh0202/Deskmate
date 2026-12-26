@@ -39,7 +39,7 @@ public sealed class RemoteTests : SessionTestBase, IAsyncDisposable
     readonly SentInput _input = new();
     readonly List<SeenPictures> _seen = [];
     DrawnSource? _source;
-    volatile bool _locked;
+    volatile bool _locked, _cannotOpen;
     (int W, int H) _size = (W, H);
     RemoteHost? _host;
     RemoteViewer? _viewer;
@@ -47,7 +47,7 @@ public sealed class RemoteTests : SessionTestBase, IAsyncDisposable
 
     async ValueTask IAsyncDisposable.DisposeAsync() { _viewer?.Dispose(); _host?.Dispose(); _gateway?.Dispose(); await base.DisposeAsync(); }
 
-    RemoteHost Host() => _host = new(_laptop, new InputInjector(_input, () => LaptopScreen), () => { var s = _source = new DrawnSource(_size.W, _size.H); return (s, _size.W, _size.H); }, () => _locked, hardware: false);
+    RemoteHost Host() => _host = new(_laptop, new InputInjector(_input, () => LaptopScreen), () => { if (_cannotOpen) throw new PictureLostException("Told to."); var s = _source = new DrawnSource(_size.W, _size.H); return (s, _size.W, _size.H); }, () => _locked, hardware: false);
     RemoteViewer Viewer()
     {
         _viewer = new(_pc, (w, h) => { var t = new SeenPictures(w, h); lock (_seen) _seen.Add(t); return t; }) { Retry = TimeSpan.FromMilliseconds(200) };
@@ -119,6 +119,44 @@ public sealed class RemoteTests : SessionTestBase, IAsyncDisposable
         await Start(); await Until(() => _viewer!.State == RemoteState.Showing);
         _locked = true; await Until(() => _viewer!.State == RemoteState.Hidden);
         _locked = false; await Until(() => _viewer!.State == RemoteState.Showing);
+    }
+
+    [Fact]
+    public async Task Keys_let_go_during_the_lock_screen_do_not_stay_down()
+    {
+        await Start(); await Until(() => _viewer!.State == RemoteState.Showing);
+        _viewer!.Send(new KeyMsg(29, false, true)); _viewer.Send(new MouseButtonMsg(MouseButton.Left, true));
+        await Until(() => _input.Count(i => i.Type == INPUT_MOUSE && (i.Mouse.Flags & MOUSEEVENTF_LEFTDOWN) != 0) == 1);
+        _locked = true; await Until(() => _viewer.State == RemoteState.Hidden);
+        _viewer.Send(new KeyMsg(29, false, false)); await Task.Delay(200, Ct);
+        Assert.Equal(0, _input.Count(i => SentInput.IsKey(i, 29, false))); // Windows would take nothing now
+        _locked = false;
+        await Until(() => _input.Count(i => SentInput.IsKey(i, 29, false)) == 1 && _input.Count(i => i.Type == INPUT_MOUSE && (i.Mouse.Flags & MOUSEEVENTF_LEFTUP) != 0) == 1);
+    }
+
+    [Fact]
+    public async Task Locked_from_the_start_it_still_shows_later()
+    {
+        _locked = true; _cannotOpen = true;
+        await Start(); await Until(() => _viewer!.State == RemoteState.Hidden);
+        _locked = false; await Task.Delay(700, Ct); _cannotOpen = false;
+        await Until(() => _viewer!.State == RemoteState.Showing && Shows(0x204060));
+    }
+
+    [Fact]
+    public async Task A_screen_that_cannot_be_copied_is_said()
+    {
+        _cannotOpen = true; await Start();
+        await Until(() => _viewer!.State == RemoteState.Hidden);
+        _cannotOpen = false; await Until(() => _viewer!.State == RemoteState.Showing);
+    }
+
+    [Fact]
+    public async Task An_admin_window_there_is_said()
+    {
+        await Start(); _host!.AdminWindowActive = true;
+        await Until(() => _viewer!.State == RemoteState.Showing && _viewer.AdminWindowActive);
+        _host.AdminWindowActive = false; await Until(() => !_viewer!.AdminWindowActive);
     }
 
     [Fact]

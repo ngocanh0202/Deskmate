@@ -113,6 +113,28 @@ public sealed class RemoteNetTests : RemoteNetBase
     }
 
     [Fact]
+    public async Task Strangers_who_know_the_link_and_say_nothing_do_not_lock_the_pc_out()
+    {
+        StartListener(pairing: true); _listener.RemoteAllowed = true;
+        var link = Gateway(); var silent = new List<Stream>();
+        for (int i = 0; i < 100; i++) silent.Add(await WebLink.ConnectAsync(link, Ct));
+        var next = NextRemote(); var t = System.Diagnostics.Stopwatch.StartNew();
+        await Open(null!, web: true); await next;
+        Assert.InRange(t.ElapsedMilliseconds, 0, 3000);
+        foreach (var s in silent) s.Dispose();
+    }
+
+    [Fact]
+    public async Task Closing_does_not_wait_for_a_peer_that_is_silent()
+    {
+        StartListener(); _listener.RemoteAllowed = true;
+        var next = NextRemote(); await Open(null!, web: true); var laptop = await next; // the PC's end is never read
+        laptop.Start(); await Task.Delay(100, Ct);
+        var t = System.Diagnostics.Stopwatch.StartNew(); laptop.Dispose();
+        Assert.InRange(t.ElapsedMilliseconds, 0, 300);
+    }
+
+    [Fact]
     public async Task Silent_strangers_on_the_network_do_not_keep_the_link_from_working()
     {
         var ep = StartListener(); _listener.RemoteAllowed = true;
@@ -188,8 +210,19 @@ public sealed class RemoteSessionTests : SessionTestBase
         _pc.Pause();
         Assert.Equal(link, _pcSettings.Current.Peer!.RemoteLink);
         _pc.Start(); await Until(() => BothConnected && _pc.RemoteAllowed); // said again
+        _laptop.Remote = new(true, ""); await Task.Delay(300, Ct); // starting, or failing for now
+        Assert.True(_pc.RemoteAllowed); Assert.Equal(link, _pcSettings.Current.Peer!.RemoteLink);
         _laptop.Remote = new(false, "");
         await Until(() => !_pc.RemoteAllowed && _pcSettings.Current.Peer!.RemoteLink is null);
+    }
+
+    [Fact]
+    public async Task The_pc_remembers_which_machine_is_a_phone()
+    {
+        PairDirectly(); _laptopDevices.Set(new([], [], ["Loa"])); _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && _pcSettings.Current.Peer!.IsSpeakerOnly == _pc.PeerDevices?.IsSpeakerOnly);
+        Assert.True(_pcSettings.Current.Peer!.IsSpeakerOnly);
+        _pc.Pause(); Assert.True(_pcSettings.Current.Peer!.IsSpeakerOnly);
     }
 
     [Fact]

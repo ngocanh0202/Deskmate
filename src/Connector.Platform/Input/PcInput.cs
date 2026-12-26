@@ -104,7 +104,7 @@ public sealed class PcInput : IDisposable
     public void ToggleLock() => Hook.Invoke(_engine.ToggleLock);
 
     /// <summary>Key-ups on the lock screen are never seen, so start clean.</summary>
-    internal void OnPcLocked() => Hook.Invoke(() => { Hook.Apply(_engine.ForceReturn()); _engine.ForgetHeld(); });
+    internal void OnPcLocked() => Hook.Invoke(() => { Hook.Apply(_engine.ForceReturn()); _engine.ForgetHeld(); Hook.Remote?.Forget(); });
 
     public void Dispose()
     {

@@ -140,7 +140,9 @@ public sealed class RemoteTunnelTests : SessionTestBase, IAsyncDisposable
     public async Task Nothing_is_left_running_when_it_is_disposed_of()
     {
         var t = Tunnel(() => Works); await Until(() => t.State == TunnelState.Ready);
-        int id = t.ProcessId; t.Dispose();
+        _pc.Start(); await Until(() => BothConnected && _pcSettings.Current.Peer!.RemoteLink == t.Link);
+        var link = t.Link; int id = t.ProcessId; t.Dispose(); _host.Dispose(); await Task.Delay(300, Ct);
+        Assert.Equal(link, _pcSettings.Current.Peer!.RemoteLink); // with ngrok it will be the same next time
         Assert.False(IsRunning(id)); Assert.Equal("", _host.Link);
     }
 

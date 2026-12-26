@@ -77,6 +77,7 @@ public abstract class Session : IAsyncDisposable
 
     protected void RaiseChanged() => Changed?.Invoke();
     protected virtual void OnLinkUp() { }
+    protected virtual void OnPeerDevices(DeviceSnapshot d) { }
     protected virtual bool Handle(ControlMessage m) => false;
 
     /// <summary>Makes this the live channel, closing any earlier one. Completes when it closes. Closes it at once if already cancelled.</summary>
@@ -90,7 +91,7 @@ public abstract class Session : IAsyncDisposable
 
         channel.Received += m =>
         {
-            if (m is DevicesMsg d) { PeerDevices = d.Devices; RaiseChanged(); }
+            if (m is DevicesMsg d) { PeerDevices = d.Devices; OnPeerDevices(d.Devices); RaiseChanged(); }
             else if (!Handle(m)) Message?.Invoke(m);
         };
         channel.Closed += _ =>

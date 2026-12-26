@@ -114,6 +114,7 @@ public sealed class AppHost
     void OnAdminWindow(bool active)
     {
         if (Input is { } input) input.AdminWindowActive = active;
+        if (RemoteIn is { } remote) remote.AdminWindowActive = active;
         if (_laptopInput is not null) Laptop?.Send(new AdminWindowActive(active));
         bool sharing = (Session?.State == LinkState.Connected || Pc2?.State == LinkState.Connected) && (Pc is null ? Settings.Current.AllowControl : Settings.Current.InputEnabled);
         if (sharing && Prompt.ShouldAsk(active, Elevation.IsElevated, Elevation.UserCanElevate)) ElevationWanted?.Invoke();
@@ -172,7 +173,7 @@ public sealed class AppHost
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
                 ScreenIn = new(Laptop, (w, h) => new SwapChainTarget(w, h));
                 ScreenIn.Changed += () => PictureChanged?.Invoke();
-                RemoteIn = new(Laptop, new InputInjector(() => Monitors.Current));
+                RemoteIn = new(Laptop, new InputInjector(() => Monitors.Current)) { AdminWindowActive = _admin.Active };
                 RemoteIn.Changed += () => ControlledChanged?.Invoke();
                 Tunnel = new(Laptop, RemoteIn, (kind, port) => TunnelProgram.Command(kind, port, _directory));
                 break;

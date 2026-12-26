@@ -63,6 +63,25 @@ public sealed class RemoteKeysTests
     }
 
     [Fact]
+    public void One_that_repeats_while_the_window_is_entered_stays_here_too()
+    {
+        _keys.Active = true;
+        Assert.False(_keys.Key(Ctrl, heldHere: true)); Assert.False(_keys.Key(Ctrl with { Down = false }, heldHere: true));
+        Assert.Empty(_sent);
+        Assert.True(_keys.Key(Ctrl)); Assert.True(_keys.Key(Ctrl with { Down = false })); // the next press is for the other machine
+    }
+
+    [Fact]
+    public void When_key_ups_were_never_seen_it_starts_anew()
+    {
+        _keys.Active = true; _keys.Key(Ctrl);
+        _keys.Forget();
+        Assert.Equal([Ctrl, new ReleaseAll()], _sent);
+        _keys.Active = false;
+        Assert.False(_keys.Key(Ctrl)); // this machine's again
+    }
+
+    [Fact]
     public void A_repeat_is_sent_too()
     {
         _keys.Active = true; _keys.Key(A); _keys.Key(A);

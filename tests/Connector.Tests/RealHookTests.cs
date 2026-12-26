@@ -98,9 +98,12 @@ public class HarmlessHookTests
         hook.Invoke(() =>
         {
             KBDLLHOOKSTRUCT tab = new() { Vk = 9, Scan = 15 }, altGr = new() { Vk = 0xA2, Scan = 0x21D };
-            Assert.False(hook.Keyboard(tab));
+            Assert.False(hook.Keyboard(tab)); Assert.False(hook.Keyboard(tab with { Flags = 0x80 }));
             var keys = hook.Remote = new RemoteKeys(sent.Add); keys.Active = true;
             Assert.True(hook.Keyboard(tab)); Assert.True(hook.Keyboard(tab with { Flags = 0x80 }));
+            KBDLLHOOKSTRUCT shift = new() { Vk = 0xA0, Scan = 0x2A }; engine.Key(0x2A, false, true); // held since before
+            Assert.False(hook.Keyboard(shift)); Assert.False(hook.Keyboard(shift with { Flags = 0x80 }));
+            engine.Key(0x38, true, true); Assert.False(hook.Keyboard(altGr with { Flags = 0x80 })); engine.Key(0x38, true, false);
             Assert.True(hook.Keyboard(altGr)); // the other machine makes its own
             keys.Active = false;
             Assert.False(hook.Keyboard(altGr)); Assert.False(hook.Keyboard(tab)); Assert.False(hook.Keyboard(tab with { Flags = 0x80 }));

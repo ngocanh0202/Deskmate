@@ -37,6 +37,14 @@ public sealed partial class RemoteHost : IDisposable
     public int TunnelBits { get; set; } = 8_000_000;
     /// <summary>Somebody at the PC sees this screen now.</summary>
     public bool IsControlled { get { lock (_gate) return _visit is not null; } }
+    bool _adminWindow;
+    /// <summary>An admin's window is in front here, and Windows keeps this program's input from it.</summary>
+    public bool AdminWindowActive
+    {
+        get => _adminWindow;
+        set { _adminWindow = value; Visit? v; lock (_gate) v = _visit; v?.Link.Send(new AdminWindowActive(value)); }
+    }
+
     /// <summary><see cref="IsControlled"/> changed. Raised on any thread.</summary>
     public event Action? Changed;
 
@@ -45,12 +53,12 @@ public sealed partial class RemoteHost : IDisposable
 
     void Update()
     {
-        var s = _session.Settings.Current;
-        bool allowed = s.AllowRemote && s.Peer is not null;
         Visit? over;
         lock (_gate)
         {
             if (_disposed) return;
+            var s = _session.Settings.Current; // read in here, so that an older one cannot win
+            bool allowed = s.AllowRemote && s.Peer is not null;
             _session.Remote = new(allowed, allowed ? _link : "");
             over = _visit is { } v && (!allowed || v.Link.PeerCertSha256Hex != s.Peer!.CertSha256Hex) ? v : null;
         }
@@ -64,7 +72,7 @@ public sealed partial class RemoteHost : IDisposable
         lock (_gate)
         {
             // The switch may have been turned since the connection was let in.
-            if (_disposed || !_session.Remote.Allowed || _session.Settings.Current.Peer?.CertSha256Hex != link.PeerCertSha256Hex) { link.Dispose(); return; }
+            if (_disposed || _session.Settings.Current is not { AllowRemote: true } s || s.Peer?.CertSha256Hex != link.PeerCertSha256Hex) { link.Dispose(); return; }
             before = _visit;
             _visit = visit = new(this, link);
         }
@@ -82,7 +90,7 @@ public sealed partial class RemoteHost : IDisposable
     public void Dispose()
     {
         Visit? v;
-        lock (_gate) { _disposed = true; v = _visit; _session.Remote = new(false, ""); }
+        lock (_gate) { _disposed = true; v = _visit; _session.CloseRemote(); }
         _session.RemoteConnected -= Enter;
         _session.Settings.Changed -= Update;
         v?.Dispose();
@@ -101,7 +109,9 @@ public sealed partial class RemoteHost : IDisposable
         readonly Lock _input = new();
         readonly ManualResetEventSlim _over = new();
         (int Width, int Height) _real = (1, 1), _sent = (1, 1);
-        bool _secure, _ended;
+        bool _secure, _missed, _ended;
+        volatile int _failures;
+        bool _told = true;
 
         public Visit(RemoteHost host, RemoteLink link)
         {
@@ -117,7 +127,9 @@ public sealed partial class RemoteHost : IDisposable
 
         public void Start()
         {
+            Link.Send(new AdminWindowActive(_host._adminWindow));
             Link.Start();
+            _host._injector.Nudge(); // the screen may be dark
             _thread.Start();
             try { _look.Change(TimeSpan.Zero, Look); } catch (ObjectDisposedException) { }
         }
@@ -132,6 +144,8 @@ public sealed partial class RemoteHost : IDisposable
                     var (w, h) = Link.IsDirect ? ScaledSource.Fit(width, height, Core.Screen.ScreenModes.MaxWidth, Core.Screen.ScreenModes.MaxHeight) : ScaledSource.Fit(width, height, FarWidth, FarHeight);
                     using var used = (w, h) == (width, height) ? source : new ScaledSource(source, width, height, w, h);
                     lock (_input) (_real, _sent) = ((width, height), (w, h));
+                    _failures = 0;
+                    Tell();
                     Link.Send(new RemoteScreen(w, h));
                     Link.Flush();
                     _pictures.Run(used, w, h, Link.SendPicture);
@@ -140,6 +154,8 @@ public sealed partial class RemoteHost : IDisposable
                 catch (Exception e)
                 {
                     if (e is not PictureLostException) Trace.TraceWarning("Remote screen: " + e);
+                    _failures++;
+                    Tell();
                     _over.Wait(Again); // locked, another size, another graphics card: look again
                 }
             Link.Dispose();
@@ -149,9 +165,22 @@ public sealed partial class RemoteHost : IDisposable
         void LookForSecure()
         {
             bool secure = _host._isSecure();
-            if (secure == _secure) return;
-            _secure = secure;
-            Link.Send(new ScreenReady(!secure));
+            lock (_input)
+            {
+                if (!secure && (_secure || _missed) && !_ended) { _missed = false; _host._injector.ReleaseAll(); } // what came up meanwhile could not be let go
+                _secure = secure;
+            }
+            Tell();
+        }
+
+        /// <summary>Whether there is something to see. One failure is no news: another size, for example, takes a moment.</summary>
+        void Tell()
+        {
+            lock (_look)
+            {
+                bool visible = !_secure && _failures < 3;
+                if (visible != _told) Link.Send(new ScreenReady(_told = visible));
+            }
         }
 
         void Receive(ControlMessage m)
@@ -161,6 +190,7 @@ public sealed partial class RemoteHost : IDisposable
                 lock (_input)
                 {
                     if (_ended) return;
+                    if (i is not MouseMoveTo && (_secure || _host._isSecure())) { _missed = true; return; }
                     if (i is MouseMoveTo p) i = new MouseMoveTo(Scale(p.X, _sent.Width, _real.Width), Scale(p.Y, _sent.Height, _real.Height));
                     _host._injector.Apply(i);
                 }

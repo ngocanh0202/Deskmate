@@ -113,7 +113,7 @@ Trên máy phụ, bật thêm **Qua Internet**. Deskmate kiểm tra máy đã c�
 Bấm vào tên để xem hướng dẫn từng bước. Link chỉ mở được bằng Deskmate trên máy chính đã ghép đôi, không mở được bằng trình duyệt.
 
 - Hai máy phải ghép đôi một lần khi còn cùng mạng.
-- Không thấy được màn hình khóa và hộp thoại xin quyền admin của máy phụ.
+- Không thấy được màn hình khóa và hộp thoại xin quyền admin của máy phụ, và chưa xem được màn hình để dọc.
 - Chỉ thấy màn hình chính của máy phụ. Chưa có tiếng, và chưa chuyển được clipboard khi khác mạng.
 - Qua Internet thì trễ hơn cùng Wi-Fi.
 

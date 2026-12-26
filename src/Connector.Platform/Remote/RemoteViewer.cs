@@ -36,14 +36,16 @@ public sealed class RemoteViewer : IDisposable
     public bool IsDirect { get; private set; }
     /// <summary>Where the pictures are. Null until there was one, and it stays when the connection breaks.</summary>
     public IPictureTarget? Target { get; private set; }
+    /// <summary>There, an admin's window is in front, which takes no input from Deskmate.</summary>
+    public bool AdminWindowActive { get; private set; }
     public int Width { get; private set; }
     public int Height { get; private set; }
     /// <summary>The state or the target changed. Raised on any thread.</summary>
     public event Action? Changed;
 
-    /// <summary>Does nothing unless its screen can be seen.</summary>
+    /// <summary>Only lets go of keys and buttons unless its screen can be seen.</summary>
     /// <param name="m">Positions are in pixels of the picture.</param>
-    public void Send(InputMessage m) { lock (_gate) if (State == RemoteState.Showing || m is ReleaseAll) _link?.Send(m); }
+    public void Send(InputMessage m) { lock (_gate) if (State == RemoteState.Showing || m is ReleaseAll or KeyMsg { Down: false } or MouseButtonMsg { Down: false }) _link?.Send(m); }
 
     void Set(RemoteState s) { if (_stop.IsCancellationRequested || State == s) return; State = s; Changed?.Invoke(); }
 
@@ -98,17 +100,23 @@ public sealed class RemoteViewer : IDisposable
         {
             _decoder?.Dispose();
             _decoder = null;
-            if (Target is null || (s.Width, s.Height) != (Width, Height))
-            {
-                var old = Target;
-                (Width, Height) = (s.Width, s.Height);
-                Target = _newTarget(s.Width, s.Height);
-                Changed?.Invoke();
-                old?.Dispose();
-            }
+            if (Target is not { } t || (s.Width, s.Height) != (Width, Height) || IsGone(t)) NewTarget(s.Width, s.Height);
             _lost = false;
         }
-        else if (m is ScreenReady { Ok: var ok } && (ok ? State == RemoteState.Hidden : true)) Set(ok && Target is not null ? RemoteState.Showing : RemoteState.Hidden);
+        else if (m is AdminWindowActive a) { AdminWindowActive = a.Active; Changed?.Invoke(); }
+        else if (m is ScreenReady { Ok: false }) Set(RemoteState.Hidden);
+        else if (m is ScreenReady && State == RemoteState.Hidden) Set(_decoder is null ? RemoteState.Connecting : RemoteState.Showing); // the next picture says the rest
+    }
+
+    static bool IsGone(IPictureTarget t) => t.Gpu.Device.DeviceRemovedReason.Failure;
+
+    void NewTarget(int width, int height)
+    {
+        var old = Target;
+        (Width, Height) = (width, height);
+        Target = _newTarget(width, height);
+        Changed?.Invoke();
+        old?.Dispose();
     }
 
     void Show(RemoteLink link, byte[] picture)
@@ -127,6 +135,7 @@ public sealed class RemoteViewer : IDisposable
                 _decoder?.Dispose();
                 _decoder = null;
                 _lost = true;
+                if (IsGone(target)) NewTarget(Width, Height); // the graphics card was reset, or has a new driver
             }
         link.Send(new ScreenReady(!_lost));
     }

@@ -41,8 +41,10 @@ public sealed class LaptopSession : Session
     public RemoteInfo Remote
     {
         get => _remote;
-        set { if (value == _remote) return; _listener.RemoteAllowed = value.Allowed; Send(_remote = value); }
+        set { _listener.RemoteAllowed = value.Allowed; if (value != _remote) Send(_remote = value); }
     }
+    /// <summary>Lets nobody in any more, without telling the PC: this machine is about to go, not its user's permission.</summary>
+    public void CloseRemote() => _listener.RemoteAllowed = false;
     public event Action<RemoteLink>? RemoteConnected;
     /// <summary>For a connection that came through a tunnel.</summary>
     public void AcceptRemote(Stream stream) => _listener.AcceptRemote(stream);

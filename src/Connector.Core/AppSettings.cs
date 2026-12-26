@@ -7,7 +7,8 @@ public enum AppTheme { Windows, Light, Dark }
 /// <summary>Where a machine's own sound comes out. The names in the file are from when only the PC could send.</summary>
 public enum SoundTarget { [JsonStringEnumMemberName("Pc")] Here, [JsonStringEnumMemberName("Laptop")] Other, Both }
 /// <param name="RemoteLink">On the PC: how to reach it from another network, as it last said or as the user pasted.</param>
-public sealed record PairedMachine(string Name, string CertSha256Hex, string? LastAddress, string? RemoteLink = null);
+/// <param name="IsSpeakerOnly">On the PC: it is a phone.</param>
+public sealed record PairedMachine(string Name, string CertSha256Hex, string? LastAddress, string? RemoteLink = null, bool IsSpeakerOnly = false);
 /// <summary>What carries remote control between two networks.</summary>
 public enum TunnelKind { Cloudflare, Ngrok }
 /// <summary>The mute state to put back if the app stopped while it was holding the speakers silent.</summary>

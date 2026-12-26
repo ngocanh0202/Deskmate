@@ -11,7 +11,8 @@ public static class WebLink
 {
     static readonly HttpClient Lookup = new() { Timeout = TimeSpan.FromSeconds(5) };
 
-    internal static Stream AsStream(WebSocket socket) => WebSocketStream.Create(socket, WebSocketMessageType.Binary, closeTimeout: TimeSpan.FromSeconds(1));
+    /// <summary>Closing it does not wait: whoever is silent on the other end could otherwise hold up threads here.</summary>
+    internal static Stream AsStream(WebSocket socket) => WebSocketStream.Create(socket, WebSocketMessageType.Binary, closeTimeout: TimeSpan.Zero);
 
     /// <exception cref="IOException">Nobody answers there, or not with a WebSocket.</exception>
     public static async Task<Stream> ConnectAsync(Uri link, CancellationToken ct)

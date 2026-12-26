@@ -177,6 +177,11 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, false); }
     }
 
+    protected override void OnPeerDevices(DeviceSnapshot d)
+    {
+        if (Peer is { } p && p.IsSpeakerOnly != d.IsSpeakerOnly) Settings.Update(s => (Second ? s.Peer2 : s.Peer) is { } now ? WithPeer(s, now with { IsSpeakerOnly = d.IsSpeakerOnly }) : s);
+    }
+
     protected override void OnLinkUp() => RemoteAllowed = false; // until it says so
 
     protected override bool Handle(ControlMessage m)
@@ -187,7 +192,8 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
             case ControlAllowed c: LaptopAllowsControl = c.Allowed; break;
             case RemoteInfo r:
                 RemoteAllowed = r.Allowed;
-                string? link = RemoteAddress.Parse(r.Link)?.ToString();
+                // No link while it is allowed only means that there is none yet, and with ngrok it will be the one we have.
+                string? link = RemoteAddress.Parse(r.Link)?.ToString() ?? (r.Allowed ? Peer?.RemoteLink : null);
                 if (Peer?.RemoteLink != link) Settings.Update(s => (Second ? s.Peer2 : s.Peer) is { } p ? WithPeer(s, p with { RemoteLink = link }) : s);
                 break;
             default: return false;

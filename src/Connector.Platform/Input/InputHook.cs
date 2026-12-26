@@ -139,7 +139,7 @@ public sealed unsafe class InputHook : IInputHook
     /// <summary>Input that is kept from Windows does not count as activity, and this PC would lock or sleep while its user works on the laptop.</summary>
     bool Swallowed(bool swallow)
     {
-        if (swallow && _engine.Owner == Owner.Laptop && Environment.TickCount64 - _nudged > NudgeMs)
+        if (swallow && (_engine.Owner == Owner.Laptop || Remote?.Active == true) && Environment.TickCount64 - _nudged > NudgeMs)
         {
             _nudged = Environment.TickCount64;
             Post(_local.Nudge);
@@ -197,10 +197,10 @@ public sealed unsafe class InputHook : IInputHook
         if (e.Vk is >= 0xAD and <= 0xAF && VolumeKey is { } volume)
             return (e.Flags & LLKHF_UP) != 0 ? false : volume((ushort)e.Vk);
         if (e.Scan == 0) return false; // some media keys have no physical code to send
-        if (e.Scan > 0xFF) return _engine.Owner == Owner.Laptop || Remote?.Active == true; // the extra Ctrl that AltGr makes; the laptop makes its own
+        if (e.Scan > 0xFF) return _engine.Owner == Owner.Laptop || (Remote?.Active == true && !_engine.IsHeldHere(0x38, true)); // the extra Ctrl that AltGr makes; the laptop makes its own
         const uint rightShift = 0x36; // reported as extended here, but it is not
         var k = new KeyMsg((ushort)e.Scan, (e.Flags & LLKHF_EXTENDED) != 0 && e.Scan != rightShift, (e.Flags & LLKHF_UP) == 0);
-        if (Remote?.Key(k) == true) return true;
+        if (Remote?.Key(k, _engine.IsHeldHere(k.Scan, k.Extended)) == true) return Swallowed(true);
         var r = _engine.Key(k.Scan, k.Extended, k.Down);
         Apply(r);
         return Swallowed(r.Swallow);

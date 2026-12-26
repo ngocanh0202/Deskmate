@@ -6,7 +6,7 @@ Dùng khi máy chính và máy phụ ở hai mạng khác nhau, và bạn muốn
 
 - Hai máy đã ghép đôi trong Deskmate, khi còn ở cùng một mạng. Chưa ghép thì link không dùng được.
 - Hai máy dùng cùng một phiên bản Deskmate.
-- Máy phụ chạy Windows, đang bật, đã đăng nhập và đang mở Deskmate.
+- Máy phụ chạy Windows, đang bật, đã đăng nhập và đang mở Deskmate. Khi bật **Qua Internet**, Deskmate giữ cho máy không ngủ, nhưng máy vẫn có thể tự khóa: nếu bạn đã đặt Windows tự khóa sau một lúc không dùng thì hãy tắt trước khi đi.
 - Một tài khoản ngrok miễn phí: đăng ký ở [dashboard.ngrok.com/signup](https://dashboard.ngrok.com/signup).
 
 ## Bật trên máy phụ
@@ -58,7 +58,8 @@ Gỡ trong **Cài đặt → Ứng dụng** của Windows. Gỡ Deskmate không 
 | `ERR_NGROK_108` | Tài khoản đang chạy ngrok ở quá nhiều chỗ (bản miễn phí được 3). Tắt bớt. |
 | Đang dùng được thì máy chính báo "Không tìm thấy" | Có thể đã hết 1 GB của tháng. Xem ở [dashboard.ngrok.com](https://dashboard.ngrok.com). Trong lúc chờ, chuyển sang Cloudflare. |
 | Máy chính báo "Không tìm thấy" ngay từ đầu | Máy phụ đang tắt, đang ngủ, hay chưa mở Deskmate. |
-| "Đang ở màn hình khóa hoặc đang hỏi quyền admin" | Windows không cho chương trình nào xem hay bấm ở hai màn hình này. Phải có người ở máy phụ. |
+| "Chưa cho xem được màn hình" | Máy phụ đang khóa hoặc đang hỏi quyền admin: Windows không cho chương trình nào xem hay bấm ở hai màn hình này, phải có người ở máy phụ. Màn hình để dọc cũng chưa xem được. |
+| Bấm và gõ không có tác dụng ở một cửa sổ | Cửa sổ đó chạy quyền admin, ví dụ Task Manager. Trước khi đi, bật **Chạy với quyền admin** trong Deskmate trên máy phụ. |
 
 ## Ai xem được máy của tôi?
 

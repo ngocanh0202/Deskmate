@@ -18,10 +18,19 @@ public sealed class RemoteKeys(Action<InputMessage> send)
         }
     }
 
+    /// <summary>The user was taken to a screen where key-ups are not seen.</summary>
+    public void Forget()
+    {
+        if (_active) send(new ReleaseAll());
+        _held.Clear();
+    }
+
+    /// <param name="heldHere">This machine saw that key go down before the window was used, and has not seen it come up.</param>
     /// <returns>True if this machine must not see it.</returns>
-    public bool Key(KeyMsg k)
+    public bool Key(KeyMsg k, bool heldHere = false)
     {
         var down = k with { Down = true };
+        if (heldHere && !_held.Contains(down)) return false;
         if (k.Down ? !_active && !_held.Contains(down) : !_held.Remove(down)) return false;
         if (k.Down) _held.Add(down);
         if (_active) send(k);
