@@ -101,7 +101,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
 
         if (pairing is null) return;
         PairingStarted?.Invoke(pairing);
-        await Task.WhenAny(pairing.Ended, Task.Delay(PairingLimit)).ConfigureAwait(false);
+        await Task.WhenAny(pairing.Ended, pairing.PeerRejected, Task.Delay(PairingLimit)).ConfigureAwait(false); // or a PC that said no would have to wait before trying again
         pairing.Dispose();
         Volatile.Write(ref _pairing, 0);
     }

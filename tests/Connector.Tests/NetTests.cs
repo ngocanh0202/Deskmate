@@ -47,6 +47,17 @@ public abstract class NetTestBase : IDisposable
 
 public sealed class PairingNetTests : NetTestBase
 {
+    [Fact]
+    public async Task After_the_pc_refuses_it_can_pair_again_at_once()
+    {
+        var (pc, laptop) = await Pair();
+        await pc.ConfirmAsync(false, Ct);
+        await laptop.PeerRejected.WaitAsync(Wait, Ct); // its user has not answered
+        await Task.Delay(300, Ct);
+        using var again = await _pc.PairAsync(new(IPAddress.Loopback, _listener.LocalPort), Ct).WaitAsync(Wait, Ct);
+        Assert.Equal(6, again.Code.Length);
+    }
+
     [Fact] // as an old phone that has only just started the app
     public async Task A_machine_that_answers_slowly_can_still_be_paired()
     {
