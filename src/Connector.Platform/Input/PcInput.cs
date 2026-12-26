@@ -43,6 +43,14 @@ public sealed class PcInput : IDisposable
         set { if (_adminWindow == value) return; _adminWindow = value; Update(); }
     }
 
+    bool _firstIsScreen;
+    /// <summary>The first machine shows an extra monitor of this one, so the cursor gets there by itself.</summary>
+    public bool FirstIsScreen
+    {
+        get => _firstIsScreen;
+        set { if (_firstIsScreen == value) return; _firstIsScreen = value; Update(); }
+    }
+
     public IInputHook Hook { get; }
     public Owner Owner => _engine.Owner;
     public bool Locked => _engine.Locked;
@@ -60,7 +68,7 @@ public sealed class PcInput : IDisposable
     void Update() => Hook.Invoke(() =>
     {
         var s = _session.Settings.Current;
-        var laptop = _session.State == LinkState.Connected ? _session.LaptopLayout : null;
+        var laptop = _session.State == LinkState.Connected && !_firstIsScreen ? _session.LaptopLayout : null;
         bool share = s.InputEnabled && !_adminWindow, enabled = share && _session.LaptopAllowsControl;
         var second = share && _second is { State: LinkState.Connected, LaptopAllowsControl: true } ? _second.LaptopLayout : null;
         bool lost = _engine.OnSecond ? second is null : laptop is null || !enabled;

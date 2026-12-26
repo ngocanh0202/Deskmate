@@ -27,7 +27,7 @@ public abstract class SessionTestBase : IAsyncLifetime
     protected static readonly ScreenLayout LaptopScreen = new([new(0, 0, 1600, 900)]);
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "connector-tests", "session-" + Guid.NewGuid().ToString("N"));
-    readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp());
+    readonly Ports _ports = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp(), FreeTcp());
     readonly int _laptopAudio = FreeUdp(); // two real machines never compete for one port
     protected readonly FakeDevices _laptopDevices = new("Loa laptop");
     protected SettingsService _pcSettings = null!, _laptopSettings = null!;
@@ -69,7 +69,7 @@ public abstract class SessionTestBase : IAsyncLifetime
         while (!ok()) { Assert.True(DateTime.UtcNow < end, "Timed out waiting for the condition."); await Task.Delay(20, Ct); }
     }
     // ---- A second machine beside the PC. On one test machine it needs ports of its own.
-    readonly Ports _ports2 = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp());
+    readonly Ports _ports2 = new(FreeTcp(), FreeUdp(), FreeUdp(), FreeUdp(), FreeTcp());
     protected readonly FakeDevices _thirdDevices = new("Loa máy ba");
     protected SettingsService _thirdSettings = null!;
     protected PcSession _pc2 = null!;
@@ -372,6 +372,21 @@ public sealed class SharedInputTests : SessionTestBase
         await Until(() => _sink.Sent.Count >= 2);
         Assert.Equal(INPUT_MOUSE, _sink.Sent[0].Type);
         Assert.Equal(0x1E, _sink.Sent[1].Keyboard.Scan);
+    }
+
+    [Fact]
+    public async Task The_cursor_does_not_jump_to_a_machine_that_is_a_screen()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540);
+        Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
+        pc.FirstIsScreen = true;
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        Push(-1, 540);
+        Assert.Equal(Owner.Pc, _hook.Engine.Owner);
+        pc.FirstIsScreen = false;
+        Push(-1, 540);
+        Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
     }
 
     static bool IsHiding(INPUT i) => i.Type == INPUT_MOUSE && i.Mouse.Dx > 65500; // the last column of pixels

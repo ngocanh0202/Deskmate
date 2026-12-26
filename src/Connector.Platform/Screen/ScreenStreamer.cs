@@ -98,7 +98,7 @@ public sealed class ScreenStreamer : IDisposable
                     encoder.WaitUntilReady();
                     if (source.Wait(again < Refinements ? Still : Idle)) again = 0;
                     else if (_needsKey) { }
-                    else if (again++ >= Refinements || !key && number == 1) continue;
+                    else if (again++ >= Refinements) continue;
                     if (_stop) return;
                     if (_needsKey) { _needsKey = false; key = true; }
                     long taken = Stopwatch.GetTimestamp();
