@@ -8,11 +8,19 @@ namespace Connector.Platform.Screen;
 public sealed class VirtualDisplay : IExtraMonitor
 {
     const string Maker = "Virtual Display Driver";
-    const uint Position = 0x20, Size = 0x180000, Rate = 0x400000, Attached = 1, Primary = 4;
+    const uint Position = 0x20, Extent = 0x180000, Rate = 0x400000, Attached = 1, Primary = 4;
     const uint Later = 0x10000001, MakePrimary = 0x10; // CDS_UPDATEREGISTRY | CDS_NORESET, CDS_SET_PRIMARY
 
     public bool Installed => DisplayDriver.IsInstalled && Find() is not null;
-    public bool IsAttached => Find() is { } d && (d.Flags & Attached) != 0;
+    public bool IsAttached => Size is not null;
+    public (int Width, int Height)? Size
+    {
+        get
+        {
+            var m = NewMode();
+            return Find() is { } d && (d.Flags & Attached) != 0 && EnumDisplaySettingsExW(d.Name, -1, ref m, 0) ? ((int)m.Width, (int)m.Height) : null;
+        }
+    }
 
     static IEnumerable<Device> All()
     {
@@ -24,8 +32,8 @@ public sealed class VirtualDisplay : IExtraMonitor
         }
     }
 
-    /// <summary>Its name, such as \\.\DISPLAY5, can change, so it is looked up each time.</summary>
-    static Device? Find() => All().Where(d => d.Description == Maker).Select(d => (Device?)d).FirstOrDefault();
+    /// <summary>Its name, such as \\.\DISPLAY5, can change, so it is looked up each time. One that another program installed is not ours to touch.</summary>
+    static Device? Find() => !DisplayDriver.IsOurs ? null : All().Where(d => d.Description == Maker).Select(d => (Device?)d).FirstOrDefault();
 
     static Mode NewMode() => new() { Bytes = (ushort)Marshal.SizeOf<Mode>() };
 
@@ -46,12 +54,11 @@ public sealed class VirtualDisplay : IExtraMonitor
         if (Find() is not { } d || others.Count == 0) return false;
         var place = new ScreenLayout([.. others.Select(o => o.Place)]).Beside(side, width, height);
         var m = NewMode();
-        (m.Fields, m.X, m.Y, m.Width, m.Height, m.Frequency) = (Position | Size | Rate, place.Left, place.Top, (uint)width, (uint)height, 60);
+        (m.Fields, m.X, m.Y, m.Width, m.Height, m.Frequency) = (Position | Extent | Rate, place.Left, place.Top, (uint)width, (uint)height, 60);
         int asked = ChangeDisplaySettingsExW(d.Name, ref m, 0, Later, 0), done = ChangeDisplaySettingsExW(null, 0, 0, 0, 0);
         for (int i = 0; i < 40; i++)
         {
-            var now = NewMode();
-            if (IsAttached && EnumDisplaySettingsExW(d.Name, -1, ref now, 0) && (now.Width, now.Height) == (m.Width, m.Height)) return true;
+            if (Size == (width, height)) return true;
             Thread.Sleep(50);
         }
         Trace.TraceWarning($"The extra monitor was not attached: {asked}, {done}");
@@ -69,7 +76,7 @@ public sealed class VirtualDisplay : IExtraMonitor
             ChangeDisplaySettingsExW(other.Name, ref p, 0, Later | MakePrimary, 0);
         }
         var m = NewMode();
-        m.Fields = Position | Size; // no size: not part of the desktop
+        m.Fields = Position | Extent; // no size: not part of the desktop
         int asked = ChangeDisplaySettingsExW(d.Name, ref m, 0, Later, 0), done = ChangeDisplaySettingsExW(null, 0, 0, 0, 0);
         if ((asked | done) != 0) Trace.TraceWarning($"The extra monitor was not detached: {asked}, {done}");
     }

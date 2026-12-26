@@ -42,7 +42,7 @@ public sealed class DisplayDriver(HttpMessageHandler http, string directory, str
 
     /// <summary>The driver is on this machine and Deskmate put it there.</summary>
     public static bool IsInstalled => IsOurs && Devices().Any();
-    static bool IsOurs
+    internal static bool IsOurs
     {
         get { using var key = Registry.LocalMachine.OpenSubKey(SettingsKey); return Folder.Equals(key?.GetValue(SettingsName) as string, StringComparison.OrdinalIgnoreCase); }
     }
@@ -183,9 +183,11 @@ public sealed class DisplayDriver(HttpMessageHandler http, string directory, str
         new VirtualDisplay().Detach();
         foreach (var d in (string[])[.. Devices(), .. Devices(monitors: true)]) PnpUtil("/remove-device", d);
         foreach (var inf in Packages()) PnpUtil("/delete-driver", inf, "/uninstall");
+        // Without the key it would look like another program's, and nobody could remove it here any more.
+        if (Devices().Any()) return DisplaySetupResult.Failed;
         Registry.LocalMachine.DeleteSubKeyTree(SettingsKey, throwOnMissingSubKey: false);
         Delete(Folder);
-        return Devices().Any() ? DisplaySetupResult.Failed : DisplaySetupResult.Done;
+        return DisplaySetupResult.Done;
     }
 
     /// <summary>Windows' names for the driver's package, such as oem12.inf. It copies the file under that name.</summary>

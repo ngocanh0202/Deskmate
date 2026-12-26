@@ -32,6 +32,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _ui = DispatcherQueue.GetForCurrentThread();
+        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown; // it lives in the tray, also after its only visible window closes
         Host = new AppHost(Program.DataDirectory);
         Host.ElevationWanted += () => OnUi(AskElevation);
         Host.PictureChanged += () => OnUi(ShowPicture);
@@ -44,7 +45,7 @@ public partial class App : Application
 
     static void ShowPicture()
     {
-        if (Host.ScreenIn?.Viewer?.Target is SwapChainTarget { Pointer: not 0 } target)
+        if (Host.ScreenIn?.Viewer?.Target is SwapChainTarget target)
         {
             if (_screen is null)
             {

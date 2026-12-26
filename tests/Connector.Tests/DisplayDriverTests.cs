@@ -91,8 +91,7 @@ public sealed class RealScreenTests : SessionTestBase
         using var monitors = new Platform.Input.MonitorReader();
         var main = Assert.Single(monitors.Current.Monitors);
         SeenPictures? seen = null;
-        var display = new Watched();
-        using var screen = new SecondScreen(_pc, display); using var laptop = new ScreenReceiver(_laptop, (w, h) => seen = new(w, h));
+        using var screen = new SecondScreen(_pc, new VirtualDisplay()); using var laptop = new ScreenReceiver(_laptop, (w, h) => seen = new(w, h));
         PairDirectly(); _laptop.Start(); _pc.Start();
         await Until(() => BothConnected);
         _pcSettings.Update(s => s with { SecondScreen = true });
@@ -110,7 +109,7 @@ public sealed class RealScreenTests : SessionTestBase
             for (int i = 0; i < 50 && !cursor; i++) { MoveTo(-803 + i % 2, 441); await Task.Delay(50, Ct); cursor = (seen!.Colour & 0xFF) > 200; }
             var info = new CursorInfo { Bytes = Marshal.SizeOf<CursorInfo>() };
             GetCursorInfo(ref info);
-            Say($"Cursor in the picture: {cursor}; Windows shows it: {info.Flags}; at {info.At.X},{info.At.Y}; mouse present: {GetSystemMetrics(19)}; reported apart: {display.Last?.PointerApart}; colour {seen!.Colour:X6}");
+            Say($"Cursor in the picture: {cursor}; Windows shows it: {info.Flags}; at {info.At.X},{info.At.Y}; mouse present: {GetSystemMetrics(19)}; colour {seen!.Colour:X6}");
             Assert.True(cursor);
             MoveTo(-1100, 250);
             await Until(() => seen!.Shows(Grey));
@@ -125,17 +124,6 @@ public sealed class RealScreenTests : SessionTestBase
     const uint Grey = 0x646464; // Windows' colour for a window's frame, which a "black" rectangle has
     /// <summary>Windows hides the cursor until a mouse was really moved.</summary>
     static void MoveTo(int x, int y) { SetCursorPos(x - 1, y); mouse_event(1, 1, 0, 0, 0); SetCursorPos(x, y); }
-
-    /// <summary>Remembers the copy that was opened last.</summary>
-    sealed class Watched : IExtraMonitor
-    {
-        readonly VirtualDisplay _real = new();
-        public DesktopCapture? Last;
-        public bool Installed => _real.Installed;
-        public bool Attach(Side side, int width, int height) => _real.Attach(side, width, height);
-        public void Detach() => _real.Detach();
-        public IPictureSource Open(int width, int height) => Last = (DesktopCapture)_real.Open(width, height);
-    }
 
     /// <summary>With a thread of its own that answers Windows, as a real program has.</summary>
     sealed class GreyWindow : IDisposable

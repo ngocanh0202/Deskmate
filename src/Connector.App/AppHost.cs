@@ -72,6 +72,13 @@ public sealed class AppHost
     /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
     public event Action? StatusChanged;
 
+    void OnScreen()
+    {
+        bool attached = Screen?.IsAttached == true;
+        if (Input is { } i) i.FirstIsScreen = attached;
+        if (!attached) Program.AfterPowerCut.Cancel();
+    }
+
     /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced or the default microphone is ours, and takes the extra monitor away.</summary>
     void StartWatchdog()
     {
@@ -137,8 +144,8 @@ public sealed class AppHost
                 try { Input = new(Pc, Monitors, Pc2) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
                 Screen = new(Pc, new VirtualDisplay());
-                Screen.Attaching += StartWatchdog;
-                Screen.Changed += () => { if (Input is { } i) i.FirstIsScreen = Screen?.IsAttached == true; };
+                Screen.Attaching += () => { StartWatchdog(); Program.AfterPowerCut.Run(Environment.ProcessPath!, [Program.RestoreArgument, .. Program.ProfileArgs]); };
+                Screen.Changed += OnScreen;
                 break;
             case Role.Laptop:
                 Laptop = new(Settings, _cert, name, Devices, Monitors, Ports.Default);
@@ -172,7 +179,7 @@ public sealed class AppHost
     /// <summary>Gives input back to the PC and disconnects. Also call it before the app exits.</summary>
     public void StopSession()
     {
-        Screen?.Dispose(); Screen = null;
+        if (Screen is { } screen) { screen.Dispose(); if (!screen.IsAttached) Program.AfterPowerCut.Cancel(); Screen = null; }
         ScreenIn?.Dispose(); ScreenIn = null;
         _tabs?.Dispose(); _tabs = null;
         Input?.Dispose(); Input = null;

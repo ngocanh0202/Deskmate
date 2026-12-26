@@ -25,10 +25,22 @@ public static class Program
     /// <summary>Started by Windows: stay in the tray.</summary>
     public static bool StartHidden { get; private set; }
 
+    /// <summary>Starts this app only to put things back, and nothing else.</summary>
+    public const string RestoreArgument = "--restore";
+    /// <summary>Set while the extra monitor is there. Windows would bring it back at the next start, when nobody may be showing it.</summary>
+    public static NextLogon AfterPowerCut { get; } = new("Deskmate");
+
     /// <summary>Gives this machine back what a copy of the app that is gone may have changed.</summary>
-    static void Restore()
+    /// <param name="patience">Windows refuses to take the monitor away while it is locked, for example.</param>
+    static void Restore(TimeSpan patience)
     {
-        if (DisplayDriver.IsInstalled) new VirtualDisplay().Detach();
+        var monitor = new VirtualDisplay();
+        for (var end = DateTime.UtcNow + patience; monitor.IsAttached; Thread.Sleep(1000))
+        {
+            monitor.Detach();
+            if (!monitor.IsAttached || DateTime.UtcNow > end) break;
+        }
+        if (!monitor.IsAttached) AfterPowerCut.Cancel();
         var settings = new SettingsService(new SettingsStore(DataDirectory));
         new PcMuteGuard(new WindowsEndpointMute(), settings).RestorePending();
         new MicrophoneDefaults(new WindowsDefaultDevices(), settings).Release();
@@ -72,9 +84,11 @@ public static class Program
                 return 0;
             }
             try { using var app = Process.GetProcessById(watched); app.WaitForExit(); } catch (ArgumentException) { }
-            Restore();
+            Restore(TimeSpan.FromMinutes(10));
             return 0;
         }
+
+        if (args.Contains(RestoreArgument)) { Restore(TimeSpan.FromMinutes(1)); return 0; }
 
         if (Array.IndexOf(args, VirtualSpeaker.Argument) is >= 0 and var c && c + 2 < args.Length) return VirtualSpeaker.RunSetup(args[c + 1], args[c + 2]);
 
@@ -101,7 +115,7 @@ public static class Program
             WaitForOthers();
             if (cleanup)
             {
-                Restore();
+                Restore(TimeSpan.FromSeconds(5));
                 if (DisplayDriver.IsInstalled) DisplayDriver.RunSetup(["remove"]); // the uninstaller is an admin
                 AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
                 new SettingsService(new SettingsStore(DataDirectory)).Update(s => s with { LogonTaskMade = false });

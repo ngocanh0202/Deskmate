@@ -9,17 +9,18 @@ public sealed class SecondScreenTests : SessionTestBase
     /// <summary>Stands in for the driver.</summary>
     sealed class FakeMonitor : IExtraMonitor
     {
-        public volatile bool IsInstalled = true, CanAttach = true;
+        public volatile bool IsInstalled = true, CanAttach = true, CanDetach = true, CanOpen = true;
         public volatile object? Attached; public int Attachments; public volatile DrawnSource? Source; (int W, int H) _size;
         public bool Installed => IsInstalled;
         public bool Attach(Side side, int width, int height) { if (!CanAttach) return false; _size = (width, height); Attached = (side, width, height); Interlocked.Increment(ref Attachments); return true; }
-        public void Detach() => Attached = null;
-        public IPictureSource Open(int width, int height) => Source = new(_size.W, _size.H);
+        public (int, int)? Size => Attached is (Side, int w, int h) ? (w, h) : null;
+        public void Detach() { if (CanDetach) Attached = null; }
+        public IPictureSource Open(int width, int height) => !CanOpen ? throw new PictureLostException("Not now.") : Source = new(_size.W, _size.H);
     }
     readonly FakeMonitor _monitor = new();
     volatile SeenPictures? _seen;
 
-    SecondScreen Screen() => new(_pc, _monitor) { Grace = TimeSpan.FromMilliseconds(300), Hardware = false };
+    SecondScreen Screen() => new(_pc, _monitor) { Grace = TimeSpan.FromMilliseconds(300), NoPictureWait = TimeSpan.FromMilliseconds(1500), Hardware = false };
     ScreenReceiver Receiver() => new(_laptop, (w, h) => _seen = new(w, h)) { Grace = TimeSpan.FromMilliseconds(500) };
     async Task Connected()
     {
@@ -137,5 +138,79 @@ public sealed class SecondScreenTests : SessionTestBase
         Assert.True(early); Assert.Null(_monitor.Attached);
         Assert.True(_pcSettings.Current.SecondScreen); // it was not the user who ended it
         await Until(() => laptop.Viewer is null);
+    }
+
+    [Fact]
+    public async Task A_monitor_that_was_resized_or_taken_away_is_put_right()
+    {
+        using var screen = Screen(); using var laptop = Receiver();
+        await Connected(); Want(true);
+        await Until(() => screen.State == SecondScreenState.Showing);
+        foreach (object? now in (object?[])[(Side.Left, 800, 600), null])
+        {
+            var source = _monitor.Source!;
+            _monitor.Attached = now; source.Broken = true;
+            await Until(() => _monitor.Source != source && screen.State == SecondScreenState.Showing);
+            Assert.Equal((Side.Left, 1600, 900), _monitor.Attached);
+        }
+    }
+
+    [Fact]
+    public async Task Without_pictures_there_is_no_monitor()
+    {
+        _monitor.CanOpen = false;
+        using var screen = Screen(); using var laptop = Receiver();
+        await Connected(); Want(true);
+        await Until(() => screen.State == SecondScreenState.NoPicture && _monitor.Attached is null && !screen.IsAttached);
+        await Until(() => laptop.Viewer is null);
+        _monitor.CanOpen = true;
+        await Until(() => screen.State == SecondScreenState.Showing);
+    }
+
+    [Fact]
+    public async Task A_monitor_that_Windows_does_not_let_go_is_taken_away_later()
+    {
+        using var screen = new SecondScreen(_pc, _monitor) { TryAgain = TimeSpan.FromMilliseconds(300), Hardware = false }; using var laptop = Receiver();
+        await Connected(); Want(true);
+        await Until(() => screen.State == SecondScreenState.Showing);
+        _monitor.CanDetach = false; Want(false);
+        await Until(() => screen.State == SecondScreenState.Off);
+        Assert.True(screen.IsAttached);
+        _monitor.CanDetach = true;
+        await Until(() => _monitor.Attached is null && !screen.IsAttached);
+    }
+
+    [Fact]
+    public async Task A_monitor_that_Windows_attached_by_itself_goes_away()
+    {
+        using var screen = Screen();
+        await Task.Delay(100, Ct);
+        _monitor.Attached = (Side.Right, 1920, 1080);
+        await Until(() => _monitor.Attached is null);
+    }
+
+    [Fact]
+    public async Task It_is_gone_before_Windows_shuts_down_and_back_if_that_was_cancelled()
+    {
+        using var screen = Screen(); using var laptop = Receiver();
+        await Connected(); Want(true);
+        await Until(() => screen.State == SecondScreenState.Showing);
+        screen.PauseFor(TimeSpan.FromSeconds(1));
+        Assert.Null(_monitor.Attached);
+        await Until(() => screen.State == SecondScreenState.Showing);
+    }
+
+    [Fact]
+    public async Task Another_way_to_the_same_machine_leaves_the_windows_where_they_are()
+    {
+        using var screen = new SecondScreen(_pc, _monitor) { Grace = TimeSpan.FromSeconds(20), Hardware = false }; using var laptop = Receiver();
+        await Connected(); Want(true);
+        await Until(() => screen.State == SecondScreenState.Showing);
+        var (source, was) = (_monitor.Source, _pc.PeerAddress);
+        _pcSettings.Update(s => s with { Peer = s.Peer! with { LastAddress = "127.0.0.2" } });
+        _pc.Start(); // as when a cable is found
+        await Until(() => _monitor.Source != source && screen.State == SecondScreenState.Showing);
+        Assert.NotEqual(was, _pc.PeerAddress);
+        Assert.Equal(1, _monitor.Attachments);
     }
 }

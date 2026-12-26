@@ -52,6 +52,7 @@ public sealed class SecondScreenViewModel : INotifyPropertyChanged, IDisposable
         SecondScreenState.Asking => $"Đang mở trên {Name}…",
         SecondScreenState.Refused => $"{Name} chưa hiện được hình. Hãy xem mục \"Cho phép máy chính điều khiển máy này\" trên máy đó đã bật chưa.",
         SecondScreenState.Failed => "Windows chưa tạo được màn hình thứ hai. Deskmate đang thử lại.",
+        SecondScreenState.NoPicture => $"Không gửi được hình sang {Name}, nên màn hình thứ hai tạm đóng. Hãy xem tường lửa trên máy đó có chặn Deskmate không. Deskmate sẽ thử lại sau một phút.",
         SecondScreenState.Showing => _screen.DelayMs >= 1 ? $"Đang hiện trên {Name}, trễ khoảng {_screen.DelayMs:F0} ms." : $"Đang hiện trên {Name}.",
         _ => "",
     };

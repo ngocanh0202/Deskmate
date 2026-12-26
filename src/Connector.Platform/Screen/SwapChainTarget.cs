@@ -4,7 +4,7 @@ using Vortice.DXGI;
 
 namespace Connector.Platform.Screen;
 
-/// <summary>Pictures for a SwapChainPanel. The window that has the panel takes <see cref="Pointer"/>.</summary>
+/// <summary>Pictures for a SwapChainPanel. The window that has the panel gets the swap chain with <see cref="Use"/>.</summary>
 public sealed class SwapChainTarget : IPictureTarget
 {
     readonly IDXGISwapChain1 _chain;
@@ -30,8 +30,17 @@ public sealed class SwapChainTarget : IPictureTarget
     public int Height { get; }
     public Gpu Gpu { get; }
     public ID3D11Texture2D Picture { get; }
-    /// <summary>The IDXGISwapChain. Null once this is disposed.</summary>
-    public nint Pointer { get { lock (_chain) return _chain.NativePointer; } }
+    /// <summary>Hands out the IDXGISwapChain, which cannot go away meanwhile.</summary>
+    /// <returns>False once this is disposed.</returns>
+    public bool Use(Action<nint> what)
+    {
+        lock (_chain)
+        {
+            if (_chain.NativePointer == 0) return false;
+            what(_chain.NativePointer);
+            return true;
+        }
+    }
 
     /// <param name="scale">Size on the panel, in its own units, for one pixel.</param>
     public void SetScale(float scale) { lock (_chain) if (_chain2.NativePointer != 0) _chain2.MatrixTransform = Matrix3x2.CreateScale(scale); }

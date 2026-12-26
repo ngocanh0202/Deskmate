@@ -29,8 +29,8 @@ public sealed partial class ScreenWindow : Window
     /// <summary>Shows the pictures that arrive there from now on.</summary>
     public void Show(SwapChainTarget target)
     {
+        if (!target.Use(SetSwapChain)) return; // over already; what follows is on its way
         _target = target;
-        SetSwapChain(target.Pointer);
         Fit();
         Activate();
         // Nobody clicked on this machine, so Windows may not let it come to the front by itself.
