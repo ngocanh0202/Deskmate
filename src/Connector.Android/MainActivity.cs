@@ -14,7 +14,7 @@ namespace Connector.Android;
 
 /// <summary>The only screen: pair, see what is going on, stop.</summary>
 [Activity(Label = "Deskmate", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop, Theme = "@android:style/Theme.DeviceDefault.DayNight",
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode)]
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout)]
 public sealed class MainActivity : Activity
 {
     readonly Handler _ui = new(Looper.MainLooper!);
@@ -93,6 +93,12 @@ public sealed class MainActivity : Activity
         _update = Add(page, Press("", () => StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(NewVersion.Page)))));
         _update.Visibility = ViewStates.Gone;
         SetContentView(scroll);
+        // From Android 15 on the page lies behind the clock and the battery, whose white would not show on a light page.
+        if (OperatingSystem.IsAndroidVersionAtLeast(35) && (Resources!.Configuration!.UiMode & global::Android.Content.Res.UiMode.NightMask) != global::Android.Content.Res.UiMode.NightYes)
+        {
+            const int light = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
+            Window!.InsetsController?.SetSystemBarsAppearance(light, light);
+        }
     }
 
     static void Show(View v, bool yes) => v.Visibility = yes ? ViewStates.Visible : ViewStates.Gone;

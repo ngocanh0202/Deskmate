@@ -12,19 +12,23 @@ timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" !
 adb shell settings put global window_animation_scale 0; adb shell settings put system screen_off_timeout 600000
 
 ok() { echo "OK      $1"; }; bad() { echo "FAILED  $1"; failed=1; }
-check() { local what=$1 limit=$2; shift 2; for ((i = 0; i < limit; i++)); do if "$@" >/dev/null 2>&1; then ok "$what (${i}s)"; return; fi; sleep 1; done; bad "$what"; }
+# Looks until $2 seconds have passed, and at least three times: reading the screen can itself take ten seconds.
+check() { local what=$1 limit=$2 from=$SECONDS i=0; shift 2; while :; do if "$@" >/dev/null 2>&1; then ok "$what ($((SECONDS - from))s)"; return; fi; i=$((i + 1)); [ $i -ge 3 ] && [ $((SECONDS - from)) -ge "$limit" ] && break; sleep 1; done; bad "$what"; }
 screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 texts() { screen | grep -oE 'text="[^"]+"' ; }
 sees() { screen | grep -qF "$1"; }
 tap() { local b; b=$(screen | tr '>' '\n' | grep -F "text=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr '][' ',,' | tr -s ,); IFS=, read -r _ a b2 c d _ <<<"$b"; [ -n "${d:-}" ] && adb shell input tap $(((a + c) / 2)) $(((b2 + d) / 2)); }
 picture() { adb exec-out screencap -p >"phone/$1.png"; }
 pc() { grep -q "$1" phone/pc.txt; }
-plays() { adb shell dumpsys audio | grep "AudioPlaybackConfiguration" | grep -q "state:started"; }
+plays() { adb shell dumpsys audio | grep -E "u/pid:$uid/" | grep -q "state:started"; }
 runs() { adb shell dumpsys activity services $app | grep -q "isForeground=true"; }
 start_pc() { dotnet "$PC" phone/pcdata >>phone/pc.txt 2>&1 & pcid=$!; }
 
 adb install -r "$apk" || exit 1
 [ "$api" -ge 33 ] && adb shell pm grant $app android.permission.POST_NOTIFICATIONS
+uid=$(adb shell pm list packages -U $app | grep -oE 'uid:[0-9]+' | cut -d: -f2); echo "uid $uid"; [ -n "$uid" ] || exit 1
+# The ports lead to the emulator's mobile network. Android 10 cuts what runs over it 30 seconds after Wi-Fi has come up beside it.
+[ "$api" -lt 30 ] && { adb shell svc wifi disable; sleep 5; }
 adb logcat -c
 for r in tcp:47800 udp:47801 udp:47802; do adb emu redir add $r:${r#*:}; done
 adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -71,7 +75,7 @@ check "the notification stops it" 15 stopped; adb shell cmd statusbar collapse
 kill $pcid 2>/dev/null
 
 adb logcat -d >phone/logcat.txt
-if grep -E "FATAL EXCEPTION|ANR in $app|Unhandled" phone/logcat.txt; then grep -A12 "FATAL EXCEPTION" phone/logcat.txt | head -40; bad "no crash"; else ok "no crash"; fi
+if grep -E "Process: $app|ANR in $app|Unhandled|Fatal signal.*$app" phone/logcat.txt; then grep -A12 "FATAL EXCEPTION" phone/logcat.txt | head -40; bad "no crash"; else ok "no crash"; fi
 echo "--- PC"; cat phone/pc.txt; echo "--- log"; grep -E " Deskmate|DOTNET|mono-rt" phone/logcat.txt | tail -20
 adb emu kill >/dev/null 2>&1
 exit $failed
