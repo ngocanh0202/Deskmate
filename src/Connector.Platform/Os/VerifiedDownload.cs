@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 
 namespace Connector.Platform.Os;
@@ -53,6 +54,17 @@ internal static class VerifiedDownload
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
             || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw new DownloadException("The download failed.", e); }
         throw new DownloadException("The downloaded file does not match its checksum.");
+    }
+
+    /// <summary>Checks and unpacks the same bytes, so a change to the file in between does nothing.</summary>
+    /// <exception cref="DownloadException">It is not the file that was downloaded.</exception>
+    public static void Unpack(string zip, string to, string sha256)
+    {
+        using var package = new MemoryStream(File.ReadAllBytes(zip));
+        if (!Matches(package, sha256)) throw new DownloadException("The package was changed after the download.");
+        package.Position = 0;
+        using var archive = new ZipArchive(package, ZipArchiveMode.Read);
+        archive.ExtractToDirectory(to);
     }
 
     public static bool Matches(Stream file, string sha256) => Convert.ToHexString(SHA256.HashData(file)).Equals(sha256, StringComparison.OrdinalIgnoreCase);

@@ -1,0 +1,34 @@
+name: Second screen
+
+# Installs the virtual display driver through the app, shows its monitor on "another machine", and removes it.
+on:
+  push:
+    branches: ["build/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Connector.Tests
+      - run: dotnet build src/Connector.App
+      - name: Install, show, remove
+        shell: pwsh
+        run: |
+          $trusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPublisher).Count
+          $env:DESKMATE_EXE = (Get-ChildItem src/Connector.App/bin -Recurse -Filter Deskmate.exe)[0].FullName
+          $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
+          & $t -explicit only -class Connector.Tests.RealScreenTests -diagnostics | Tee-Object out.txt
+          if ($LASTEXITCODE) { Get-Content C:\Windows\INF\setupapi.dev.log -Tail 40; throw "It failed" }
+          if (-not (Select-String -Path out.txt 'Total: 5,')) { throw "The tests did not run" }
+          if (@(Get-ChildItem Cert:\LocalMachine\TrustedPublisher).Count -ne $trusted) { throw "The publisher is still trusted" }
+          if ($left = Get-PnpDevice | Where-Object { "$($_.HardwareID)" -match 'MttVDD|MTT1337' }) { $left; throw "Something of the driver is left" }
+          if (Test-Path HKLM:\SYSTEM\CurrentControlSet\Services\MttVDD) { throw "The driver's service is left" }

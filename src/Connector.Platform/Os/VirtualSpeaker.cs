@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO.Compression;
 using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 
@@ -104,14 +103,9 @@ public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, Ca
         finally { Delete(work); }
     }
 
-    /// <summary>Checks and unpacks the same bytes, so a change to the file in between does nothing.</summary>
     internal static string Unpack(string zip, string to, CableDriver driver)
     {
-        using var package = new MemoryStream(File.ReadAllBytes(zip));
-        if (!VerifiedDownload.Matches(package, driver.Sha256)) throw new DownloadException("The package was changed after the download.");
-        package.Position = 0;
-        using var archive = new ZipArchive(package, ZipArchiveMode.Read);
-        archive.ExtractToDirectory(to);
+        VerifiedDownload.Unpack(zip, to, driver.Sha256);
         return Path.Combine(to, driver.SetupName);
     }
 

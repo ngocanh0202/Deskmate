@@ -6,6 +6,7 @@ using System.Text;
 using Connector.Core;
 using Connector.Platform.Audio;
 using Connector.Platform.Os;
+using Connector.Platform.Screen;
 using Connector.Platform.Sessions;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -74,6 +75,8 @@ public static class Program
         }
 
         if (Array.IndexOf(args, VirtualSpeaker.Argument) is >= 0 and var c && c + 2 < args.Length) return VirtualSpeaker.RunSetup(args[c + 1], args[c + 2]);
+
+        if (Array.IndexOf(args, DisplayDriver.Argument) is >= 0 and var v) return DisplayDriver.RunSetup(args[(v + 1)..]);
 
         var id = "Deskmate-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataDirectory.ToLowerInvariant())))[..16];
         // Open to this user by name: an admin copy's objects would otherwise be closed to a normal second launch.
