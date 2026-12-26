@@ -98,22 +98,22 @@ public sealed class RealScreenTests : SessionTestBase
         _pcSettings.Update(s => s with { SecondScreen = true });
         await Until(() => screen.State == SecondScreenState.Showing, TimeSpan.FromSeconds(20));
 
-        // A black window over the middle of the extra monitor, which is 1600 x 900 and left of the main one.
-        using (new BlackWindow(-1200, 200, 800, 500))
+        // A grey window over the middle of the extra monitor, which is 1600 x 900 and left of the main one.
+        using (new GreyWindow(-1200, 200, 800, 500))
         {
-            SetCursorPos(100, 100);
-            await Until(() => seen!.Shows(0));
+            MoveTo(100, 100);
+            await Until(() => seen!.Shows(Grey));
             Say($"Encoder: {screen.Encoder}, {screen.DelayMs:F0} ms, {screen.Bits / 1_000_000.0:F1} Mbit/s");
 
             // The white inside of the arrow over the pixel that is looked at.
             bool cursor = false;
-            for (int i = 0; i < 50 && !cursor; i++) { SetCursorPos(-803 + i % 2, 441); await Task.Delay(50, Ct); cursor = (seen!.Colour & 0xFF) > 100; }
+            for (int i = 0; i < 50 && !cursor; i++) { MoveTo(-803 + i % 2, 441); await Task.Delay(50, Ct); cursor = (seen!.Colour & 0xFF) > 200; }
             var info = new CursorInfo { Bytes = Marshal.SizeOf<CursorInfo>() };
             GetCursorInfo(ref info);
             Say($"Cursor in the picture: {cursor}; Windows shows it: {info.Flags}; at {info.At.X},{info.At.Y}; mouse present: {GetSystemMetrics(19)}; reported apart: {display.Last?.PointerApart}; colour {seen!.Colour:X6}");
             Assert.True(cursor);
-            SetCursorPos(-1100, 250);
-            await Until(() => seen!.Shows(0));
+            MoveTo(-1100, 250);
+            await Until(() => seen!.Shows(Grey));
 
             _pcSettings.Update(s => s with { SecondScreen = false });
             await Until(() => screen.State == SecondScreenState.Off && monitors.Current.Monitors.Count == 1);
@@ -121,6 +121,10 @@ public sealed class RealScreenTests : SessionTestBase
             await Until(() => { GetCursorPos(out var p); return p.X >= 0; });
         }
     }
+
+    const uint Grey = 0x646464; // Windows' colour for a window's frame, which a "black" rectangle has
+    /// <summary>Windows hides the cursor until a mouse was really moved.</summary>
+    static void MoveTo(int x, int y) { SetCursorPos(x - 1, y); mouse_event(1, 1, 0, 0, 0); SetCursorPos(x, y); }
 
     /// <summary>Remembers the copy that was opened last.</summary>
     sealed class Watched : IExtraMonitor
@@ -134,11 +138,11 @@ public sealed class RealScreenTests : SessionTestBase
     }
 
     /// <summary>With a thread of its own that answers Windows, as a real program has.</summary>
-    sealed class BlackWindow : IDisposable
+    sealed class GreyWindow : IDisposable
     {
         readonly Thread _thread;
         volatile bool _stop;
-        public BlackWindow(int x, int y, int w, int h)
+        public GreyWindow(int x, int y, int w, int h)
         {
             _thread = new(() =>
             {
@@ -192,6 +196,7 @@ public sealed class RealScreenTests : SessionTestBase
     [DllImport("user32")] static extern bool DestroyWindow(nint window);
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public int Bytes; public uint Flags; public nint Cursor; public Point At; }
+    [DllImport("user32")] static extern void mouse_event(uint flags, int x, int y, uint data, nint more);
     [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
     [DllImport("user32")] static extern int GetSystemMetrics(int what);
     [DllImport("user32")] static extern bool GetCursorPos(out Point p);
