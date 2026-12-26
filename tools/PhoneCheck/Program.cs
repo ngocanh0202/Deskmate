@@ -27,6 +27,13 @@ if (settings.Current.Peer is null)
         catch (OperationCanceledException) { Say("NOT FOUND"); }
     var pairing = await pc.BeginPairAsync(address, default);
     Say($"CODE {pairing.Code.Insert(3, " ")}");
+    if (args.Contains("refuse"))
+    {
+        await Task.Delay(4000);
+        await pc.ConfirmPairAsync(pairing, false, default);
+        Say("SAID NO");
+        return 0;
+    }
     if (!await pc.ConfirmPairAsync(pairing, true, new CancellationTokenSource(TimeSpan.FromMinutes(1)).Token)) { Say("REFUSED"); return 1; }
     Say("PAIRED");
 }
