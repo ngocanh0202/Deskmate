@@ -56,7 +56,7 @@ Tắt màn hình điện thoại vẫn nghe được. Khi có cuộc gọi hoặ
 - Điện thoại chỉ làm loa. Chuột, bàn phím, sao chép và màn hình thứ hai không dùng được với nó.
 - Điện thoại chiếm một trong hai chỗ máy phụ của PC.
 - Sau khi khởi động lại điện thoại, hãy mở lại Deskmate.
-- Nếu tiếng ngắt khi tắt màn hình, vào phần cài đặt pin của điện thoại và cho Deskmate chạy không giới hạn. Một số hãng tự tắt ứng dụng chạy nền.
+- Nếu tiếng ngắt khi tắt màn hình, mở **Cài đặt** trong Deskmate (bánh răng) và chọn **Chạy khi tắt màn hình** để bỏ giới hạn pin. Một số hãng tự tắt ứng dụng chạy nền.
 - Dùng thêm tai nghe hay loa Bluetooth với điện thoại thì tiếng trễ hơn.
 
 ## Dùng micro của máy kia
@@ -106,7 +106,7 @@ Dùng chuột của máy chính kéo một tab tới mép màn hình rồi đẩ
 
 ## Cập nhật
 
-Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**. Trên Android, app báo khi có bản mới và mở trang tải.
+Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**. Trên Android, bấm **Cập nhật** trong app; Android sẽ hỏi bạn trước khi cài. Riêng bản 0.7.0 chưa có nút này, phải tải `Deskmate.apk` mới rồi cài đè.
 
 ## Phím tắt
 

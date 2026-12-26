@@ -83,7 +83,7 @@ sees "Dừng" || { tap "Deskmate"; sleep 1; }
 tap "Dừng"; stopped() { ! runs && [ "$(grep -c LOST phone/pc.txt)" -gt "$before" ]; }
 check "the notification stops it" 15 stopped; adb shell cmd statusbar collapse
 kill $pcid 2>/dev/null
-adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null; check "says that it is off, or waits" 10 sees "Test PC"; picture 7-waiting
+adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null; check "stays off when it is only looked at again" 10 sees "Đang tắt"; picture 7-off
 
 version() { adb shell dumpsys package $app | grep -m1 versionName | tr -d '\r' | sed 's/.*=//'; }
 newest=$(curl -sL https://github.com/ngocanh0202/Deskmate/releases/latest/download/latest.json | grep -oE '"version":"[^"]+"' | cut -d'"' -f4); own=$(version); echo "own $own, newest $newest"
