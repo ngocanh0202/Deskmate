@@ -38,6 +38,11 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 36 | Đang dùng thì tắt Deskmate trên PC bằng Task Manager | Màn hình ảo biến mất, cửa sổ về PC | |
 | 37 | Đang dùng thì cho PC ngủ rồi mở lại; khóa PC rồi mở lại; mở một app cần quyền admin | Hình trên laptop tự hiện lại | |
 | 38 | Bấm "Gỡ trình điều khiển màn hình ảo" | Windows hỏi quyền admin, PC chỉ còn màn hình thật | |
+| 39 | Cài APK, ghép điện thoại với PC, chọn điện thoại ở mục Âm thanh, mở nhạc | Nghe ở điện thoại, không rè. Ghi lại hãng máy và số ms app báo | |
+| 40 | Tắt màn hình điện thoại, để trong túi 30 phút | Tiếng không ngắt | |
+| 41 | Đang nghe thì có cuộc gọi; rồi mở YouTube trên điện thoại | Tiếng PC im, hết cuộc gọi thì tự phát tiếp | |
+| 42 | Nối tai nghe Bluetooth với điện thoại rồi rút ra | Tiếng chuyển theo, không phải bấm gì | |
+| 43 | Tắt Wi-Fi điện thoại 10 giây rồi bật lại | PC phát ra loa của nó, rồi tiếng tự sang lại điện thoại | |
 
 Cần ba máy:
 

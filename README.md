@@ -42,6 +42,23 @@ Windows không phát gì khi máy không có loa nào, nên cũng không có ti�
 
 Loa ảo là [VB-CABLE](https://www.vb-cable.com) của VB-Audio, không phải của Deskmate. Đây là donationware: miễn phí cho cá nhân, và hãng mời bạn ủng hộ nếu thấy hữu ích. Deskmate tải nó từ trang của hãng, không kèm nó trong bộ cài.
 
+### Phát tiếng PC ra điện thoại Android
+
+Cần Android 10 trở lên, và điện thoại dùng chung mạng với PC.
+
+1. Trên điện thoại, tải `Deskmate.apk` ở mục **Releases** rồi mở nó. Android sẽ hỏi có cho cài ứng dụng từ nguồn này không, vì app không ở trên Google Play.
+2. Mở Deskmate trên điện thoại. Trên PC, chọn **Máy chính**, hoặc bấm **Thêm máy phụ** nếu đã ghép với laptop, rồi chọn tên điện thoại.
+3. So mã 6 số rồi bấm **Khớp** trên cả hai.
+4. Trên PC, ở mục **Âm thanh**, chọn **Máy kia**. Nếu có hai máy phụ thì chọn điện thoại.
+
+Tắt màn hình điện thoại vẫn nghe được. Khi có cuộc gọi hoặc bạn mở nhạc trên điện thoại, tiếng PC tự nhường. Muốn dừng thì bấm **Dừng** trong thông báo của Deskmate.
+
+- Điện thoại chỉ làm loa. Chuột, bàn phím, sao chép và màn hình thứ hai không dùng được với nó.
+- Điện thoại chiếm một trong hai chỗ máy phụ của PC.
+- Sau khi khởi động lại điện thoại, hãy mở lại Deskmate.
+- Nếu tiếng ngắt khi tắt màn hình, vào phần cài đặt pin của điện thoại và cho Deskmate chạy không giới hạn. Một số hãng tự tắt ứng dụng chạy nền.
+- Dùng thêm tai nghe hay loa Bluetooth với điện thoại thì tiếng trễ hơn.
+
 ## Dùng micro của máy kia
 
 Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord trên PC.
@@ -89,7 +106,7 @@ Dùng chuột của máy chính kéo một tab tới mép màn hình rồi đẩ
 
 ## Cập nhật
 
-Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**.
+Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**. Trên Android, app báo khi có bản mới và mở trang tải.
 
 ## Phím tắt
 
@@ -124,4 +141,4 @@ dotnet test --project tests/Connector.Tests
 dotnet run --project src/Connector.App
 ```
 
-Trong bản Debug, thêm `--profile <thư mục>` để chạy hai bản trên cùng một máy. GitHub Actions tự chạy test và tạo bộ cài mỗi lần push. Đẩy một tag như `v1.0.0` sẽ tạo một bản phát hành.
+Trong bản Debug, thêm `--profile <thư mục>` để chạy hai bản trên cùng một máy. App Android nằm ở `src/Connector.Android`, cần `dotnet workload install android`. GitHub Actions tự chạy test, thử trên Android ảo, rồi tạo bộ cài và APK mỗi lần push. Đẩy một tag như `v1.0.0` sẽ tạo một bản phát hành.
