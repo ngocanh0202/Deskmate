@@ -1,0 +1,44 @@
+name: Remote control
+
+# Through a real Cloudflare tunnel, with ngrok as far as it goes without an account, and in the real app.
+on:
+  push:
+    branches: ["build/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Connector.Tests
+      - run: dotnet build src/Connector.App
+      - name: Get ngrok
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip -OutFile ngrok.zip
+          Expand-Archive ngrok.zip "$env:RUNNER_TEMP\ngrok"
+          "$env:RUNNER_TEMP\ngrok" >> $env:GITHUB_PATH
+      - name: Try it
+        shell: pwsh
+        run: |
+          ngrok version
+          $env:SHOTS = "$PWD\shots"; New-Item $env:SHOTS -ItemType Directory | Out-Null
+          $env:DESKMATE_EXE = (Get-ChildItem src/Connector.App/bin -Recurse -Filter Deskmate.exe)[0].FullName
+          $t = (Get-ChildItem tests/Connector.Tests/bin/Debug -Recurse -Filter Connector.Tests.exe)[0].FullName
+          & $t -explicit only -class Connector.Tests.RealRemoteTests -parallel none -diagnostics | Tee-Object out.txt
+          if ($LASTEXITCODE) { throw "It failed" }
+          if (-not (Select-String -Path out.txt 'Total: 3,')) { throw "The tests did not run" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: remote-control
+          path: shots
+          retention-days: 7

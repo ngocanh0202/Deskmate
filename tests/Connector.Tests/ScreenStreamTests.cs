@@ -61,8 +61,9 @@ public sealed class ScreenStreamTests
         using var viewer = View(port); using var streamer = Stream(port);
         await Until(() => _seen.Shows(0x204060));
         _source.Draw(0xC08040); await Until(() => _seen.Shows(0xC08040));
-        await Task.Delay(1500, Ct); // the last picture is sent a few more times, to get sharp
-        int count = _seen.Count; Assert.InRange(count, 3, 60);
+        int count = 0; // the last picture is sent a few more times, to get sharp; on a busy machine that takes a while
+        for (int i = 0; i < 20 && count != _seen.Count; i++) { count = _seen.Count; await Task.Delay(500, Ct); }
+        Assert.InRange(count, 3, 60);
         await Task.Delay(600, Ct); Assert.Equal(count, _seen.Count);
         _source.Draw(0x10D010); await Until(() => _seen.Shows(0x10D010));
     }
