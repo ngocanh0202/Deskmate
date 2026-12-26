@@ -6,7 +6,10 @@ public enum Role { Unset, Pc, Laptop }
 public enum AppTheme { Windows, Light, Dark }
 /// <summary>Where a machine's own sound comes out. The names in the file are from when only the PC could send.</summary>
 public enum SoundTarget { [JsonStringEnumMemberName("Pc")] Here, [JsonStringEnumMemberName("Laptop")] Other, Both }
-public sealed record PairedMachine(string Name, string CertSha256Hex, string? LastAddress);
+/// <param name="RemoteLink">On the PC: how to reach it from another network, as it last said or as the user pasted.</param>
+public sealed record PairedMachine(string Name, string CertSha256Hex, string? LastAddress, string? RemoteLink = null);
+/// <summary>What carries remote control between two networks.</summary>
+public enum TunnelKind { Cloudflare, Ngrok }
 /// <summary>The mute state to put back if the app stopped while it was holding the speakers silent.</summary>
 public sealed record MuteState(string DeviceId, bool WasMuted);
 
@@ -31,6 +34,13 @@ public sealed record AppSettings
     public bool ShareMicrophone { get; init; }
     /// <summary>On the PC: the first machine shows an extra monitor of this one instead of its own desktop.</summary>
     public bool SecondScreen { get; init; }
+    /// <summary>The PC may see this machine's screen and control it from a window. Off until the user asks for it, and again after the PC is forgotten.</summary>
+    public bool AllowRemote { get; init; }
+    /// <summary>Also from another network, through a tunnel.</summary>
+    public bool RemoteInternet { get; init; }
+    public TunnelKind RemoteTunnel { get; init; }
+    /// <summary>The secret part of the link. See <see cref="RemoteAddress"/>.</summary>
+    public string? RemoteToken { get; init; }
     public bool StartWithWindows { get; init; }
     public bool RunElevated { get; init; }
     /// <summary>The logon task exists. Only an admin copy can change it.</summary>

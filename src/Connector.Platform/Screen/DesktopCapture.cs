@@ -32,6 +32,25 @@ public sealed class DesktopCapture : IPictureSource
         Begin();
     }
 
+    /// <summary>The main monitor.</summary>
+    /// <exception cref="PictureLostException">There is none that can be copied now.</exception>
+    public static (IPictureSource Source, int Width, int Height) Main()
+    {
+        using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
+        for (uint i = 0; factory.EnumAdapters1(i, out var a).Success; i++)
+            using (a)
+                for (uint j = 0; a.EnumOutputs(j, out var o).Success; j++)
+                    using (o)
+                    {
+                        var d = o.Description;
+                        var r = d.DesktopCoordinates;
+                        if (!d.AttachedToDesktop || r.Left != 0 || r.Top != 0) continue; // the main one is always at the origin
+                        if (d.Rotation is not (ModeRotation.Identity or ModeRotation.Unspecified)) throw new PictureLostException("The monitor is turned."); // its copies are not
+                        return (new DesktopCapture(d.DeviceName, r.Right, r.Bottom), r.Right, r.Bottom);
+                    }
+        throw new PictureLostException("There is no main monitor.");
+    }
+
     public Gpu Gpu { get; }
     public ID3D11Texture2D Picture { get; }
 

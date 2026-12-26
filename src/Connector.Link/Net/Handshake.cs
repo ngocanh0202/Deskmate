@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Security;
-using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using Connector.Core;
@@ -15,15 +14,14 @@ internal sealed record Link(SslStream Stream, string PeerName, string PeerCertSh
 /// <summary>TLS setup shared by both ends.</summary>
 internal static class Handshake
 {
-    public static readonly SslApplicationProtocol Control = new("deskmate-control"), Pair = new("deskmate-pair");
+    public static readonly SslApplicationProtocol Control = new("deskmate-control"), Pair = new("deskmate-pair"), Remote = new("deskmate-remote");
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     /// <summary>For pairing, once the machine was reached: an old phone that has only just started the app is slow the first time.</summary>
     public static readonly TimeSpan PairTimeout = TimeSpan.FromSeconds(15);
 
-    public static async Task<SslStream> ServerAsync(TcpClient tcp, X509Certificate2 cert, CancellationToken ct)
+    public static async Task<SslStream> ServerAsync(Stream stream, X509Certificate2 cert, CancellationToken ct)
     {
-        tcp.NoDelay = true;
-        var ssl = new SslStream(tcp.GetStream());
+        var ssl = new SslStream(stream);
         await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
         {
             ServerCertificateContext = SslStreamCertificateContext.Create(cert, null, offline: true),
@@ -31,16 +29,15 @@ internal static class Handshake
             // Trust comes from pairing, not from a certificate authority. Callers check the hash.
             RemoteCertificateValidationCallback = (_, c, _, _) => c is not null,
             EnabledSslProtocols = SslProtocols.Tls13,
-            ApplicationProtocols = [Control, Pair],
+            ApplicationProtocols = [Control, Pair, Remote],
             AllowTlsResume = false,
         }, ct).ConfigureAwait(false);
         return ssl;
     }
 
-    public static async Task<SslStream> ClientAsync(TcpClient tcp, X509Certificate2 cert, SslApplicationProtocol purpose, CancellationToken ct)
+    public static async Task<SslStream> ClientAsync(Stream stream, X509Certificate2 cert, SslApplicationProtocol purpose, CancellationToken ct)
     {
-        tcp.NoDelay = true;
-        var ssl = new SslStream(tcp.GetStream());
+        var ssl = new SslStream(stream);
         await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
         {
             TargetHost = "deskmate",
@@ -56,12 +53,11 @@ internal static class Handshake
     public static string PeerHash(SslStream ssl) =>
         MachineCertificate.Sha256Hex(ssl.RemoteCertificate ?? throw new InvalidDataException("The peer has no certificate."));
 
-    public static async Task<Link> HelloAsync(SslStream ssl, TcpClient tcp, int version, string machineName, CancellationToken ct)
+    public static async Task<Link> HelloAsync(SslStream ssl, IPAddress address, int version, string machineName, CancellationToken ct)
     {
         await ssl.WriteAsync(MessageCodec.Encode(new Hello(version, machineName)), ct).ConfigureAwait(false);
         var hello = await ExpectAsync<Hello>(ssl, ct).ConfigureAwait(false);
         if (hello.ProtocolVersion != version) throw new VersionMismatchException();
-        var address = ((IPEndPoint)tcp.Client.RemoteEndPoint!).Address;
         return new(ssl, CleanName(hello.MachineName), PeerHash(ssl), address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
     }
 

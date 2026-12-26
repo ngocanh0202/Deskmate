@@ -6,7 +6,7 @@ namespace Connector.Core;
 /// <summary>Frame: u16 LE body length, u8 type, body. The type byte is not counted in the length.</summary>
 public static class MessageCodec
 {
-    public const int ProtocolVersion = 4;
+    public const int ProtocolVersion = 5;
     public const int MaxFrame = 16 * 1024;
     const int MaxMonitors = 64, MaxCoordinate = 1_000_000;
 
@@ -19,6 +19,7 @@ public static class MessageCodec
         ClipboardStart, ClipboardPart, TabGrabbed, TabCarry, TabOpen, TabOpened,
         MicrophoneStart, MicrophoneStop, MicrophoneReady,
         ScreenStart, ScreenReady, ScreenStop,
+        RemoteInfo, RemoteScreen,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -70,6 +71,8 @@ public static class MessageCodec
             case ScreenStart a: B32(w, a.Key); w.Write(a.Width); w.Write(a.Height); return T.ScreenStart;
             case ScreenReady a: w.Write(a.Ok); return T.ScreenReady;
             case ScreenStop: return T.ScreenStop;
+            case RemoteInfo a: w.Write(a.Allowed); Str(w, a.Link); return T.RemoteInfo;
+            case RemoteScreen a: w.Write(a.Width); w.Write(a.Height); return T.RemoteScreen;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -116,6 +119,8 @@ public static class MessageCodec
             T.ScreenStart => ReadScreenStart(ref r),
             T.ScreenReady => new ScreenReady(r.Bool()),
             T.ScreenStop => new ScreenStop(),
+            T.RemoteInfo => new RemoteInfo(r.Bool(), r.Str()),
+            T.RemoteScreen => new RemoteScreen(r.I32(), r.I32()) is var s && IsScreen(s.Width, s.Height) ? s : throw new InvalidDataException("Bad screen size."),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();
@@ -137,8 +142,10 @@ public static class MessageCodec
     static ScreenStart ReadScreenStart(ref Reader r)
     {
         var m = new ScreenStart(r.Bytes(32).ToArray(), r.I32(), r.I32());
-        return m.Width is > 0 and <= Screen.ScreenModes.MaxWidth && m.Height is > 0 and <= Screen.ScreenModes.MaxHeight && (m.Width | m.Height) % 2 == 0 ? m : throw new InvalidDataException("Bad screen size.");
+        return IsScreen(m.Width, m.Height) ? m : throw new InvalidDataException("Bad screen size.");
     }
+
+    static bool IsScreen(int width, int height) => width is > 0 and <= Screen.ScreenModes.MaxWidth && height is > 0 and <= Screen.ScreenModes.MaxHeight && (width | height) % 2 == 0;
 
     static LayoutMsg ReadLayout(ref Reader r)
     {

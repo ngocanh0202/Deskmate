@@ -43,6 +43,11 @@ public sealed record PairCommit(byte[] Hash) : ControlMessage;
 public sealed record PairNonce(byte[] Nonce) : ControlMessage;
 public sealed record PairConfirm(bool Accepted) : ControlMessage;
 
+/// <summary>Whether the PC may see and control this machine from afar, and the link for that from another network. Empty when there is none.</summary>
+public sealed record RemoteInfo(bool Allowed, string Link) : ControlMessage;
+/// <summary>The size of the pictures that follow, on a connection for remote control.</summary>
+public sealed record RemoteScreen(int Width, int Height) : ControlMessage;
+
 /// <summary>Messages that act on the laptop's mouse and keyboard.</summary>
 public abstract record InputMessage : ControlMessage;
 public sealed record MouseMoveTo(int X, int Y) : InputMessage;

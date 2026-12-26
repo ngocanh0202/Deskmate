@@ -59,9 +59,9 @@ public class BitrateControlTests
         Second(c, ref now, 60, 0);
         Assert.InRange(c.Bits, less + 1, less * 12 / 10);
         for (int i = 0; i < 60; i++) Second(c, ref now, 10, 50);
-        Assert.Equal(BitrateControl.Min, c.Bits);
+        Assert.Equal(2_000_000, c.Bits);
         for (int i = 0; i < 100; i++) Second(c, ref now, 60, 0);
-        Assert.Equal(BitrateControl.Max, c.Bits);
+        Assert.Equal(40_000_000, c.Bits);
     }
 
     [Fact]

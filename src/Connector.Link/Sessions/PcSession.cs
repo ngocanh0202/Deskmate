@@ -29,6 +29,9 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
     /// <summary>The laptop's user can turn control off there.</summary>
     public bool LaptopAllowsControl { get; private set; } = true;
 
+    /// <summary>The laptop's user lets this PC see its screen and control it from a window.</summary>
+    public bool RemoteAllowed { get; private set; }
+
     /// <summary>Starts, or restarts, connecting to the paired laptop. Does nothing without one.</summary>
     public override void Start()
     {
@@ -174,12 +177,19 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, false); }
     }
 
+    protected override void OnLinkUp() => RemoteAllowed = false; // until it says so
+
     protected override bool Handle(ControlMessage m)
     {
         switch (m)
         {
             case LayoutMsg l: LaptopLayout = new(l.Monitors); break;
             case ControlAllowed c: LaptopAllowsControl = c.Allowed; break;
+            case RemoteInfo r:
+                RemoteAllowed = r.Allowed;
+                string? link = RemoteAddress.Parse(r.Link)?.ToString();
+                if (Peer?.RemoteLink != link) Settings.Update(s => (Second ? s.Peer2 : s.Peer) is { } p ? WithPeer(s, p with { RemoteLink = link }) : s);
+                break;
             default: return false;
         }
         RaiseChanged();
@@ -198,6 +208,27 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
         Start();
         return true;
     }
+
+    /// <summary>For seeing and controlling the laptop from a window: straight if it is on this network, otherwise through its link.</summary>
+    /// <exception cref="VersionMismatchException"/>
+    /// <exception cref="IOException">It is not to be reached, or not paired any more.</exception>
+    public async Task<RemoteLink> OpenRemoteAsync(CancellationToken ct)
+    {
+        var peer = Peer ?? throw new IOException("There is no paired machine.");
+        IPAddress? there = PeerAddress;
+        if (there is not null || IPAddress.TryParse(peer.LastAddress, out there))
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (PeerAddress is null) limit.CancelAfter(DirectLimit);
+            try { return await _connector.OpenRemoteAsync(new IPEndPoint(there, Ports.Control), peer.CertSha256Hex, limit.Token).ConfigureAwait(false); }
+            catch (Exception e) when (e is IOException and not VersionMismatchException or OperationCanceledException && !ct.IsCancellationRequested) { }
+        }
+        if (!Uri.TryCreate(peer.RemoteLink, UriKind.Absolute, out var link)) throw new IOException("It is not on this network, and there is no link to it.");
+        return await _connector.OpenRemoteAsync(link, peer.CertSha256Hex, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Keeps a link the user pasted. Null forgets it.</summary>
+    public void SetRemoteLink(Uri? link) => Settings.Update(s => (Second ? s.Peer2 : s.Peer) is { } p ? WithPeer(s, p with { RemoteLink = link?.ToString() }) : s);
 
     public override void ForgetPeer()
     {

@@ -1,9 +1,7 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Connector.Core.Screen;
-using SharpGen.Runtime;
 using Vortice.Direct3D11;
 
 namespace Connector.Platform.Screen;
@@ -40,27 +38,23 @@ static class ScreenWire
 /// <summary>Sends pictures to a <see cref="ScreenViewer"/> as they change. When that falls behind, pictures are left out rather than queued.</summary>
 public sealed class ScreenStreamer : IDisposable
 {
-    const int MostUnanswered = 3;
-    /// <summary>How often the last picture is sent again, so that the encoder can fill in what it left out while things moved.</summary>
-    const int Refinements = 15;
-    static readonly TimeSpan Still = TimeSpan.FromMilliseconds(33), Idle = TimeSpan.FromMilliseconds(250), ConnectLimit = TimeSpan.FromSeconds(5), AnswerLimit = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(5);
 
     readonly TcpClient _tcp = new() { NoDelay = true };
     readonly ScreenRecords _records;
-    readonly BitrateControl _bitrate = new();
-    readonly ConcurrentQueue<long> _unanswered = new();
-    readonly AutoResetEvent _answered = new(false);
+    readonly PictureSender _pictures;
     readonly Thread _thread;
-    volatile bool _stop, _needsKey, _over;
+    volatile bool _over;
     int _ended;
 
     public ScreenStreamer(IPEndPoint viewer, byte[] key, int width, int height, Func<IPictureSource> open, bool hardware = true)
     {
         _records = new(key);
+        _pictures = new(Pace.Near, hardware);
         _thread = new(() =>
         {
-            try { Run(viewer, width, height, open, hardware); }
-            catch (Exception e) { if (!_stop) Trace.TraceWarning("Second screen: " + e); } // whatever it was, the owner starts anew
+            try { Run(viewer, width, height, open); }
+            catch (Exception e) { if (!_pictures.IsStopped) Trace.TraceWarning("Second screen: " + e); } // whatever it was, the owner starts anew
             finally { _tcp.Dispose(); _over = true; End(); }
         }) { IsBackground = true, Name = "Screen", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
@@ -71,13 +65,13 @@ public sealed class ScreenStreamer : IDisposable
     /// <summary>It stopped by itself. Raised once, on a background thread, and not after <see cref="Dispose"/>.</summary>
     public event Action? Ended;
     /// <summary>The first picture was shown there.</summary>
-    public bool IsShowing { get; private set; }
-    public int Bits => _bitrate.Bits;
+    public bool IsShowing => _pictures.IsShowing;
+    public int Bits => _pictures.Bits;
     /// <summary>From taking a picture until the other side said it was shown, in milliseconds.</summary>
-    public double DelayMs { get; private set; }
-    public string Encoder { get; private set; } = "";
+    public double DelayMs => _pictures.DelayMs;
+    public string Encoder => _pictures.Encoder;
 
-    void Run(IPEndPoint viewer, int width, int height, Func<IPictureSource> open, bool hardware)
+    void Run(IPEndPoint viewer, int width, int height, Func<IPictureSource> open)
     {
         using (var limit = new CancellationTokenSource(ConnectLimit)) _tcp.ConnectAsync(viewer, limit.Token).AsTask().GetAwaiter().GetResult();
         var stream = _tcp.GetStream();
@@ -86,69 +80,17 @@ public sealed class ScreenStreamer : IDisposable
         new Thread(() => ReadAnswers(stream)) { IsBackground = true, Name = "Screen answers" }.Start();
 
         using var source = open();
-        var encoder = VideoEncoder.Create(source.Gpu, width, height, _bitrate.Bits, hardware);
-        try
-        {
-            int again = Refinements;
-            bool key = true;
-            while (!_stop)
-            {
-                Encoder = encoder.Name;
-                if (!WaitForAnswers()) return;
-                try
-                {
-                    encoder.WaitUntilReady();
-                    if (source.Wait(again < Refinements ? Still : Idle)) again = 0;
-                    else if (_needsKey) { }
-                    else if (again++ >= Refinements) continue;
-                    if (_stop) return;
-                    if (_needsKey) { _needsKey = false; key = true; }
-                    long taken = Stopwatch.GetTimestamp();
-                    encoder.Bits = _bitrate.Bits;
-                    var frame = encoder.Encode(source.Picture, key);
-                    key = false;
-                    _unanswered.Enqueue(taken);
-                    stream.Write(_records.Seal(ScreenDirection.Picture, number++, frame));
-                    _bitrate.Frame(true, Environment.TickCount64);
-                }
-                catch (Exception e) when (encoder.IsHardware && e is SharpGenException or TimeoutException)
-                {
-                    Trace.TraceWarning("The graphics card's encoder failed: " + e.Message);
-                    encoder.Dispose();
-                    encoder = VideoEncoder.Create(source.Gpu, width, height, _bitrate.Bits, hardware: false);
-                    key = true;
-                }
-            }
-        }
-        finally { encoder.Dispose(); }
-    }
-
-    /// <returns>False if the other side stopped answering.</returns>
-    bool WaitForAnswers()
-    {
-        long since = Environment.TickCount64;
-        while (_unanswered.Count >= MostUnanswered && !_stop)
-        {
-            _bitrate.Frame(false, Environment.TickCount64);
-            if (!_answered.WaitOne(16) && Environment.TickCount64 - since > AnswerLimit.TotalMilliseconds) return false;
-        }
-        return true;
+        _pictures.Run(source, width, height, frame => stream.Write(_records.Seal(ScreenDirection.Picture, number++, frame)));
     }
 
     void ReadAnswers(Stream stream)
     {
         try
         {
-            for (ulong n = 0; ScreenWire.Read(stream, _records, ScreenDirection.Answer, n) is { } answer; n++)
-            {
-                if (_unanswered.TryDequeue(out long taken)) DelayMs = DelayMs * 0.9 + Stopwatch.GetElapsedTime(taken).TotalMilliseconds * (DelayMs == 0 ? 1 : 0.1);
-                if (answer.Length > 0) _needsKey = true; else IsShowing = true;
-                _answered.Set();
-            }
+            for (ulong n = 0; ScreenWire.Read(stream, _records, ScreenDirection.Answer, n) is { } answer; n++) _pictures.Answered(answer.Length == 0);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ObjectDisposedException or System.Security.Cryptography.CryptographicException) { }
-        _stop = true; // nobody is looking any more
-        _answered.Set();
+        _pictures.Stop(); // nobody is looking any more
     }
 
     void End() { if (Interlocked.Exchange(ref _ended, 1) == 0) Ended?.Invoke(); }
@@ -156,9 +98,8 @@ public sealed class ScreenStreamer : IDisposable
     public void Dispose()
     {
         Interlocked.Exchange(ref _ended, 1);
-        _stop = true;
+        _pictures.Stop();
         _tcp.Dispose();
-        _answered.Set();
         if (Thread.CurrentThread != _thread) _thread.Join(5000);
     }
 }

@@ -9,7 +9,7 @@ public sealed unsafe class Gpu : IDisposable
 {
     readonly ID3D11VideoDevice? _video;
     readonly ID3D11VideoContext1? _videoContext;
-    readonly Dictionary<(int, int, bool), (ID3D11VideoProcessorEnumerator Formats, ID3D11VideoProcessor Processor)> _processors = [];
+    readonly Dictionary<(int, int, int, int, ColorSpaceType, ColorSpaceType), (ID3D11VideoProcessorEnumerator Formats, ID3D11VideoProcessor Processor)> _processors = [];
     ID3D11Texture2D? _staging;
 
     Gpu(ID3D11Device device)
@@ -43,25 +43,52 @@ public sealed unsafe class Gpu : IDisposable
 
     /// <summary>Between BGRA and NV12, for pictures whose upper left corner has this size.</summary>
     /// <param name="slice">Which picture of an array to read.</param>
-    public void Convert(ID3D11Texture2D from, uint slice, ID3D11Texture2D to, int width, int height, bool toVideo)
+    public void Convert(ID3D11Texture2D from, uint slice, ID3D11Texture2D to, int width, int height, bool toVideo) =>
+        Process(from, slice, width, height, toVideo ? Rgb : Yuv, to, width, height, toVideo ? Yuv : Rgb);
+
+    /// <summary>Copies a BGRA picture into one of another size.</summary>
+    public void Scale(ID3D11Texture2D from, int width, int height, ID3D11Texture2D to, int toWidth, int toHeight)
     {
-        if (!_processors.TryGetValue((width, height, toVideo), out var p))
+        if (CanVideo) { Process(from, 0, width, height, Rgb, to, toWidth, toHeight, Rgb); return; }
+        var small = new byte[toWidth * toHeight * 4];
+        Map(from, (p, stride) => Parallel.For(0, toHeight, y =>
+        {
+            // The average of what each pixel covers.
+            int top = (int)((long)y * height / toHeight), bottom = Math.Max(top + 1, (int)((long)(y + 1) * height / toHeight));
+            for (int x = 0; x < toWidth; x++)
+            {
+                int left = (int)((long)x * width / toWidth), right = Math.Max(left + 1, (int)((long)(x + 1) * width / toWidth)), n = (bottom - top) * (right - left);
+                int blue = 0, green = 0, red = 0;
+                for (int v = top; v < bottom; v++)
+                    for (byte* q = (byte*)p + (long)v * stride + left * 4, end = q + (right - left) * 4; q < end; q += 4) { blue += q[0]; green += q[1]; red += q[2]; }
+                int at = (y * toWidth + x) * 4;
+                (small[at], small[at + 1], small[at + 2], small[at + 3]) = ((byte)(blue / n), (byte)(green / n), (byte)(red / n), 255);
+            }
+        }));
+        Write(to, small, toWidth, toHeight);
+    }
+
+    const ColorSpaceType Rgb = ColorSpaceType.RgbFullG22NoneP709, Yuv = ColorSpaceType.YcbcrStudioG22LeftP709;
+
+    void Process(ID3D11Texture2D from, uint slice, int width, int height, ColorSpaceType fromColours, ID3D11Texture2D to, int toWidth, int toHeight, ColorSpaceType toColours)
+    {
+        var kind = (width, height, toWidth, toHeight, fromColours, toColours);
+        if (!_processors.TryGetValue(kind, out var p))
         {
             p.Formats = _video!.CreateVideoProcessorEnumerator(new VideoProcessorContentDescription
             {
                 InputFrameFormat = VideoFrameFormat.Progressive, InputFrameRate = new(60, 1), OutputFrameRate = new(60, 1),
-                InputWidth = (uint)width, InputHeight = (uint)height, OutputWidth = (uint)width, OutputHeight = (uint)height, Usage = VideoUsage.OptimalSpeed,
+                InputWidth = (uint)width, InputHeight = (uint)height, OutputWidth = (uint)toWidth, OutputHeight = (uint)toHeight, Usage = VideoUsage.OptimalSpeed,
             });
             p.Processor = _video.CreateVideoProcessor(p.Formats, 0);
-            var (rgb, yuv) = (ColorSpaceType.RgbFullG22NoneP709, ColorSpaceType.YcbcrStudioG22LeftP709);
-            var all = new Vortice.RawRect(0, 0, width, height);
+            Vortice.RawRect all = new(0, 0, width, height), target = new(0, 0, toWidth, toHeight);
             _videoContext!.VideoProcessorSetStreamAutoProcessingMode(p.Processor, 0, false);
             _videoContext.VideoProcessorSetStreamSourceRect(p.Processor, 0, true, all);
-            _videoContext.VideoProcessorSetStreamDestRect(p.Processor, 0, true, all);
-            _videoContext.VideoProcessorSetOutputTargetRect(p.Processor, true, all);
-            _videoContext.VideoProcessorSetStreamColorSpace1(p.Processor, 0, toVideo ? rgb : yuv);
-            _videoContext.VideoProcessorSetOutputColorSpace1(p.Processor, toVideo ? yuv : rgb);
-            _processors[(width, height, toVideo)] = p;
+            _videoContext.VideoProcessorSetStreamDestRect(p.Processor, 0, true, target);
+            _videoContext.VideoProcessorSetOutputTargetRect(p.Processor, true, target);
+            _videoContext.VideoProcessorSetStreamColorSpace1(p.Processor, 0, fromColours);
+            _videoContext.VideoProcessorSetOutputColorSpace1(p.Processor, toColours);
+            _processors[kind] = p;
         }
         using var input = _video!.CreateVideoProcessorInputView(from, p.Formats, new() { ViewDimension = VideoProcessorInputViewDimension.Texture2D, Texture2D = new() { ArraySlice = slice } });
         using var output = _video.CreateVideoProcessorOutputView(to, p.Formats, new() { ViewDimension = VideoProcessorOutputViewDimension.Texture2D });

@@ -133,8 +133,8 @@ public sealed class PairingNetTests : NetTestBase
         int started = 0; _listener.PairingStarted += _ => started++;
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(ep, Ct);
-        await using var ssl = await Handshake.ClientAsync(tcp, StrangerCert.Value, Handshake.Pair, Ct);
-        await Handshake.HelloAsync(ssl, tcp, MessageCodec.ProtocolVersion, "X", Ct);
+        await using var ssl = await Handshake.ClientAsync(tcp.GetStream(), StrangerCert.Value, Handshake.Pair, Ct);
+        await Handshake.HelloAsync(ssl, IPAddress.Loopback, MessageCodec.ProtocolVersion, "X", Ct);
         await ssl.WriteAsync(MessageCodec.Encode(new PairCommit(new byte[32])), Ct);
         await Handshake.ExpectAsync<PairNonce>(ssl, Ct);
         await ssl.WriteAsync(MessageCodec.Encode(new PairNonce(new byte[32])), Ct);

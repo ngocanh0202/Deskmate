@@ -10,6 +10,8 @@ namespace Connector.Platform.Net;
 /// <summary>The PC's end. Every failure to connect or pair surfaces as an <see cref="IOException"/>.</summary>
 public sealed class PcConnector(X509Certificate2 cert, string machineName)
 {
+    /// <summary>A tunnel goes round by a data centre, and the name may have to be asked for twice.</summary>
+    static readonly TimeSpan WebTimeout = TimeSpan.FromSeconds(15);
     internal int Version { get; set; } = MessageCodec.ProtocolVersion;
 
     /// <exception cref="VersionMismatchException">The laptop runs a different version.</exception>
@@ -19,25 +21,45 @@ public sealed class PcConnector(X509Certificate2 cert, string machineName)
     public Task<PairingSession> PairAsync(IPEndPoint ep, CancellationToken ct) =>
         OpenAsync(ep, Handshake.Pair, null, (link, t) => PairingSession.AsPcAsync(link, MachineCertificate.Sha256Hex(cert), t), ct);
 
+    /// <summary>For remote control on the same network.</summary>
+    public Task<RemoteLink> OpenRemoteAsync(IPEndPoint ep, string pairedCert, CancellationToken ct) =>
+        OpenAsync(ep, Handshake.Remote, pairedCert, (link, _) => Task.FromResult(new RemoteLink(link, direct: true)), ct);
+
+    /// <summary>For remote control through a tunnel, which sees nothing of what goes through.</summary>
+    public Task<RemoteLink> OpenRemoteAsync(Uri web, string pairedCert, CancellationToken ct) =>
+        OpenAsync(async t => (await WebLink.ConnectAsync(web, t).ConfigureAwait(false), IPAddress.None), WebTimeout, Handshake.Remote, pairedCert,
+            (link, _) => Task.FromResult(new RemoteLink(link, direct: false)), ct);
+
     async Task<T> OpenAsync<T>(IPEndPoint ep, SslApplicationProtocol purpose, string? expectedCert,
         Func<Link, CancellationToken, Task<T>> finish, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(Handshake.Timeout);
-        var tcp = new TcpClient(AddressFamily.InterNetwork);
+        var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
         try
         {
-            await tcp.ConnectAsync(ep, limit.Token).ConfigureAwait(false);
+            return await OpenAsync(async t => { await tcp.ConnectAsync(ep, t).ConfigureAwait(false); return (tcp.GetStream(), ep.Address); }, Handshake.Timeout, purpose, expectedCert, finish, ct).ConfigureAwait(false);
+        }
+        catch { tcp.Dispose(); throw; }
+    }
+
+    async Task<T> OpenAsync<T>(Func<CancellationToken, Task<(Stream, IPAddress)>> open, TimeSpan timeout, SslApplicationProtocol purpose, string? expectedCert,
+        Func<Link, CancellationToken, Task<T>> finish, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout);
+        Stream? stream = null;
+        try
+        {
+            (stream, var address) = await open(limit.Token).ConfigureAwait(false);
             if (purpose == Handshake.Pair) limit.CancelAfter(Handshake.PairTimeout);
-            var ssl = await Handshake.ClientAsync(tcp, cert, purpose, limit.Token).ConfigureAwait(false);
+            var ssl = await Handshake.ClientAsync(stream, cert, purpose, limit.Token).ConfigureAwait(false);
             if (expectedCert is not null && Handshake.PeerHash(ssl) != expectedCert)
                 throw new IOException("This is not the paired laptop.");
-            var link = await Handshake.HelloAsync(ssl, tcp, Version, machineName, limit.Token).ConfigureAwait(false);
+            var link = await Handshake.HelloAsync(ssl, address, Version, machineName, limit.Token).ConfigureAwait(false);
             return await finish(link, limit.Token).ConfigureAwait(false);
         }
         catch (Exception e)
         {
-            tcp.Dispose();
+            stream?.Dispose();
             if (e is IOException) throw;
             ct.ThrowIfCancellationRequested();
             if (e is SocketException or AuthenticationException or InvalidDataException or OperationCanceledException or ObjectDisposedException)

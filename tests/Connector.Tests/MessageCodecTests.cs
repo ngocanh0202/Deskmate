@@ -17,6 +17,7 @@ public class MessageCodecTests
         new MicrophoneStart(B32), new MicrophoneStop(), new MicrophoneReady(true),
         new ScreenStart(B32, 1920, 1200), new ScreenReady(false), new ScreenStop(),
         new TabGrabbed(), new TabCarry(), new TabOpen("msedge", "https://example.com/tìm?a=1"), new TabOpened(true),
+        new RemoteInfo(true, "https://example.com/00112233445566778899aabbccddeeff"), new RemoteInfo(false, ""), new RemoteScreen(1366, 768),
     ];
 
     static ControlMessage RoundTrip(ControlMessage m) => MessageCodec.Decode(MessageCodec.Encode(m).AsSpan(2));
@@ -31,6 +32,8 @@ public class MessageCodecTests
 
     [Theory, InlineData(0, 1080), InlineData(1920, -2), InlineData(1921, 1080), InlineData(9000, 1080)]
     public void Impossible_screens_are_rejected(int width, int height) => Assert.Throws<InvalidDataException>(() => RoundTrip(new ScreenStart(B32, width, height)));
+    [Theory, InlineData(0, 1080), InlineData(1921, 1080), InlineData(9000, 1080)]
+    public void Impossible_remote_screens_are_rejected(int width, int height) => Assert.Throws<InvalidDataException>(() => RoundTrip(new RemoteScreen(width, height)));
 
     [Fact] public void Vietnamese_names_survive() => Assert.Equal("Máy của Ánh", ((Hello)RoundTrip(new Hello(1, "Máy của Ánh"))).MachineName);
     [Fact] public void Key_fields_survive() => Assert.Equal(new KeyMsg(0x1D, true, false), RoundTrip(new KeyMsg(0x1D, true, false)));
