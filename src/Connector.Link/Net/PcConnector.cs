@@ -28,6 +28,7 @@ public sealed class PcConnector(X509Certificate2 cert, string machineName)
         try
         {
             await tcp.ConnectAsync(ep, limit.Token).ConfigureAwait(false);
+            if (purpose == Handshake.Pair) limit.CancelAfter(Handshake.PairTimeout);
             var ssl = await Handshake.ClientAsync(tcp, cert, purpose, limit.Token).ConfigureAwait(false);
             if (expectedCert is not null && Handshake.PeerHash(ssl) != expectedCert)
                 throw new IOException("This is not the paired laptop.");

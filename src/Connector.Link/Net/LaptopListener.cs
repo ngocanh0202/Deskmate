@@ -69,7 +69,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-            limit.CancelAfter(Handshake.Timeout);
+            limit.CancelAfter(PairingOpen ? Handshake.PairTimeout : Handshake.Timeout);
             var ssl = await Handshake.ServerAsync(tcp, cert, limit.Token).ConfigureAwait(false);
 
             if (ssl.NegotiatedApplicationProtocol == Handshake.Control)

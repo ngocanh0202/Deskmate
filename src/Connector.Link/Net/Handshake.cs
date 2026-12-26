@@ -17,6 +17,8 @@ internal static class Handshake
 {
     public static readonly SslApplicationProtocol Control = new("deskmate-control"), Pair = new("deskmate-pair");
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    /// <summary>For pairing, once the machine was reached: an old phone that has only just started the app is slow the first time.</summary>
+    public static readonly TimeSpan PairTimeout = TimeSpan.FromSeconds(15);
 
     public static async Task<SslStream> ServerAsync(TcpClient tcp, X509Certificate2 cert, CancellationToken ct)
     {

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="c_primary">#A9C7FF</color>
+  <color name="c_on_primary">#003063</color>
+  <color name="c_primary_container">#00468B</color>
+  <color name="c_on_primary_container">#D6E4FF</color>
+  <color name="c_secondary">#7FDABA</color>
+  <color name="c_on_secondary">#00382A</color>
+  <color name="c_secondary_container">#00513A</color>
+  <color name="c_on_secondary_container">#C9F2DF</color>
+  <color name="c_tertiary">#FFB86F</color>
+  <color name="c_on_tertiary">#4A2800</color>
+  <color name="c_tertiary_container">#693C00</color>
+  <color name="c_on_tertiary_container">#FFDDB8</color>
+  <color name="c_error">#FFB4AB</color>
+  <color name="c_on_error">#690005</color>
+  <color name="c_error_container">#93000A</color>
+  <color name="c_on_error_container">#FFDAD6</color>
+  <color name="c_surface">#111318</color>
+  <color name="c_on_surface">#E1E2E9</color>
+  <color name="c_surface_variant">#43474E</color>
+  <color name="c_on_surface_variant">#C3C6CF</color>
+  <color name="c_outline">#8D9199</color>
+  <color name="c_outline_variant">#43474E</color>
+  <color name="c_surface_container_lowest">#0C0E13</color>
+  <color name="c_surface_container_low">#191C20</color>
+  <color name="c_surface_container">#1D2024</color>
+  <color name="c_surface_container_high">#282A2F</color>
+  <color name="c_surface_container_highest">#33353A</color>
+</resources>

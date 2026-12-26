@@ -51,6 +51,23 @@ public sealed class UpdaterTests : IDisposable
     public async Task A_bad_release_file_falls_back_to_the_api(string body) =>
         Assert.Equal(new(1, 2, 0), (await WithFile(() => Text(HttpStatusCode.OK, body), () => Text(HttpStatusCode.OK, Json())).CheckAsync(Ct))!.Version);
 
+    const string PhoneFile = "https://github.com/ngocanh0202/Deskmate/releases/download/v1.2.0/Deskmate.apk";
+
+    [Fact]
+    public async Task A_phone_gets_its_own_file_and_checksum()
+    {
+        var u = new Updater(new FakeGitHub(_ => Text(HttpStatusCode.OK, $$"""{"version":"1.2.0","sha256":"{{new string('0', 64)}}","apkSha256":"{{Sha}}"}""")), new(1, 1, 9), _dir, UpdateFile.Phone);
+        Assert.Equal(new UpdateInfo(new(1, 2, 0), PhoneFile, Sha), await u.CheckAsync(Ct));
+    }
+
+    [Fact] // as in 0.7.0
+    public async Task A_release_file_without_the_phones_checksum_falls_back_to_the_api()
+    {
+        var u = new Updater(new FakeGitHub(r => r.Host == "api.github.com" ? Text(HttpStatusCode.OK, Json(url: PhoneFile, name: "Deskmate.apk")) : Text(HttpStatusCode.OK, $$"""{"version":"1.2.0","sha256":"{{new string('0', 64)}}"}""")),
+            new(1, 1, 9), _dir, UpdateFile.Phone);
+        Assert.Equal(new UpdateInfo(new(1, 2, 0), PhoneFile, Sha), await u.CheckAsync(Ct));
+    }
+
     [Fact]
     public async Task A_used_up_limit_says_when_to_try_again()
     {

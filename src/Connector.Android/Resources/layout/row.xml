@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/Wide" android:orientation="vertical" android:minHeight="72dp" android:gravity="center_vertical"
+    android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground">
+  <TextView android:id="@+id/title" style="@style/Wide" android:textAppearance="@style/TextAppearance.Material3.BodyLarge"/>
+  <TextView android:id="@+id/about" style="@style/Wide" android:layout_marginTop="2dp" android:textColor="?attr/colorOnSurfaceVariant" android:textAppearance="@style/TextAppearance.Material3.BodyMedium"/>
+</LinearLayout>

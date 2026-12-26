@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="App" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="colorPrimary">@color/c_primary</item>
+    <item name="colorOnPrimary">@color/c_on_primary</item>
+    <item name="colorPrimaryContainer">@color/c_primary_container</item>
+    <item name="colorOnPrimaryContainer">@color/c_on_primary_container</item>
+    <item name="colorSecondary">@color/c_secondary</item>
+    <item name="colorOnSecondary">@color/c_on_secondary</item>
+    <item name="colorSecondaryContainer">@color/c_secondary_container</item>
+    <item name="colorOnSecondaryContainer">@color/c_on_secondary_container</item>
+    <item name="colorTertiary">@color/c_tertiary</item>
+    <item name="colorOnTertiary">@color/c_on_tertiary</item>
+    <item name="colorTertiaryContainer">@color/c_tertiary_container</item>
+    <item name="colorOnTertiaryContainer">@color/c_on_tertiary_container</item>
+    <item name="colorError">@color/c_error</item>
+    <item name="colorOnError">@color/c_on_error</item>
+    <item name="colorErrorContainer">@color/c_error_container</item>
+    <item name="colorOnErrorContainer">@color/c_on_error_container</item>
+    <item name="colorSurface">@color/c_surface</item>
+    <item name="colorOnSurface">@color/c_on_surface</item>
+    <item name="colorSurfaceVariant">@color/c_surface_variant</item>
+    <item name="colorOnSurfaceVariant">@color/c_on_surface_variant</item>
+    <item name="colorOutline">@color/c_outline</item>
+    <item name="colorOutlineVariant">@color/c_outline_variant</item>
+    <item name="colorSurfaceContainerLowest">@color/c_surface_container_lowest</item>
+    <item name="colorSurfaceContainerLow">@color/c_surface_container_low</item>
+    <item name="colorSurfaceContainer">@color/c_surface_container</item>
+    <item name="colorSurfaceContainerHigh">@color/c_surface_container_high</item>
+    <item name="colorSurfaceContainerHighest">@color/c_surface_container_highest</item>
+    <item name="android:colorBackground">@color/c_surface</item>
+    <item name="colorOnBackground">@color/c_on_surface</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+    <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+  </style>
+  <style name="Card" parent="Widget.Material3.CardView.Filled">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_marginTop">12dp</item>
+    <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+    <item name="cardCornerRadius">28dp</item>
+  </style>
+  <style name="Inside">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:orientation">vertical</item>
+    <item name="android:padding">20dp</item>
+  </style>
+  <style name="Wide">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+  </style>
+  <style name="StepRow" parent="Wide">
+    <item name="android:layout_marginTop">14dp</item>
+    <item name="android:gravity">center_vertical</item>
+  </style>
+  <style name="StepNumber" parent="TextAppearance.Material3.LabelLarge">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:minWidth">32dp</item>
+    <item name="android:minHeight">32dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:background">@drawable/circle</item>
+    <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+  </style>
+  <style name="StepText" parent="TextAppearance.Material3.BodyLarge">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:layout_marginStart">14dp</item>
+  </style>
+</resources>

@@ -17,7 +17,8 @@ check() { local what=$1 limit=$2 from=$SECONDS i=0; shift 2; while :; do if "$@"
 screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 texts() { screen | grep -oE 'text="[^"]+"' ; }
 sees() { screen | grep -qF "$1"; }
-tap() { local b; b=$(screen | tr '>' '\n' | grep -F "text=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr '][' ',,' | tr -s ,); IFS=, read -r _ a b2 c d _ <<<"$b"; [ -n "${d:-}" ] && adb shell input tap $(((a + c) / 2)) $(((b2 + d) / 2)); }
+tap() { tap_by "text=\"$1\""; }
+tap_by() { local b; b=$(screen | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr '][' ',,' | tr -s ,); IFS=, read -r _ a b2 c d _ <<<"$b"; [ -n "${d:-}" ] && adb shell input tap $(((a + c) / 2)) $(((b2 + d) / 2)); }
 picture() { adb exec-out screencap -p >"phone/$1.png"; }
 pc() { grep -q "$1" phone/pc.txt; }
 plays() { adb shell dumpsys audio | grep -E "u/pid:$uid/" | grep -q "state:started"; }
@@ -36,13 +37,19 @@ check "the app shows how to pair" 30 sees "Thêm máy phụ"; picture 1-pair
 
 start_pc
 check "the PC finds the phone" 25 pc FOUND
+# An emulator that has only just started can be too slow for the PC's limit of 5 seconds. A user would press the button again.
+for i in $(seq 15); do pc CODE && break; sleep 1; done
+pc CODE || { echo "NOTE    the first pairing did not begin; trying once more"; kill $pcid 2>/dev/null; start_pc; }
 check "a code on the PC" 20 pc CODE
-code=$(grep -oE 'CODE .*' phone/pc.txt | cut -c6-); check "the same code on the phone" 10 sees "$code"; picture 2-code
+code=$(grep -oE 'CODE .*' phone/pc.txt | cut -c6-); [ -n "$code" ] || exit 1; check "the same code on the phone" 10 sees "$code"; picture 2-code
 tap "Khớp"
 check "paired" 15 pc PAIRED; check "connected" 15 pc CONNECTED
 check "the phone is a speaker, and cannot be controlled" 10 pc "SPEAKERS Loa điện thoại CONTROL False"
 check "says that it plays" 15 sees "Đang làm loa cho Test PC"; check "Android plays it" 10 plays
 sleep 3; picture 3-playing; texts
+adb shell cmd uimode night yes; sleep 3; picture 3-playing-dark; check "goes on in the dark look" 10 sees "Đang làm loa cho Test PC"
+tap_by 'content-desc="Cài đặt"'; check "the settings open" 10 sees "Phiên bản"; picture 6-settings-dark
+adb shell cmd uimode night no; sleep 3; picture 6-settings; adb shell input keyevent 4; check "and close" 10 sees "Đang làm loa cho Test PC"
 
 adb shell input keyevent 223; adb shell dumpsys battery unplug; adb shell dumpsys deviceidle force-idle | tail -1
 sleep 45
@@ -68,11 +75,32 @@ if runs && plays; then ok "goes on after the app is swiped away"; else bad "goes
 adb shell am force-stop $app; sleep 1; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
 check "still paired when started again" 40 sees "Đang làm loa cho Test PC"
 
+adb install -r "$apk" >/dev/null; again() { runs && plays; }
+check "plays again after an update, without being opened" 40 again; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 3
+
 before=$(grep -c LOST phone/pc.txt); adb shell cmd statusbar expand-notifications; sleep 2; picture 5-notification
 sees "Dừng" || { tap "Deskmate"; sleep 1; }
 tap "Dừng"; stopped() { ! runs && [ "$(grep -c LOST phone/pc.txt)" -gt "$before" ]; }
 check "the notification stops it" 15 stopped; adb shell cmd statusbar collapse
 kill $pcid 2>/dev/null
+adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null; check "says that it is off, or waits" 10 sees "Test PC"; picture 7-waiting
+
+version() { adb shell dumpsys package $app | grep -m1 versionName | tr -d '\r' | sed 's/.*=//'; }
+newest=$(curl -sL https://github.com/ngocanh0202/Deskmate/releases/latest/download/latest.json | grep -oE '"version":"[^"]+"' | cut -d'"' -f4); own=$(version); echo "own $own, newest $newest"
+if [ "$own" != "$newest" ] && [ "$(printf '%s\n' "$own" "$newest" | sort -V | tail -1)" = "$newest" ] && [ -n "${KEY:-}" ]; then # another signature cannot be updated
+  adb shell am force-stop $app; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+  check "offers the new version" 25 sees "Có bản mới $newest"; picture 8-update
+  tap "Cập nhật"; asks() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | grep -qi packageinstaller; }
+  sleep 1; picture 8-update-loading
+  check "Android asks whether this app may install" 60 asks; sleep 2; picture 9-asks
+  adb shell input keyevent 4; sleep 2; offers() { sees 'text="Cập nhật"' || sees 'text="Cài đặt"'; }
+  check "after a no it is still offered" 15 offers; picture 9-after-no
+  adb shell appops set $app REQUEST_INSTALL_PACKAGES allow; sleep 2; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+  check "it can be tried again" 25 offers; tap "Cập nhật" || tap "Cài đặt"
+  check "Android asks whether to update" 60 asks; sleep 2; picture 10-install; texts
+  for b in Update UPDATE Install INSTALL; do tap "$b" && break; done
+  updated() { [ "$(version)" = "$newest" ]; }; check "updated to $newest" 60 updated
+else echo "SKIPPED the update: $own is not older than $newest, or not signed with our key"; fi
 
 adb logcat -d >phone/logcat.txt
 if grep -E "Process: $app|ANR in $app|Unhandled|Fatal signal.*$app" phone/logcat.txt; then grep -A12 "FATAL EXCEPTION" phone/logcat.txt | head -40; bad "no crash"; else ok "no crash"; fi

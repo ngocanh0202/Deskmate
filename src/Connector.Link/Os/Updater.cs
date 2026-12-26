@@ -7,13 +7,20 @@ namespace Connector.Platform.Os;
 
 public sealed record UpdateInfo(Version Version, string Url, string Sha256);
 
+/// <param name="Name">In each release.</param>
+/// <param name="Checksum">Its name in latest.json, which build.yml writes.</param>
+public sealed record UpdateFile(string Name, string Checksum)
+{
+    public static readonly UpdateFile Windows = new("Deskmate-Setup.exe", "sha256"), Phone = new("Deskmate.apk", "apkSha256");
+}
+
 /// <summary>Finds and downloads newer releases from the project's GitHub page. It sends nothing about the user.</summary>
-public sealed class Updater(HttpMessageHandler http, Version current, string directory)
+public sealed class Updater(HttpMessageHandler http, Version current, string directory, UpdateFile? file = null)
 {
     const string LatestFile = "https://github.com/ngocanh0202/Deskmate/releases/latest/download/latest.json"; // written by build.yml
     const string LatestApi = "https://api.github.com/repos/ngocanh0202/Deskmate/releases/latest";
     const string Downloads = "https://github.com/ngocanh0202/Deskmate/releases/download/";
-    const string SetupName = "Deskmate-Setup.exe";
+    readonly UpdateFile _file = file ?? UpdateFile.Windows;
 
     readonly HttpClient _client = new(http) { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "Deskmate" } } };
 
@@ -39,9 +46,9 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
     async Task<UpdateInfo?> FromFile(CancellationToken ct)
     {
         using var json = await Read(LatestFile, ct).ConfigureAwait(false);
-        var sha = json.RootElement.GetProperty("sha256").GetString();
+        var sha = json.RootElement.GetProperty(_file.Checksum).GetString();
         if (!Version.TryParse(json.RootElement.GetProperty("version").GetString(), out var version) || sha?.Length != 64) throw new JsonException("Not a release file.");
-        return version <= current ? null : new(version, $"{Downloads}v{version}/{SetupName}", sha);
+        return version <= current ? null : new(version, $"{Downloads}v{version}/{_file.Name}", sha);
     }
 
     async Task<UpdateInfo?> FromApi(CancellationToken ct)
@@ -53,7 +60,7 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
             if (!Version.TryParse(root.GetProperty("tag_name").GetString()?.TrimStart('v'), out var version) || version <= current) return null;
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
             {
-                if (asset.GetProperty("name").GetString() != SetupName) continue;
+                if (asset.GetProperty("name").GetString() != _file.Name) continue;
                 var url = asset.GetProperty("browser_download_url").GetString() ?? "";
                 var digest = asset.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : "";
                 if (url.StartsWith(Downloads, StringComparison.Ordinal) && digest.StartsWith("sha256:") && digest.Length == 71)
@@ -82,7 +89,7 @@ public sealed class Updater(HttpMessageHandler http, Version current, string dir
     /// <exception cref="DownloadException"/>
     public async Task<string> DownloadAsync(UpdateInfo info, Action<double> progress, CancellationToken ct)
     {
-        var path = Path.Combine(directory, SetupName);
+        var path = Path.Combine(directory, _file.Name);
         await VerifiedDownload.GetAsync(_client, info.Url, info.Sha256, path, StallLimit, progress, ct).ConfigureAwait(false);
         return path;
     }

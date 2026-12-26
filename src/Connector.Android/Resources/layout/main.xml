@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:fitsSystemWindows="true">
+  <com.google.android.material.appbar.MaterialToolbar android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" app:title="Deskmate"/>
+  <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout style="@style/Wide" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp">
+
+      <com.google.android.material.card.MaterialCardView android:id="@+id/state" style="@style/Card">
+        <LinearLayout style="@style/Inside" android:gravity="center_horizontal" android:paddingTop="24dp" android:paddingBottom="28dp">
+          <io.github.ngocanh0202.deskmate.PulseView android:id="@+id/pulse" android:layout_width="200dp" android:layout_height="200dp" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/status" style="@style/Wide" android:layout_marginTop="16dp" android:gravity="center" android:accessibilityLiveRegion="polite" android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"/>
+          <TextView android:id="@+id/detail" style="@style/Wide" android:layout_marginTop="8dp" android:gravity="center" android:textAppearance="@style/TextAppearance.Material3.BodyMedium"/>
+        </LinearLayout>
+      </com.google.android.material.card.MaterialCardView>
+
+      <com.google.android.material.button.MaterialButton android:id="@+id/take_back" style="@style/Widget.Material3.Button.Icon" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:minHeight="56dp" android:text="Phát tiếng PC tiếp" app:icon="@drawable/ic_play" app:iconGravity="textStart"/>
+
+      <com.google.android.material.card.MaterialCardView android:id="@+id/update" style="@style/Card" app:cardBackgroundColor="?attr/colorSecondaryContainer">
+        <LinearLayout style="@style/Inside">
+          <TextView android:id="@+id/update_title" style="@style/Wide" android:accessibilityLiveRegion="polite" android:textColor="?attr/colorOnSecondaryContainer" android:textAppearance="@style/TextAppearance.Material3.TitleMedium"/>
+          <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/update_progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:max="100" app:trackCornerRadius="4dp"/>
+          <com.google.android.material.button.MaterialButton android:id="@+id/update_go" style="@style/Widget.Material3.Button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+          <com.google.android.material.button.MaterialButton android:id="@+id/update_page" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mở trang tải"/>
+        </LinearLayout>
+      </com.google.android.material.card.MaterialCardView>
+
+      <com.google.android.material.card.MaterialCardView android:id="@+id/pairing" style="@style/Card">
+        <LinearLayout style="@style/Inside" android:gravity="center_horizontal">
+          <TextView style="@style/Wide" android:gravity="center" android:text="Mã này có giống mã trên PC không?" android:textAppearance="@style/TextAppearance.Material3.TitleMedium"/>
+          <TextView android:id="@+id/code" style="@style/Wide" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:gravity="center" android:fontFamily="sans-serif-medium" android:textColor="?attr/colorPrimary" android:textAppearance="@style/TextAppearance.Material3.DisplayLarge" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="28sp" android:autoSizeMaxTextSize="57sp" android:layout_height="80dp"/>
+          <com.google.android.material.button.MaterialButton android:id="@+id/same" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="Khớp"/>
+          <com.google.android.material.button.MaterialButton android:id="@+id/different" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Không khớp"/>
+        </LinearLayout>
+      </com.google.android.material.card.MaterialCardView>
+
+      <TextView android:id="@+id/note" style="@style/Wide" android:layout_marginTop="16dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:accessibilityLiveRegion="polite" android:textAppearance="@style/TextAppearance.Material3.BodyLarge"/>
+
+      <com.google.android.material.card.MaterialCardView android:id="@+id/how" style="@style/Card">
+        <LinearLayout style="@style/Inside">
+          <TextView style="@style/Wide" android:text="Ghép với PC" android:textAppearance="@style/TextAppearance.Material3.TitleLarge"/>
+            <LinearLayout style="@style/StepRow">
+              <TextView style="@style/StepNumber" android:text="1" android:importantForAccessibility="no"/>
+              <TextView style="@style/StepText" android:text="Mở Deskmate trên PC. PC và điện thoại phải dùng chung mạng Wi-Fi."/>
+            </LinearLayout>
+            <LinearLayout style="@style/StepRow">
+              <TextView style="@style/StepNumber" android:text="2" android:importantForAccessibility="no"/>
+              <TextView style="@style/StepText" android:text="Chọn Máy chính, hoặc bấm Thêm máy phụ nếu đã ghép với máy khác."/>
+            </LinearLayout>
+            <LinearLayout style="@style/StepRow">
+              <TextView style="@style/StepNumber" android:text="3" android:importantForAccessibility="no"/>
+              <TextView android:id="@+id/step_name" style="@style/StepText" android:text=""/>
+            </LinearLayout>
+          <TextView android:id="@+id/address" style="@style/Wide" android:layout_marginTop="16dp" android:textColor="?attr/colorOnSurfaceVariant" android:textAppearance="@style/TextAppearance.Material3.BodyMedium"/>
+        </LinearLayout>
+      </com.google.android.material.card.MaterialCardView>
+
+      <com.google.android.material.button.MaterialButton android:id="@+id/on_off" style="@style/Widget.Material3.Button.TonalButton.Icon" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:minHeight="56dp" app:iconGravity="textStart"/>
+    </LinearLayout>
+  </androidx.core.widget.NestedScrollView>
+</LinearLayout>

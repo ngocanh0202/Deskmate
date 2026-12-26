@@ -47,6 +47,23 @@ public abstract class NetTestBase : IDisposable
 
 public sealed class PairingNetTests : NetTestBase
 {
+    [Fact] // as an old phone that has only just started the app
+    public async Task A_machine_that_answers_slowly_can_still_be_paired()
+    {
+        var ep = StartListener(paired: false, pairing: true);
+        using var slow = new TcpListener(IPAddress.Loopback, 0);
+        slow.Start();
+        var pairing = _pc.PairAsync((IPEndPoint)slow.LocalEndpoint, Ct);
+        using var pc = await slow.AcceptTcpClientAsync(Ct);
+        await Task.Delay(6000, Ct);
+        using var laptop = new TcpClient();
+        await laptop.ConnectAsync(ep, Ct);
+        _ = pc.GetStream().CopyToAsync(laptop.GetStream(), Ct);
+        _ = laptop.GetStream().CopyToAsync(pc.GetStream(), Ct);
+        using var done = await pairing.WaitAsync(Wait, Ct);
+        Assert.Equal(6, done.Code.Length);
+    }
+
     [Fact]
     public void Certificate_is_the_same_after_reloading()
     {

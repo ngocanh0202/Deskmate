@@ -49,6 +49,15 @@ public sealed class SpeakerService : Service
     /// <summary>0 to 100, since the last look.</summary>
     public double Level => Player.IsReceiving ? _speaker?.Level.Take() ?? 0 : 0;
 
+    /// <summary>Also while it is not running.</summary>
+    public static SettingsService SettingsOf(Context c) => Current?.Settings ?? new(new SettingsStore(c.NoBackupFilesDir!.AbsolutePath));
+    static ISharedPreferences Notes(Context c) => c.GetSharedPreferences("app", FileCreationMode.Private)!;
+    static void Note(Context c, bool on) => Notes(c).Edit()!.PutBoolean("on", on)!.Apply();
+    /// <summary>It was running, for a PC, when the app was last ended by something other than the user.</summary>
+    public static bool WasOn(Context c) => Notes(c).GetBoolean("on", false) && SettingsOf(c).Current.Peer is not null;
+    /// <summary>The user wants it to end.</summary>
+    public static void Stop(Context c) { Stopped = true; Note(c, false); c.StopService(new Intent(c, typeof(SpeakerService))); }
+
     public static void Start(Context c) { Stopped = false; c.StartForegroundService(new Intent(c, typeof(SpeakerService))); }
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -79,6 +88,7 @@ public sealed class SpeakerService : Service
         Player.Changed += Refresh;
         Settings.Changed += Refresh;
         Current = this;
+        Note(this, true);
         _networks = new(this, () => _ui.Post(() => { if (Current == this && Session.State != LinkState.Connected) StayReachable(); }));
         try { Session.Start(); }
         catch (SocketException) { Error = "Cổng mạng của Deskmate đang bị ứng dụng khác dùng. Hãy khởi động lại điện thoại rồi thử lại."; }
@@ -86,7 +96,7 @@ public sealed class SpeakerService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (intent?.Action == StopAction) { Stopped = true; StopSelf(); return StartCommandResult.NotSticky; }
+        if (intent?.Action == StopAction) { Stop(this); return StartCommandResult.NotSticky; }
         try { StartForeground(NotificationId, Notification(), ForegroundService.TypeMediaPlayback); }
         catch (Java.Lang.IllegalStateException) { StopSelf(); return StartCommandResult.NotSticky; } // brought back by Android at a time when it is not allowed to run
         Refresh();
