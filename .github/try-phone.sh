@@ -89,6 +89,14 @@ version() { adb shell dumpsys package $app | grep -m1 versionName | tr -d '\r' |
 newest=$(curl -sL https://github.com/ngocanh0202/Deskmate/releases/latest/download/latest.json | grep -oE '"version":"[^"]+"' | cut -d'"' -f4); own=$(version); echo "own $own, newest $newest"
 if [ "$own" != "$newest" ] && [ "$(printf '%s\n' "$own" "$newest" | sort -V | tail -1)" = "$newest" ] && [ -n "${KEY:-}" ]; then # another signature cannot be updated
   adb shell am force-stop $app; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+  for i in $(seq 8); do sees "Có bản mới $newest" && break; sleep 1; done
+  if ! sees "Có bản mới $newest"; then # ask in the settings, which say what is wrong
+    tap_by 'content-desc="Cài đặt"'; sleep 2; tap "Nhấn để kiểm tra bản mới."; sleep 6; texts; picture 8-why
+    sees "GitHub đang giới hạn" && limited=1; adb shell input keyevent 4; sleep 1
+  fi
+fi
+if [ "${limited:-0}" = 1 ]; then echo "SKIPPED the update: GitHub answers no more questions from this runner's network, and the app said so"
+elif [ "$own" != "$newest" ] && [ "$(printf '%s\n' "$own" "$newest" | sort -V | tail -1)" = "$newest" ] && [ -n "${KEY:-}" ]; then
   check "offers the new version" 25 sees "Có bản mới $newest"; picture 8-update
   tap "Cập nhật"; asks() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | grep -qi packageinstaller; }
   sleep 1; picture 8-update-loading
