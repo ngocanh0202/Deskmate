@@ -25,11 +25,13 @@ public sealed class MainActivity : Activity
     Switch _lowDelay = null!;
     WifiManager.MulticastLock? _heard;
     PairingSession? _asked;
+    int _ticks;
     bool _visible, _answering, _filling;
 
     protected override void OnCreate(Bundle? state)
     {
         base.OnCreate(state);
+        if (state is null) SpeakerService.Stopped = false; // opened anew
         ActionBar?.Hide();
         VolumeControlStream = global::Android.Media.Stream.Music;
         Build();
@@ -103,7 +105,7 @@ public sealed class MainActivity : Activity
         _heard ??= ((WifiManager)ApplicationContext!.GetSystemService(WifiService)!).CreateMulticastLock("Deskmate:pairing");
         _heard!.Acquire();
         SpeakerService.Changed += Refresh;
-        if (SpeakerService.Current is null) SpeakerService.Start(this);
+        if (SpeakerService.Current is null && !SpeakerService.Stopped) SpeakerService.Start(this);
         Refresh();
         Tick();
     }
@@ -122,14 +124,17 @@ public sealed class MainActivity : Activity
         if (!_visible) return;
         if (SpeakerService.Current is { } s)
         {
-            _level.Progress = Math.Max((int)s.Level, _level.Progress - 8); // falls slowly, so that it can be followed
-            Detail(s);
+            int level = Math.Max((int)s.Level, _level.Progress - 8); // falls slowly, so that it can be followed
+            if (level != _level.Progress) _level.Progress = level;
+            if (_ticks++ % 20 == 0) Detail(s);
         }
         _ui.PostDelayed(Tick, 100);
     }
 
     void Detail(SpeakerService s) =>
-        _detail.Text = s.Player.LatencyMs is { } ms ? $"Trễ khoảng {ms:F0} ms, chưa kể mạng và loa Bluetooth. Chỉnh to nhỏ bằng phím âm lượng của điện thoại." : "";
+        Say(_detail, s.Player.LatencyMs is { } ms ? $"Trễ khoảng {Math.Round(ms / 10) * 10:F0} ms, chưa kể mạng và loa Bluetooth. Chỉnh to nhỏ bằng phím âm lượng của điện thoại." : "");
+    /// <summary>Nothing is drawn, or read out, without a reason.</summary>
+    static void Say(TextView v, string text) { if (v.Text != text) v.Text = text; }
 
     void Refresh() => _ui.Post(() =>
     {
@@ -139,8 +144,8 @@ public sealed class MainActivity : Activity
         if (s is not null) s.Session.PairingOpen = true; // only while this screen is open
         if (s?.Pairing is { } p && p != _asked) { _asked = p; _answering = false; _note.Text = ""; }
         else if (s?.Pairing is null && _asked is not null && !_answering) { _asked = null; _note.Text = "PC đã từ chối hoặc mất kết nối. Bạn thử lại nhé."; }
-        _status.Text = s?.Status ?? "Đang tắt";
-        if (s is not null) Detail(s); else _detail.Text = "";
+        Say(_status, s?.Status ?? "Đang tắt");
+        if (s is not null) Detail(s); else Say(_detail, "");
         Show(_level, receiving);
         Show(_takeBack, s?.Yielded == true);
         Show(_pairing, _asked is not null);
@@ -178,7 +183,7 @@ public sealed class MainActivity : Activity
     void OnOff()
     {
         if (SpeakerService.Current is null) SpeakerService.Start(this);
-        else StopService(new Intent(this, typeof(SpeakerService)));
+        else { SpeakerService.Stopped = true; StopService(new Intent(this, typeof(SpeakerService))); }
     }
 
     async Task LookForUpdate()

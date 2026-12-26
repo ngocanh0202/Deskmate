@@ -29,7 +29,7 @@ public sealed class PcViewModel : SessionViewModel
         : Refuses(_session) ? RefusesText(_session)
         : Refuses(_second) ? RefusesText(_second)
         : "";
-    static bool Refuses(PcSession s) => s is { State: LinkState.Connected, LaptopAllowsControl: false };
+    static bool Refuses(PcSession s) => s is { State: LinkState.Connected, LaptopAllowsControl: false, PeerDevices: not { IsSpeakerOnly: true } };
     static string RefusesText(PcSession s) => $"{s.PeerName} đang tắt quyền điều khiển. Hãy bật lại trong Deskmate trên máy đó.";
     public bool HasInputNote => InputNote.Length > 0;
 

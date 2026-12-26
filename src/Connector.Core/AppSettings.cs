@@ -52,6 +52,11 @@ public sealed record AppSettings
         if (second) return s;
         return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = LaptopSide.Opposite() };
     }
+    /// <summary>The settings with the two machines in each other's place. Each stays on its side, and the sound goes where it went.
+    /// Only the first machine can be a second screen or get the microphone.</summary>
+    public AppSettings Swapped() => Peer is null || Peer2 is null ? this
+        : this with { Peer = Peer2, Peer2 = Peer, LaptopSide = LaptopSide.Opposite(), SoundToSecond = !SoundToSecond };
+
     /// <summary>Usually none or one. A device unplugged while muted stays here until it is back.</summary>
     public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];
     /// <summary>The default microphones to put back when the other machine's microphone stops.</summary>

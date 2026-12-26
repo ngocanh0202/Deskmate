@@ -17,10 +17,15 @@ public sealed class SpeakerService : Service
 {
     const string Channel = "speaker", StopAction = "stop";
     const int NotificationId = 1;
-    /// <summary>The PC tries again within seconds. A sleeping phone might miss that.</summary>
+    /// <summary>The PC tries again within seconds, and asks the whole network if this phone has another address now. A sleeping phone would miss both.</summary>
     const long AwakeAfterLossMs = 120_000;
 
     PhoneSpeaker? _speaker;
+    SpeakerFocus _focus = null!;
+    WifiManager.MulticastLock _heard = null!;
+    NetworkWatcher? _networks;
+    readonly Handler _ui = new(Looper.MainLooper!);
+    bool _wasConnected;
     PowerManager.WakeLock _awake = null!;
     WifiManager.WifiLock _wifi = null!;
     string? _shown;
@@ -37,12 +42,14 @@ public sealed class SpeakerService : Service
     public string? Error { get; private set; }
     /// <summary>A PC that wants to pair. The user has to compare the code.</summary>
     public PairingSession? Pairing { get; private set; }
-    public bool Yielded => _speaker?.Yielded == true;
-    public void TakeBack() => _speaker?.TakeBack();
+    public bool Yielded => Player.IsReceiving && _focus.Yielded;
+    public void TakeBack() => _focus.TakeBack();
+    /// <summary>The user stopped it, so opening the screen again does not start it.</summary>
+    public static bool Stopped { get; set; }
     /// <summary>0 to 100, since the last look.</summary>
     public double Level => Player.IsReceiving ? _speaker?.Level.Take() ?? 0 : 0;
 
-    public static void Start(Context c) => c.StartForegroundService(new Intent(c, typeof(SpeakerService)));
+    public static void Start(Context c) { Stopped = false; c.StartForegroundService(new Intent(c, typeof(SpeakerService))); }
 
     public override IBinder? OnBind(Intent? intent) => null;
 
@@ -55,8 +62,11 @@ public sealed class SpeakerService : Service
         var wifi = (WifiManager)ApplicationContext!.GetSystemService(WifiService)!;
         _wifi = wifi.CreateWifiLock(OperatingSystem.IsAndroidVersionAtLeast(34) ? global::Android.Net.WifiMode.FullLowLatency : global::Android.Net.WifiMode.FullHighPerf, "Deskmate:speaker")!;
         _wifi.SetReferenceCounted(false);
+        _heard = wifi.CreateMulticastLock("Deskmate:speaker")!;
+        _heard.SetReferenceCounted(false);
+        _focus = new(this, Refresh);
 
-        var folder = FilesDir!.AbsolutePath;
+        var folder = NoBackupFilesDir!.AbsolutePath;
         Settings = new(new SettingsStore(folder));
         if (Settings.Current.Role != Role.Laptop) Settings.Update(s => s with { Role = Role.Laptop, AllowControl = false });
         var phone = new Phone();
@@ -64,18 +74,19 @@ public sealed class SpeakerService : Service
         Session.LinkUp += () => Session.Send(new ControlAllowed(false)); // there is nothing here to control
         Session.Message += Decline;
         Session.PairingStarted += OnPairing;
-        Player = new(Session, (_, _) => true, (port, key, from) => _speaker = new PhoneSpeaker(this, port, key, from, Refresh));
+        Player = new(Session, (_, _) => true, (port, key, from) => _speaker = new PhoneSpeaker(this, _focus, port, key, from));
         Session.Changed += Refresh;
         Player.Changed += Refresh;
         Settings.Changed += Refresh;
         Current = this;
+        _networks = new(this, () => _ui.Post(() => { if (Current == this && Session.State != LinkState.Connected) StayReachable(); }));
         try { Session.Start(); }
         catch (SocketException) { Error = "Cổng mạng của Deskmate đang bị ứng dụng khác dùng. Hãy khởi động lại điện thoại rồi thử lại."; }
     }
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (intent?.Action == StopAction) { StopSelf(); return StartCommandResult.NotSticky; }
+        if (intent?.Action == StopAction) { Stopped = true; StopSelf(); return StartCommandResult.NotSticky; }
         try { StartForeground(NotificationId, Notification(), ForegroundService.TypeMediaPlayback); }
         catch (Java.Lang.IllegalStateException) { StopSelf(); return StartCommandResult.NotSticky; } // brought back by Android at a time when it is not allowed to run
         Refresh();
@@ -134,17 +145,45 @@ public sealed class SpeakerService : Service
 
     void Refresh()
     {
-        new Handler(Looper.MainLooper!).Post(() =>
+        _ui.Post(() =>
         {
             if (Current != this) return;
-            if (Session.State == LinkState.Connected) { _awake.Acquire(); if (!_wifi.IsHeld) _wifi.Acquire(); }
-            else
+            bool connected = Session.State == LinkState.Connected;
+            if (connected != _wasConnected)
             {
-                if (_wifi.IsHeld) { _wifi.Release(); _awake.Acquire(AwakeAfterLossMs); }
+                _wasConnected = connected;
+                if (connected) { _awake.Acquire(); _wifi.Acquire(); StopListening(); }
+                else { _wifi.Release(); StayReachable(); }
             }
             if (Status != _shown) ((NotificationManager)GetSystemService(NotificationService)!).Notify(NotificationId, Notification());
         });
         Changed?.Invoke();
+    }
+
+    /// <summary>For a while, so that the PC can find this phone with the screen off.</summary>
+    void StayReachable()
+    {
+        _awake.Acquire(AwakeAfterLossMs);
+        _heard.Acquire();
+        _enough ??= new(StopListening);
+        _ui.RemoveCallbacks(_enough);
+        _ui.PostDelayed(_enough, AwakeAfterLossMs);
+    }
+    Java.Lang.Runnable? _enough;
+    void StopListening() { if (_enough is not null) _ui.RemoveCallbacks(_enough); if (_heard.IsHeld) _heard.Release(); }
+
+    sealed class NetworkWatcher : global::Android.Net.ConnectivityManager.NetworkCallback
+    {
+        readonly global::Android.Net.ConnectivityManager _all;
+        readonly Action _changed;
+        public NetworkWatcher(Context c, Action changed)
+        {
+            _changed = changed;
+            _all = (global::Android.Net.ConnectivityManager)c.GetSystemService(ConnectivityService)!;
+            _all.RegisterDefaultNetworkCallback(this);
+        }
+        public override void OnLinkPropertiesChanged(global::Android.Net.Network network, global::Android.Net.LinkProperties linkProperties) => _changed();
+        public void End() => _all.UnregisterNetworkCallback(this);
     }
 
     Notification Notification()
@@ -161,6 +200,8 @@ public sealed class SpeakerService : Service
     public override void OnDestroy()
     {
         Current = null;
+        _networks?.End();
+        StopListening();
         Session.Changed -= Refresh;
         Player.Changed -= Refresh;
         Settings.Changed -= Refresh;

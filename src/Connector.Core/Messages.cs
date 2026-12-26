@@ -7,7 +7,11 @@ public abstract record ControlMessage;
 public sealed record Hello(int ProtocolVersion, string MachineName) : ControlMessage;
 public sealed record LayoutMsg(IReadOnlyList<RectI> Monitors) : ControlMessage;
 public sealed record DevicesMsg(DeviceSnapshot Devices) : ControlMessage;
-public sealed record DeviceSnapshot(IReadOnlyList<string> Mice, IReadOnlyList<string> Keyboards, IReadOnlyList<string> Speakers);
+public sealed record DeviceSnapshot(IReadOnlyList<string> Mice, IReadOnlyList<string> Keyboards, IReadOnlyList<string> Speakers)
+{
+    /// <summary>A phone: it can play sound and nothing else.</summary>
+    public bool IsSpeakerOnly => Mice.Count == 0 && Keyboards.Count == 0 && Speakers.Count > 0;
+}
 /// <summary>Laptop to PC: whether the laptop's user lets the PC control it.</summary>
 public sealed record ControlAllowed(bool Allowed) : ControlMessage;
 /// <summary>Laptop to PC: an admin window is blocking injected input.</summary>

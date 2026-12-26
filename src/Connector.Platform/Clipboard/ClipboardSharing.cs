@@ -64,7 +64,7 @@ public sealed class ClipboardSharing : IDisposable
 
     static void SendTo(IEnumerable<Session> sessions, ClipboardContent c)
     {
-        var to = sessions.Where(s => s.State == LinkState.Connected).ToArray();
+        var to = sessions.Where(s => s.State == LinkState.Connected && s.PeerDevices is not { IsSpeakerOnly: true }).ToArray();
         if (to.Length > 0 && ClipboardPacking.Pack(c) is { } messages) foreach (var s in to) s.SendBulk(messages);
     }
 

@@ -50,11 +50,19 @@ adb emu gsm call 5551234; check "quiet during a call" 10 sees "Đang nhường l
 adb emu gsm cancel 5551234; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
 check "plays again after the call" 15 sees "Đang làm loa cho Test PC"
 
+kill $pcid; adb emu gsm call 5551234; start_pc
+check "a call goes on when the PC starts" 30 sees "Đang nhường loa"; sleep 4
+adb emu gsm cancel 5551234; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+check "and then the PC is heard" 15 sees "Đang làm loa cho Test PC"; check "Android plays it" 5 plays
+
 kill $pcid; check "notices that the PC is gone" 15 sees "Đang chờ Test PC"
 start_pc; check "comes back by itself" 40 sees "Đang làm loa cho Test PC"
 
 task=$(adb shell am stack list | grep -B0 "$app" | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2); adb shell am stack remove "$task" >/dev/null 2>&1; sleep 3
 if runs && plays; then ok "goes on after the app is swiped away"; else bad "goes on after the app is swiped away"; fi
+
+adb shell am force-stop $app; sleep 1; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+check "still paired when started again" 40 sees "Đang làm loa cho Test PC"
 
 before=$(grep -c LOST phone/pc.txt); adb shell cmd statusbar expand-notifications; sleep 2; picture 5-notification
 sees "Dừng" || { tap "Deskmate"; sleep 1; }

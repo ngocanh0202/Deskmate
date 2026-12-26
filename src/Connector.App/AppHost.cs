@@ -121,6 +121,16 @@ public sealed class AppHost
         ApplyRole();
     }
 
+    /// <summary>A phone was paired before the computer. Only the first machine can be more than a speaker.</summary>
+    bool PhoneIsInTheWay => Pc?.PeerDevices is { IsSpeakerOnly: true } && Pc2?.PeerDevices is { IsSpeakerOnly: false };
+    void MovePhone()
+    {
+        if (!PhoneIsInTheWay) return;
+        StopSession();
+        Settings.Update(s => s.Swapped());
+        ApplyRole();
+    }
+
     public void SetRole(Role role)
     {
         AddingSecond = false;
@@ -154,7 +164,11 @@ public sealed class AppHost
                 ScreenIn.Changed += () => PictureChanged?.Invoke();
                 break;
         }
-        void Status() => StatusChanged?.Invoke();
+        void Status()
+        {
+            StatusChanged?.Invoke();
+            if (PhoneIsInTheWay) App.OnUi(MovePhone);
+        }
         if (Session is { } session)
         {
             session.Changed += Status;
