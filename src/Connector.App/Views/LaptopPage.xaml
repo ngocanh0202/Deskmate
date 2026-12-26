@@ -32,8 +32,8 @@
       </StackPanel>
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.ProblemText, Mode=OneWay}"/>
       <StackPanel Style="{StaticResource Card}">
-        <TextBlock Text="Điều khiển" Style="{StaticResource CardTitle}"/>
-        <ToggleSwitch Header="Cho máy chính rê chuột sang máy này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.AllowControl, Mode=TwoWay}"/>
+        <TextBlock Text="Chuột, bàn phím và màn hình thứ hai" Style="{StaticResource CardTitle}"/>
+        <ToggleSwitch Header="Cho phép máy chính điều khiển máy này" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.AllowControl, Mode=TwoWay}"/>
         <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource Hint}"><Run Text="Địa chỉ IP của máy này:"/><Run Text=" "/><Run Text="{x:Bind Vm.Addresses, Mode=OneWay}"/></TextBlock>
       </StackPanel>
       <views:RemoteHostCard/>

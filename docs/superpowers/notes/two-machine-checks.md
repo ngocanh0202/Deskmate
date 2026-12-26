@@ -43,6 +43,14 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 41 | Đang nghe thì có cuộc gọi; rồi mở YouTube trên điện thoại | Tiếng PC im, hết cuộc gọi thì tự phát tiếp | |
 | 42 | Nối tai nghe Bluetooth với điện thoại rồi rút ra | Tiếng chuyển theo, không phải bấm gì | |
 | 43 | Tắt Wi-Fi điện thoại 10 giây rồi bật lại | PC phát ra loa của nó, rồi tiếng tự sang lại điện thoại | |
+| 44 | Cùng Wi-Fi: bật "Cho phép điều khiển từ xa" ở laptop, bấm "Điều khiển từ xa" ở PC | Thấy màn hình laptop, chuột bấm đúng chỗ, gõ tiếng Việt được, Alt+Tab và phím Windows tác động lên laptop | |
+| 45 | Bấm ra ngoài cửa sổ rồi gõ; đang giữ Shift thì bấm ra ngoài | Phím về PC, laptop không bị kẹt Shift | |
+| 46 | Khóa laptop rồi mở lại; mở một hộp thoại xin quyền admin | Cửa sổ báo không xem được, rồi tự hiện lại | |
+| 47 | Bấm "Dừng" trên laptop | Ngắt ngay, công tắc tắt, PC báo chưa bật | |
+| 48 | Bật "Qua Internet" ở laptop, đợi link, rồi cho PC dùng 4G của điện thoại | PC tự có link, điều khiển được, không giật nhiều | |
+| 49 | Đang điều khiển qua Internet thì rút mạng laptop 10 giây | Cửa sổ báo mất kết nối rồi tự nối lại | |
+| 50 | Chọn ngrok, làm theo docs/ngrok.md | Cài được, nhận token, link không đổi sau khi khởi động lại laptop | |
+| 51 | Tắt Deskmate trên laptop bằng Task Manager khi đang bật "Qua Internet" | cloudflared cũng tắt | |
 
 Cần ba máy:
 

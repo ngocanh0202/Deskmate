@@ -68,7 +68,8 @@ public sealed class RemoteHostViewModel : INotifyPropertyChanged, IDisposable
         TunnelState.Ready => "Đã bật. Máy chính tự nhận link này khi hai máy đang kết nối. Nếu không, hãy gửi link rồi dán vào Deskmate trên máy chính.",
         TunnelState.Missing => $"Máy này chưa có {Program}.",
         TunnelState.NeedsToken => "ngrok cần authtoken của tài khoản bạn. Lấy ở dashboard.ngrok.com, mục Your Authtoken, rồi dán vào đây. Token được lưu trong cài đặt của ngrok, Deskmate không giữ.",
-        TunnelState.Failed when _tunnel!.Error == "ERR_NGROK_108" => "ngrok báo tài khoản này đang chạy ở một máy khác. Hãy tắt nó ở máy đó. Deskmate sẽ thử lại.",
+        TunnelState.Failed when _tunnel!.Error == "ERR_NGROK_108" => "ngrok báo tài khoản này đang chạy ở quá nhiều máy. Hãy tắt bớt. Deskmate sẽ thử lại.",
+        TunnelState.Failed when _tunnel!.Error == "ERR_NGROK_334" => "Link ngrok của bạn đang được dùng ở máy khác. Hãy tắt nó ở máy đó, hoặc cho máy này dùng Cloudflare. Deskmate sẽ thử lại.",
         TunnelState.Failed => $"{Program} chưa bật được{(_tunnel!.Error is { } e ? $" (mã lỗi {e})" : "")}. Hãy kiểm tra Internet. Deskmate sẽ thử lại sau ít giây.",
         _ => "",
     };

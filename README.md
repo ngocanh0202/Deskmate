@@ -2,7 +2,7 @@
 
 # Deskmate
 
-Cho hai máy Windows đặt cạnh nhau dùng chung chuột, bàn phím và loa, hoặc dùng máy bên cạnh làm màn hình thứ hai. Rê chuột qua mép màn hình là sang máy bên cạnh, rê ngược lại là về. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Bình thường hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
+Cho hai máy Windows đặt cạnh nhau dùng chung chuột, bàn phím và loa, hoặc dùng máy bên cạnh làm màn hình thứ hai. Rê chuột qua mép màn hình là sang máy bên cạnh, rê ngược lại là về. Cũng có thể điều khiển máy phụ từ xa, kể cả khi khác mạng. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Bình thường hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
 
 > Đang phát triển.
 
@@ -91,6 +91,32 @@ Muốn dùng lại máy phụ như một máy riêng, bấm `Esc` trên bàn ph�
 
 Trình điều khiển là [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), mã nguồn mở, giấy phép MIT, không phải của Deskmate. Deskmate tải nó từ trang của dự án và chỉ cài đúng bản đã kiểm tra. Gỡ bằng nút **Gỡ trình điều khiển màn hình ảo**; gỡ Deskmate cũng gỡ nó.
 
+## Điều khiển máy phụ từ xa
+
+Xem màn hình máy phụ trong một cửa sổ trên máy chính, và dùng chuột, bàn phím với nó. Chỉ đi từ máy chính sang máy phụ, và máy phụ phải là máy Windows.
+
+1. Trên máy phụ, ở mục **Điều khiển từ xa**, bật **Cho phép điều khiển từ xa**. Mặc định là tắt.
+2. Trên máy chính, ở mục cùng tên, bấm **Điều khiển từ xa**.
+
+Khi cửa sổ đó đang được chọn, mọi phím sang máy phụ, kể cả `Alt+Tab` và phím Windows. Bấm chuột ra ngoài cửa sổ thì phím về lại máy chính. Trên máy phụ, một thanh nhỏ báo đang bị điều khiển; bấm **Dừng** ở đó là ngắt ngay.
+
+### Khi hai máy khác mạng
+
+Trên máy phụ, bật thêm **Qua Internet**. Deskmate kiểm tra máy đã có chương trình tạo link chưa, chưa có thì hỏi để cài, rồi bật nó và hiện link. Máy chính tự nhận link nếu hai máy đang kết nối; nếu không thì bạn gửi link rồi dán vào máy chính. Chọn một trong hai:
+
+| | [Cloudflare](docs/cloudflare.md) | [ngrok](docs/ngrok.md) |
+|---|---|---|
+| Tài khoản | Không cần | Cần, có bản miễn phí |
+| Link | Đổi mỗi lần bật lại | Cố định |
+| Dung lượng miễn phí | Không ghi giới hạn | 1 GB mỗi tháng |
+
+Bấm vào tên để xem hướng dẫn từng bước. Link chỉ mở được bằng Deskmate trên máy chính đã ghép đôi, không mở được bằng trình duyệt.
+
+- Hai máy phải ghép đôi một lần khi còn cùng mạng.
+- Không thấy được màn hình khóa và hộp thoại xin quyền admin của máy phụ.
+- Chỉ thấy màn hình chính của máy phụ. Chưa có tiếng, và chưa chuyển được clipboard khi khác mạng.
+- Qua Internet thì trễ hơn cùng Wi-Fi.
+
 ## Sao chép ở máy này, dán ở máy kia
 
 Chữ và ảnh bạn sao chép ở một máy dán được ngay ở máy kia. Chưa chuyển được tệp. Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Tắt được ở mục **Sao chép và dán**.
@@ -130,7 +156,7 @@ Windows không cho app thường điều khiển cửa sổ chạy quyền admin
 
 ## Bảo mật
 
-Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới, cáp ảo hoặc trình điều khiển màn hình khi bạn bấm.
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới, cáp ảo hoặc trình điều khiển màn hình khi bạn bấm. Khi bạn bật điều khiển từ xa qua Internet, dữ liệu đi qua Cloudflare hoặc ngrok, nhưng họ không đọc được nội dung. Nếu Windows không tìm ra địa chỉ của link, Deskmate hỏi thêm máy chủ 1.1.1.1 của Cloudflare.
 
 ## Dành cho người phát triển
 
