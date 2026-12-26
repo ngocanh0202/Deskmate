@@ -11,7 +11,7 @@ public static class MachineCertificate
         var path = Path.Combine(directory, "machine.pfx.protected");
         if (File.Exists(path))
         {
-            try { return Load(ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser)); }
+            try { return Load(Open(File.ReadAllBytes(path))); }
             catch (CryptographicException) { File.Move(path, path + ".bad", overwrite: true); }
         }
 
@@ -20,10 +20,14 @@ public static class MachineCertificate
         using var fresh = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(50));
         var pfx = fresh.Export(X509ContentType.Pfx);
         Directory.CreateDirectory(directory);
-        File.WriteAllBytes(path + ".tmp", ProtectedData.Protect(pfx, null, DataProtectionScope.CurrentUser));
+        File.WriteAllBytes(path + ".tmp", Seal(pfx));
         File.Move(path + ".tmp", path, overwrite: true);
         return Load(pfx);
     }
+
+    // On Android the folder itself is closed to every other app.
+    static byte[] Seal(byte[] pfx) => OperatingSystem.IsWindows() ? ProtectedData.Protect(pfx, null, DataProtectionScope.CurrentUser) : pfx;
+    static byte[] Open(byte[] file) => OperatingSystem.IsWindows() ? ProtectedData.Unprotect(file, null, DataProtectionScope.CurrentUser) : file;
 
     // SslStream on Windows cannot use an ephemeral key, so the default key set is needed here.
     static X509Certificate2 Load(byte[] pfx) => X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.UserKeySet);

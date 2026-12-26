@@ -10,17 +10,18 @@ public sealed class SoundPlayer : IDisposable
     readonly SettingsService _settings;
     readonly List<Action> _unsubscribe = [];
     readonly Func<Session, Session?, bool> _otherStarts;
-    readonly bool _play;
+    readonly Func<int, byte[], System.Net.IPAddress, SoundReceiver> _receive;
     /// <summary>Two machines may ask at the same moment, on two threads. One must be playing before the other is judged.</summary>
     readonly Lock _deciding = new();
     readonly Lock _gate = new();
-    AudioReceiver? _receiver;
+    SoundReceiver? _receiver;
     Session? _from;
 
-    public SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, Session? second = null) : this(session, otherStarts, play: true, second) { }
-    internal SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, bool play, Session? second = null)
+    /// <param name="otherStarts">Whether the first machine's sound may be played here now, while the second's, if any, is.</param>
+    /// <param name="receive">Makes what plays it, from a port, a key and the sender's address.</param>
+    public SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, Func<int, byte[], System.Net.IPAddress, SoundReceiver> receive, Session? second = null)
     {
-        (_settings, _otherStarts, _play) = (session.Settings, otherStarts, play);
+        (_settings, _otherStarts, _receive) = (session.Settings, otherStarts, receive);
         foreach (var s in second is null ? (Session[])[session] : [session, second])
         {
             void Got(ControlMessage m) => OnMessage(s, m);
@@ -54,7 +55,7 @@ public sealed class SoundPlayer : IDisposable
         {
             _receiver?.Dispose();
             (_receiver, _from) = (null, null);
-            try { _receiver = new(session.Ports.Audio, start.Key, from, _play) { LowDelay = _settings.Current.LowDelay }; _from = session; }
+            try { _receiver = _receive(session.Ports.Audio, start.Key, from); _receiver.LowDelay = _settings.Current.LowDelay; _from = session; }
             catch (SocketException) { } // another program has the port
         }
         return true;

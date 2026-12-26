@@ -51,7 +51,7 @@ public sealed class ScreenStreamer : IDisposable
     readonly ConcurrentQueue<long> _unanswered = new();
     readonly AutoResetEvent _answered = new(false);
     readonly Thread _thread;
-    volatile bool _stop, _needsKey;
+    volatile bool _stop, _needsKey, _over;
     int _ended;
 
     public ScreenStreamer(IPEndPoint viewer, byte[] key, int width, int height, Func<IPictureSource> open, bool hardware = true)
@@ -61,11 +61,13 @@ public sealed class ScreenStreamer : IDisposable
         {
             try { Run(viewer, width, height, open, hardware); }
             catch (Exception e) { if (!_stop) Trace.TraceWarning("Second screen: " + e); } // whatever it was, the owner starts anew
-            finally { _tcp.Dispose(); End(); }
+            finally { _tcp.Dispose(); _over = true; End(); }
         }) { IsBackground = true, Name = "Screen", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
 
+    /// <summary>It stopped. That can be before anyone could listen to <see cref="Ended"/>.</summary>
+    public bool HasEnded => _over;
     /// <summary>It stopped by itself. Raised once, on a background thread, and not after <see cref="Dispose"/>.</summary>
     public event Action? Ended;
     /// <summary>The first picture was shown there.</summary>

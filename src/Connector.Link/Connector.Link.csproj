@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- What Windows and Android share. The namespaces are those of Connector.Platform. -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Connector.Core/Connector.Core.csproj" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <InternalsVisibleTo Include="Connector.Platform" />
+    <InternalsVisibleTo Include="Connector.Tests" />
+  </ItemGroup>
+</Project>

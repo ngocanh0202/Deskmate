@@ -148,6 +148,12 @@ public sealed class SecondScreen : IDisposable
             return SecondScreenState.NotConnected;
         }
         _goneSince = 0;
+        if (_streamer is { HasEnded: true } over)
+        {
+            _failures = over.IsShowing ? 0 : _failures + 1;
+            StopStreamer();
+            _broken = true;
+        }
         if (_linkChanged) (_waitUntil, _failures) = (0, 0);
         if (_failures >= MostFailures) { End(); return Wait(SecondScreenState.NoPicture, NoPictureWait); }
         if (now < _waitUntil) { End(); return _waitAs; }
@@ -178,7 +184,7 @@ public sealed class SecondScreen : IDisposable
                 if (!_monitor.Attach(wanted.LaptopSide, width, height)) { End(); return Wait(SecondScreenState.Failed, TryAgain); }
             }
             var s = new ScreenStreamer(new(address, _session.Ports.Screen), _key, width, height, () => _monitor.Open(width, height), Hardware);
-            s.Ended += () => { if (_streamer == s) { _failures = s.IsShowing ? 0 : _failures + 1; _broken = true; Task.Delay(500).ContinueWith(_ => Look()); } };
+            s.Ended += () => Task.Delay(500).ContinueWith(_ => Look());
             _streamer = s;
         }
         return _streamer.IsShowing ? SecondScreenState.Showing : SecondScreenState.Asking;

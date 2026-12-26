@@ -155,7 +155,7 @@ public static class Discovery
         var udp = new UdpClient(local);
         // Otherwise one "port unreachable" reply makes the next receive fail on Windows.
         const int SIO_UDP_CONNRESET = unchecked((int)0x9800000C);
-        udp.Client.IOControl(SIO_UDP_CONNRESET, [0, 0, 0, 0], null);
+        if (OperatingSystem.IsWindows()) udp.Client.IOControl(SIO_UDP_CONNRESET, [0, 0, 0, 0], null);
         return udp;
     }
 }

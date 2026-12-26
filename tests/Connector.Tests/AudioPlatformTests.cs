@@ -169,7 +169,7 @@ public sealed class SharedAudioTests : SessionTestBase
     public async Task Follows_the_setting_and_gives_sound_back_when_the_laptop_goes()
     {
         PairDirectly();
-        using var laptop = new SoundPlayer(_laptop, (_, _) => true, play: false);
+        using var laptop = new SoundPlayer(_laptop, (_, _) => true, (p, k, a) => new(p, k, a));
         using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null);
@@ -229,8 +229,8 @@ public sealed class SharedAudioTests : SessionTestBase
         var (mute2, capture2) = (new NoMute(), new FakeCapture());
         using var pcOut = new SoundSender(_pc, _mute, _capture);
         using var laptopOut = new SoundSender(_laptop, mute2, capture2);
-        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false);
-        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, play: false);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, (p, k, a) => new(p, k, a));
+        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, (p, k, a) => new(p, k, a));
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null && _laptop.PeerDevices is not null);
         await Task.Delay(3100, Ct); // past the time in which a choice counts as made while apart
@@ -255,8 +255,8 @@ public sealed class SharedAudioTests : SessionTestBase
         _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
         using var pcOut = new SoundSender(_pc, _mute, _capture);
         using var laptopOut = new SoundSender(_laptop, new NoMute(), capture2);
-        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false);
-        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, play: false);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, (p, k, a) => new(p, k, a));
+        using var laptopIn = new SoundPlayer(_laptop, laptopOut.OtherStarts, (p, k, a) => new(p, k, a));
         _laptop.Start(); _pc.Start();
         await Until(() => pcOut.IsSending && laptopIn.IsReceiving && !laptopOut.IsSending && _laptopSettings.Current.SoundTarget == SoundTarget.Here);
         await Task.Delay(700, Ct);
@@ -297,9 +297,9 @@ public sealed class SharedAudioTests : SessionTestBase
         using var pcOut = new SoundSender(_pc, _mute, _capture, _pc2);
         using var aOut = new SoundSender(_laptop, new NoMute(), new FakeCapture());
         using var bOut = new SoundSender(_third, new NoMute(), new FakeCapture());
-        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false, _pc2);
-        using var aIn = new SoundPlayer(_laptop, aOut.OtherStarts, play: false);
-        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, play: false);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, (p, k, a) => new(p, k, a), _pc2);
+        using var aIn = new SoundPlayer(_laptop, aOut.OtherStarts, (p, k, a) => new(p, k, a));
+        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, (p, k, a) => new(p, k, a));
         _laptop.Start(); _third.Start(); _pc.Start(); _pc2.Start();
         await Until(() => AllConnected);
         await test(pcOut, aOut, bOut, pcIn, aIn, bIn);
@@ -356,8 +356,8 @@ public sealed class SharedAudioTests : SessionTestBase
         foreach (var s in new[] { _pcSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other });
         using var pcOut = new SoundSender(_pc, _mute, _capture, _pc2);
         using var bOut = new SoundSender(_third, new NoMute(), new FakeCapture());
-        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, play: false, _pc2);
-        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, play: false);
+        using var pcIn = new SoundPlayer(_pc, pcOut.OtherStarts, (p, k, a) => new(p, k, a), _pc2);
+        using var bIn = new SoundPlayer(_third, bOut.OtherStarts, (p, k, a) => new(p, k, a));
         _third.Start(); _pc.Start(); _pc2.Start();
         await Until(() => bOut.IsSending && pcIn.IsReceiving); // nobody else is there, so it plays
         Assert.Equal(SoundTarget.Other, _pcSettings.Current.SoundTarget);

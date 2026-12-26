@@ -68,6 +68,15 @@ public sealed class ScreenStreamTests
     }
 
     [Fact]
+    public async Task One_that_ended_at_once_still_says_so()
+    {
+        int port = FreePort();
+        using var viewer = View(port);
+        using var streamer = new ScreenStreamer(new(IPAddress.Loopback, port), _key, W, H, () => throw new PictureLostException("Not there."), hardware: false);
+        await Until(() => streamer.HasEnded); // nobody listened to Ended
+    }
+
+    [Fact]
     public async Task Somebody_else_connecting_first_does_not_get_in_the_way()
     {
         int port = FreePort();

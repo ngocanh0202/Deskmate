@@ -161,7 +161,7 @@ public sealed class AppHost
             if (Pc2 is not null) Pc2.Changed += Status;
             Sender = new(session, Pc2);
             Sender.Silencing += StartWatchdog;
-            Player = new(session, Sender.OtherStarts, Pc2);
+            Player = new(session, Sender.OtherStarts, (port, key, from) => new AudioReceiver(port, key, from), Pc2);
             _clipboard = new(session, new WindowsClipboard(), Pc2);
             MicrophoneOut = new(session);
             MicrophoneIn = new(session, Pc2);
