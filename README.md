@@ -2,7 +2,7 @@
 
 # Deskmate
 
-Cho hai máy Windows đặt cạnh nhau dùng chung chuột, bàn phím và loa. Rê chuột qua mép màn hình là sang máy bên cạnh, rê ngược lại là về. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
+Cho hai máy Windows đặt cạnh nhau dùng chung chuột, bàn phím và loa, hoặc dùng máy bên cạnh làm màn hình thứ hai. Rê chuột qua mép màn hình là sang máy bên cạnh, rê ngược lại là về. Con trỏ ở máy không dùng tới tự nép vào mép phải màn hình. Bình thường hai máy vẫn là hai máy riêng, chỉ cần cùng một mạng Wi-Fi hoặc mạng dây.
 
 > Đang phát triển.
 
@@ -58,6 +58,22 @@ Micro chỉ mở khi bạn bật mục này và máy kia đã sẵn sàng nhận
 
 PC có loa thật thì chỉ cần VB-CABLE. PC đang dùng VB-CABLE làm loa ảo thì cần thêm một cáp nữa: Deskmate gợi ý [Virtual Audio Cable Lite](https://vac.muzychenko.net/en/) của Eugene Muzychenko, miễn phí nhưng chỉ được dùng ở nhà, không dùng cho công việc kiếm tiền. Trong cửa sổ cài, bấm **Yes**, **I accept**, **Install**; khi nó hỏi về thiết bị mặc định thì bấm **No**.
 
+## Dùng máy phụ làm màn hình thứ hai
+
+Kéo cửa sổ của máy chính sang máy phụ như sang một màn hình gắn thêm.
+
+1. Trên máy chính, ở mục **Màn hình thứ hai**, chọn **Màn hình thứ hai**.
+2. Lần đầu, Deskmate hỏi để cài trình điều khiển màn hình ảo, rồi Windows hỏi quyền admin. Chỉ phải cài một lần, không cần khởi động lại.
+3. Máy phụ hiện màn hình mới, toàn màn hình. Nó nằm ở bên bạn đã chọn cho máy phụ.
+
+Muốn dùng lại máy phụ như một máy riêng, bấm `Esc` trên bàn phím của nó, hoặc chọn **Máy riêng** trên máy chính. Các cửa sổ đang ở đó tự về máy chính. Mất kết nối vài giây cũng vậy.
+
+- Hình tới trễ một chút, nên hợp để đọc, chat, xem tài liệu hơn là chơi game. Nên cắm dây mạng hoặc dùng Wi-Fi 5 GHz.
+- Khi có hai máy phụ, máy phụ thứ nhất làm màn hình, máy còn lại vẫn là máy riêng.
+- Loa và micro vẫn dùng chung như trước.
+
+Trình điều khiển là [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), mã nguồn mở, giấy phép MIT, không phải của Deskmate. Deskmate tải nó từ trang của dự án và chỉ cài đúng bản đã kiểm tra. Gỡ bằng nút **Gỡ trình điều khiển màn hình ảo**; gỡ Deskmate cũng gỡ nó.
+
 ## Sao chép ở máy này, dán ở máy kia
 
 Chữ và ảnh bạn sao chép ở một máy dán được ngay ở máy kia. Chưa chuyển được tệp. Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Tắt được ở mục **Sao chép và dán**.
@@ -97,7 +113,7 @@ Windows không cho app thường điều khiển cửa sổ chạy quyền admin
 
 ## Bảo mật
 
-Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới hoặc cáp ảo khi bạn bấm.
+Mọi thứ gửi giữa hai máy đều được mã hóa, và mỗi máy chỉ nhận kết nối từ máy đã ghép đôi. Deskmate không ghi lại phím bạn gõ. Nó chỉ dùng Internet để hỏi GitHub xem có bản mới không, và để tải bản mới, cáp ảo hoặc trình điều khiển màn hình khi bạn bấm.
 
 ## Dành cho người phát triển
 

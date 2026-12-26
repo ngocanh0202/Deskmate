@@ -42,7 +42,7 @@ Name: "{autoprograms}\Deskmate"; Filename: "{app}\Deskmate.exe"
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Deskmate"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Deskmate"" dir=in action=allow program=""{app}\Deskmate.exe"" protocol=TCP localport=47800 remoteip=localsubnet profile=any"; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Deskmate"" dir=in action=allow program=""{app}\Deskmate.exe"" protocol=TCP localport=47800,47804 remoteip=localsubnet profile=any"; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Deskmate"" dir=in action=allow program=""{app}\Deskmate.exe"" protocol=UDP localport=47801,47802,47803 remoteip=localsubnet profile=any"; Flags: runhidden
 Filename: "{app}\Deskmate.exe"; Description: "Mở Deskmate"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; An update started from inside the app opens it again.

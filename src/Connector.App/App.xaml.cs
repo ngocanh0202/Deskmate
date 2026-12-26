@@ -1,4 +1,5 @@
 using Connector.Platform.Os;
+using Connector.Platform.Screen;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -10,6 +11,7 @@ public partial class App : Application
     static DispatcherQueue? _ui;
     static ElevationWindow? _elevation;
     static Tray? _tray;
+    static ScreenWindow? _screen;
 
     public static AppHost Host { get; private set; } = null!;
 
@@ -32,11 +34,26 @@ public partial class App : Application
         _ui = DispatcherQueue.GetForCurrentThread();
         Host = new AppHost(Program.DataDirectory);
         Host.ElevationWanted += () => OnUi(AskElevation);
+        Host.PictureChanged += () => OnUi(ShowPicture);
         _window = new MainWindow();
         _tray = new Tray();
         Host.StatusChanged += () => OnUi(() => _tray?.Refresh());
         if (!Program.StartHidden) _window.Activate();
         Host.ApplyRole();
+    }
+
+    static void ShowPicture()
+    {
+        if (Host.ScreenIn?.Viewer?.Target is SwapChainTarget { Pointer: not 0 } target)
+        {
+            if (_screen is null)
+            {
+                _screen = new ScreenWindow();
+                _screen.Closed += (_, _) => _screen = null;
+            }
+            _screen.Show(target);
+        }
+        else _screen?.Finish();
     }
 
     static void AskElevation()

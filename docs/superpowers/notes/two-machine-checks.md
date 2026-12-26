@@ -30,6 +30,14 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 28 | PC không có loa: bật micro ở laptop, cài cáp ảo thứ hai trên PC khi được hỏi, để Discord ở Default | Bạn bè nghe rõ, không nghe lẫn tiếng PC hay tiếng của chính họ | |
 | 30 | Bật micro ở laptop, bấm Thử micro ở PC rồi nói vào laptop | PC báo tốt và phát lại đúng tiếng vừa nói | |
 | 29 | Đang gọi thì tắt mục Micro ở laptop | Bạn bè không nghe nữa, micro và loa mặc định của Windows trên PC như trước khi bật, biểu tượng micro của Windows trên laptop tắt | |
+| 31 | Trên PC chọn "Màn hình thứ hai", đồng ý cài | Windows hỏi quyền admin một lần. Laptop hiện màn hình mới của PC, chữ nét | |
+| 32 | Kéo cửa sổ và rê chuột từ PC sang laptop rồi về | Đi qua đúng bên đã chọn, thấy con trỏ trên laptop, hình không giật nhiều. Ghi lại số ms app báo | |
+| 33 | Xem video toàn màn hình trên laptop, có loa phát ở laptop | Hình và tiếng chấp nhận được, mạng yếu thì hình mờ chứ không đứng | |
+| 34 | Bấm Esc trên laptop; bật lại rồi chọn "Máy riêng" ở PC | Cả hai lần: laptop về bình thường, cửa sổ về PC, chuột lại điều khiển được laptop như máy riêng | |
+| 35 | Đang dùng thì tắt Wi-Fi laptop 2 giây, rồi 10 giây | 2 giây: hình đứng rồi chạy tiếp. 10 giây: cửa sổ về PC, có mạng lại thì tự hiện lại | |
+| 36 | Đang dùng thì tắt Deskmate trên PC bằng Task Manager | Màn hình ảo biến mất, cửa sổ về PC | |
+| 37 | Đang dùng thì cho PC ngủ rồi mở lại; khóa PC rồi mở lại; mở một app cần quyền admin | Hình trên laptop tự hiện lại | |
+| 38 | Bấm "Gỡ trình điều khiển màn hình ảo" | Windows hỏi quyền admin, PC chỉ còn màn hình thật | |
 
 Cần ba máy:
 

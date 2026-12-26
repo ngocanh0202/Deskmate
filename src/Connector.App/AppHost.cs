@@ -8,6 +8,7 @@ using Connector.Platform.Clipboard;
 using Connector.Platform.Input;
 using Connector.Platform.Net;
 using Connector.Platform.Os;
+using Connector.Platform.Screen;
 using Connector.Platform.Sessions;
 using Connector.Platform.Tabs;
 
@@ -27,6 +28,7 @@ public sealed class AppHost
         Updates = new(Settings, directory);
         VirtualSpeaker = new(Settings, directory);
         SecondCable = new(Settings, directory, CableDriver.VacLite);
+        if (DisplayDriver.IsInstalled) new VirtualDisplay().Detach(); // left over from a copy that ended badly
         _admin.Changed += OnAdminWindow;
         ApplyAutoStart();
         Settings.Changed += ApplyAutoStart;
@@ -51,6 +53,12 @@ public sealed class AppHost
     public ViewModels.VirtualSpeakerViewModel SecondCable { get; }
     public MicrophoneSender? MicrophoneOut { get; private set; }
     public MicrophoneReceiver? MicrophoneIn { get; private set; }
+    /// <summary>On the PC: the first machine as an extra monitor.</summary>
+    public SecondScreen? Screen { get; private set; }
+    /// <summary>On the laptop: showing the PC's extra monitor.</summary>
+    public ScreenReceiver? ScreenIn { get; private set; }
+    /// <summary>There is another picture to show in the whole screen, or none. Raised on any thread.</summary>
+    public event Action? PictureChanged;
     LaptopInput? _laptopInput;
     TabSharing? _tabs;
     ClipboardSharing? _clipboard;
@@ -64,7 +72,7 @@ public sealed class AppHost
     /// <summary>Connection or switching lock changed. Raised on any thread.</summary>
     public event Action? StatusChanged;
 
-    /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced or the default microphone is ours.</summary>
+    /// <summary>A second process gives this machine its sound back if this one dies while the speakers are silenced or the default microphone is ours, and takes the extra monitor away.</summary>
     void StartWatchdog()
     {
         if (_watchdog) return;
@@ -111,7 +119,7 @@ public sealed class AppHost
         AddingSecond = false;
         Session?.ForgetPeer();
         Pc2?.ForgetPeer();
-        Settings.Update(s => s with { Role = role, Peer = null, Peer2 = null, SoundToSecond = false, ShareMicrophone = false });
+        Settings.Update(s => s with { Role = role, Peer = null, Peer2 = null, SoundToSecond = false, ShareMicrophone = false, SecondScreen = false });
         ApplyRole();
     }
 
@@ -128,10 +136,15 @@ public sealed class AppHost
                 Pc2 = new(Settings, _cert, name, Devices, Ports.Default) { Second = true };
                 try { Input = new(Pc, Monitors, Pc2) { AdminWindowActive = _admin.Active }; }
                 catch (Win32Exception) { StartError = "Windows không cho Deskmate dùng chung chuột và bàn phím. Hãy mở lại Deskmate."; }
+                Screen = new(Pc, new VirtualDisplay());
+                Screen.Attaching += StartWatchdog;
+                Screen.Changed += () => { if (Input is { } i) i.FirstIsScreen = Screen?.IsAttached == true; };
                 break;
             case Role.Laptop:
                 Laptop = new(Settings, _cert, name, Devices, Monitors, Ports.Default);
                 _laptopInput = new(Laptop, new InputInjector(() => Monitors.Current));
+                ScreenIn = new(Laptop, (w, h) => new SwapChainTarget(w, h));
+                ScreenIn.Changed += () => PictureChanged?.Invoke();
                 break;
         }
         void Status() => StatusChanged?.Invoke();
@@ -159,6 +172,8 @@ public sealed class AppHost
     /// <summary>Gives input back to the PC and disconnects. Also call it before the app exits.</summary>
     public void StopSession()
     {
+        Screen?.Dispose(); Screen = null;
+        ScreenIn?.Dispose(); ScreenIn = null;
         _tabs?.Dispose(); _tabs = null;
         Input?.Dispose(); Input = null;
         Sender?.Dispose(); Sender = null;

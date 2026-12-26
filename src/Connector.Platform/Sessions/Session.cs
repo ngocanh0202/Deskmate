@@ -137,7 +137,7 @@ public abstract class Session : IAsyncDisposable
 
     public virtual void ForgetPeer()
     {
-        Settings.Update(s => WithPeer(s, null) with { ShareMicrophone = false });
+        Settings.Update(s => WithPeer(s, null) with { ShareMicrophone = false, SecondScreen = false });
         CloseChannel();
         State = LinkState.Disconnected;
     }

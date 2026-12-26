@@ -50,6 +50,7 @@
       </StackPanel>
       <Button Content="Thêm máy phụ" Visibility="{x:Bind Vm.HasNoSecond, Mode=OneWay}" Click="{x:Bind Vm.AddSecond}"/>
       <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.ProblemText, Mode=OneWay}"/>
+      <views:SecondScreenCard/>
       <StackPanel Style="{StaticResource Card}">
         <TextBlock Text="Chuột và bàn phím" Style="{StaticResource CardTitle}"/>
         <ToggleSwitch Header="Dùng chung với máy phụ" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.InputEnabled, Mode=TwoWay}"/>

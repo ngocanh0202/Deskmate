@@ -25,8 +25,10 @@ public static class Program
     /// <summary>Started by Windows: stay in the tray.</summary>
     public static bool StartHidden { get; private set; }
 
-    static void RestoreSound()
+    /// <summary>Gives this machine back what a copy of the app that is gone may have changed.</summary>
+    static void Restore()
     {
+        if (DisplayDriver.IsInstalled) new VirtualDisplay().Detach();
         var settings = new SettingsService(new SettingsStore(DataDirectory));
         new PcMuteGuard(new WindowsEndpointMute(), settings).RestorePending();
         new MicrophoneDefaults(new WindowsDefaultDevices(), settings).Release();
@@ -70,7 +72,7 @@ public static class Program
                 return 0;
             }
             try { using var app = Process.GetProcessById(watched); app.WaitForExit(); } catch (ArgumentException) { }
-            RestoreSound();
+            Restore();
             return 0;
         }
 
@@ -97,9 +99,10 @@ public static class Program
             single.ReleaseMutex();
             quit.Reset();
             WaitForOthers();
-            if (cleanup) RestoreSound();
             if (cleanup)
             {
+                Restore();
+                if (DisplayDriver.IsInstalled) DisplayDriver.RunSetup(["remove"]); // the uninstaller is an admin
                 AutoStart.ForThisApp().Apply(enabled: false, elevated: false);
                 new SettingsService(new SettingsStore(DataDirectory)).Update(s => s with { LogonTaskMade = false });
             }

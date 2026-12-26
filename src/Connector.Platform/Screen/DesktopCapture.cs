@@ -34,6 +34,8 @@ public sealed class DesktopCapture : IPictureSource
 
     public Gpu Gpu { get; }
     public ID3D11Texture2D Picture { get; }
+    /// <summary>Windows leaves the cursor out of the picture and reports it by itself.</summary>
+    internal bool PointerApart { get; private set; }
 
     IDXGIOutput1 Find(out IDXGIAdapter1 adapter)
     {
@@ -78,6 +80,7 @@ public sealed class DesktopCapture : IPictureSource
         if (r.Failure) { _copy.Dispose(); _copy = null; return false; }
         using (resource)
         {
+            if (info.LastMouseUpdateTime != 0) PointerApart = info.PointerPosition.Visible;
             bool changed = _first || info.LastPresentTime != 0; // otherwise only the cursor's own data
             if (changed) using (var t = resource!.QueryInterface<ID3D11Texture2D>()) Gpu.Context.CopyResource(Picture, t);
             _first = false;

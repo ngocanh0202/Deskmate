@@ -47,12 +47,12 @@ public sealed class DisplayDriverTests
 }
 
 /// <summary>Installs the driver and changes the desktop, so only for a machine nobody uses. In this order.</summary>
-[TestCaseOrderer(typeof(ByName))]
+[TestMethodOrderer(typeof(ByName))]
 public sealed class RealScreenTests : SessionTestBase
 {
-    public sealed class ByName : Xunit.v3.ITestCaseOrderer
+    public sealed class ByName : Xunit.v3.ITestMethodOrderer
     {
-        public IReadOnlyCollection<T> OrderTestCases<T>(IReadOnlyCollection<T> cases) where T : notnull, Xunit.Sdk.ITestCase => [.. cases.OrderBy(c => c.TestCaseDisplayName, StringComparer.Ordinal)];
+        public IReadOnlyCollection<T?> OrderTestMethods<T>(IReadOnlyCollection<T?> methods) where T : notnull, Xunit.Sdk.ITestMethod => [.. methods.OrderBy(m => m!.MethodName, StringComparer.Ordinal)];
     }
     static void Say(string s) => TestContext.Current.SendDiagnosticMessage(s);
     static DisplayDriver Driver() => new(new HttpClientHandler(), Path.Combine(Path.GetTempPath(), "connector-tests", "display"), Environment.GetEnvironmentVariable("DESKMATE_EXE"));
@@ -91,33 +91,64 @@ public sealed class RealScreenTests : SessionTestBase
         using var monitors = new Platform.Input.MonitorReader();
         var main = Assert.Single(monitors.Current.Monitors);
         SeenPictures? seen = null;
-        using var screen = new SecondScreen(_pc, new VirtualDisplay()); using var laptop = new ScreenReceiver(_laptop, (w, h) => seen = new(w, h));
+        var display = new Watched();
+        using var screen = new SecondScreen(_pc, display); using var laptop = new ScreenReceiver(_laptop, (w, h) => seen = new(w, h));
         PairDirectly(); _laptop.Start(); _pc.Start();
         await Until(() => BothConnected);
         _pcSettings.Update(s => s with { SecondScreen = true });
         await Until(() => screen.State == SecondScreenState.Showing, TimeSpan.FromSeconds(20));
 
-        // A white window over the middle of the extra monitor, which is 1600 x 900 and left of the main one.
-        nint window = CreateWindowExW(8, "STATIC", null, 0x90000006, -1200, 200, 800, 500, 0, 0, 0, 0);
-        Assert.NotEqual(0, window);
-        try
+        // A black window over the middle of the extra monitor, which is 1600 x 900 and left of the main one.
+        using (new BlackWindow(-1200, 200, 800, 500))
         {
             SetCursorPos(100, 100);
-            for (int i = 0; i < 5; i++) { while (PeekMessageW(out var m, 0, 0, 0, 1)) DispatchMessageW(in m); await Task.Delay(50, Ct); }
-            await Until(() => seen!.Shows(0xFFFFFF));
+            await Until(() => seen!.Shows(0));
             Say($"Encoder: {screen.Encoder}, {screen.DelayMs:F0} ms, {screen.Bits / 1_000_000.0:F1} Mbit/s");
 
-            SetCursorPos(-800, 450); // the pixel that is looked at
-            await Until(() => !seen!.Shows(0xFFFFFF));
+            // The white inside of the arrow over the pixel that is looked at.
+            bool cursor = false;
+            for (int i = 0; i < 50 && !cursor; i++) { SetCursorPos(-803 + i % 2, 441); await Task.Delay(50, Ct); cursor = (seen!.Colour & 0xFF) > 100; }
+            var info = new CursorInfo { Bytes = Marshal.SizeOf<CursorInfo>() };
+            GetCursorInfo(ref info);
+            Say($"Cursor in the picture: {cursor}; Windows shows it: {info.Flags}; at {info.At.X},{info.At.Y}; mouse present: {GetSystemMetrics(19)}; reported apart: {display.Last?.PointerApart}; colour {seen!.Colour:X6}");
+            Assert.True(cursor);
             SetCursorPos(-1100, 250);
-            await Until(() => seen!.Shows(0xFFFFFF));
+            await Until(() => seen!.Shows(0));
 
             _pcSettings.Update(s => s with { SecondScreen = false });
             await Until(() => screen.State == SecondScreenState.Off && monitors.Current.Monitors.Count == 1);
             Assert.Equal(main, monitors.Current.Monitors[0]);
             await Until(() => { GetCursorPos(out var p); return p.X >= 0; });
         }
-        finally { DestroyWindow(window); }
+    }
+
+    /// <summary>Remembers the copy that was opened last.</summary>
+    sealed class Watched : IExtraMonitor
+    {
+        readonly VirtualDisplay _real = new();
+        public DesktopCapture? Last;
+        public bool Installed => _real.Installed;
+        public bool Attach(Side side, int width, int height) => _real.Attach(side, width, height);
+        public void Detach() => _real.Detach();
+        public IPictureSource Open(int width, int height) => Last = (DesktopCapture)_real.Open(width, height);
+    }
+
+    /// <summary>With a thread of its own that answers Windows, as a real program has.</summary>
+    sealed class BlackWindow : IDisposable
+    {
+        readonly Thread _thread;
+        volatile bool _stop;
+        public BlackWindow(int x, int y, int w, int h)
+        {
+            _thread = new(() =>
+            {
+                nint window = CreateWindowExW(8, "STATIC", null, 0x90000004, x, y, w, h, 0, 0, 0, 0);
+                while (!_stop) { while (PeekMessageW(out var m, 0, 0, 0, 1)) DispatchMessageW(in m); Thread.Sleep(5); }
+                DestroyWindow(window);
+            });
+            _thread.Start();
+        }
+        public void Dispose() { _stop = true; _thread.Join(); }
     }
 
     [Fact(Explicit = true)]
@@ -160,6 +191,9 @@ public sealed class RealScreenTests : SessionTestBase
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint CreateWindowExW(uint more, string type, string? name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint module, nint data);
     [DllImport("user32")] static extern bool DestroyWindow(nint window);
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+    [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public int Bytes; public uint Flags; public nint Cursor; public Point At; }
+    [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
+    [DllImport("user32")] static extern int GetSystemMetrics(int what);
     [DllImport("user32")] static extern bool GetCursorPos(out Point p);
     [DllImport("user32")] static extern bool PeekMessageW(out Msg m, nint window, uint from, uint to, uint remove);
     [DllImport("user32")] static extern nint DispatchMessageW(in Msg m);

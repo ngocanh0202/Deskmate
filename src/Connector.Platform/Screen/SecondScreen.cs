@@ -104,7 +104,7 @@ public sealed class SecondScreen : IDisposable
     {
         long now = Environment.TickCount64;
         if (!_settings.Current.SecondScreen) { End(); return SecondScreenState.Off; }
-        if (!_monitor.Installed) { End(); return SecondScreenState.NotInstalled; }
+        if (_streamer is null && !_monitor.Installed) { End(); return SecondScreenState.NotInstalled; }
         if (_session.State != LinkState.Connected || _session.PeerAddress is not { } address || _session.LaptopLayout is not { } layout)
         {
             if (_goneSince == 0) _goneSince = now;

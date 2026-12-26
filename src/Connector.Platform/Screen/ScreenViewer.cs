@@ -61,6 +61,7 @@ public sealed class ScreenViewer : IDisposable
             client.Dispose();
         }
         _listener.Stop();
+        _ = SetThreadExecutionState(0x80000003); // nobody touches this machine, but its screen must stay on; ends with this thread
         var decoder = new VideoDecoder(Target.Gpu, width, height);
         try
         {
@@ -101,6 +102,8 @@ public sealed class ScreenViewer : IDisposable
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ObjectDisposedException) { return false; }
     }
+
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern uint SetThreadExecutionState(uint state);
 
     void End() { if (Interlocked.Exchange(ref _ended, 1) == 0) Ended?.Invoke(); }
 

@@ -45,6 +45,14 @@ public sealed class SecondScreenTests : SessionTestBase
     }
 
     [Fact]
+    public void The_next_machine_does_not_become_a_monitor_by_itself()
+    {
+        PairDirectly(); Want(true);
+        _pc.ForgetPeer();
+        Assert.False(_pcSettings.Current.SecondScreen);
+    }
+
+    [Fact]
     public async Task Leaving_on_the_laptop_turns_it_off_for_good()
     {
         using var screen = Screen(); using var laptop = Receiver();

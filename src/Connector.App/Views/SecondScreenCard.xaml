@@ -1,0 +1,15 @@
+<UserControl x:Class="Connector.App.Views.SecondScreenCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Style="{StaticResource Card}">
+    <TextBlock Text="Màn hình thứ hai" Style="{StaticResource CardTitle}"/>
+    <RadioButtons Header="{x:Bind Vm.Header, Mode=OneWay}" MaxColumns="2" SelectedIndex="{x:Bind Vm.ModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind Vm.CanChoose, Mode=OneWay}">
+      <x:String>Máy riêng</x:String>
+      <x:String>Màn hình thứ hai</x:String>
+    </RadioButtons>
+    <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Vm.IsBusy, Mode=OneWay}"/>
+    <TextBlock Text="{x:Bind Vm.Status, Mode=OneWay}" Visibility="{x:Bind Vm.HasStatus, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <TextBlock Text="Màn hình thứ hai: kéo cửa sổ của máy này sang máy phụ như sang một màn hình gắn thêm. Muốn dùng lại máy phụ, bấm Esc trên bàn phím của nó hoặc chọn lại Máy riêng ở đây. Loa và micro vẫn dùng chung được." Style="{StaticResource Hint}"/>
+    <Button Content="Gỡ trình điều khiển màn hình ảo" Visibility="{x:Bind Vm.Installed, Mode=OneWay}" IsEnabled="{x:Bind Vm.CanRemove, Mode=OneWay}" Click="OnRemove"/>
+  </StackPanel>
+</UserControl>
