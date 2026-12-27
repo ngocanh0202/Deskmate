@@ -44,6 +44,7 @@ public partial class App : Application
         Host.Stopping += () => _remote?.Close();
         _window = new MainWindow();
         _tray = new Tray();
+        Host.PasteFailed += text => OnUi(() => _tray?.Tell(text));
         Host.StatusChanged += () => OnUi(() => _tray?.Refresh());
         if (!Program.StartHidden) _window.Activate();
         Host.ApplyRole();

@@ -130,7 +130,18 @@ Bấm vào tên để xem hướng dẫn từng bước. Link chỉ mở đượ
 
 ## Sao chép ở máy này, dán ở máy kia
 
-Chữ và ảnh bạn sao chép ở một máy dán được ngay ở máy kia. Chưa chuyển được tệp. Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Tắt được ở mục **Sao chép và dán**.
+Chữ, ảnh và file bạn sao chép ở một máy dán được ở máy kia. Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Tắt được ở mục **Sao chép và dán**.
+
+Để chuyển file hoặc thư mục từ laptop sang PC (chiều ngược lại cũng vậy):
+
+1. Trên laptop, chọn file trong File Explorer rồi bấm `Ctrl+C`.
+2. Trên PC, mở thư mục muốn chép vào rồi bấm `Ctrl+V`. Windows hiện tiến độ, và hỏi nếu đã có file trùng tên.
+
+- File chỉ được gửi khi bạn dán, nên hãy giữ hai máy kết nối cho tới khi chép xong. Mất kết nối giữa chừng thì phải dán lại từ đầu.
+- File gốc luôn còn nguyên, kể cả khi bạn bấm `Ctrl+X`.
+- Dán được vào File Explorer. Một số phần mềm khác chỉ nhận file có sẵn trên máy: hãy dán vào một thư mục trước.
+- Mỗi lần tối đa 100.000 file và thư mục. Thư mục quá sâu, có đường dẫn dài hơn 259 ký tự, thì hãy nén lại trước.
+- Chưa gửi được khi hai máy khác mạng, giữa hai máy phụ, hoặc với điện thoại.
 
 ## Kéo tab trình duyệt sang máy kia
 
@@ -143,7 +154,7 @@ Dùng chuột của máy chính kéo một tab tới mép màn hình rồi đẩ
 
 ## Cập nhật
 
-Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật cả hai máy. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**. Trên Android, bấm **Cập nhật** trong app; Android sẽ hỏi bạn trước khi cài. Riêng bản 0.7.0 chưa có nút này, phải tải `Deskmate.apk` mới rồi cài đè.
+Deskmate tự xem trên GitHub mỗi ngày có bản mới không, và chỉ cài khi bạn bấm **Cập nhật ngay**. Hãy cập nhật mọi máy, kể cả điện thoại: các bản khác nhau có thể không kết nối được với nhau. Có thể tắt việc tự kiểm tra trong mục **Cập nhật**. Trên Android, bấm **Cập nhật** trong app; Android sẽ hỏi bạn trước khi cài. Riêng bản 0.7.0 chưa có nút này, phải tải `Deskmate.apk` mới rồi cài đè.
 
 ## Phím tắt
 

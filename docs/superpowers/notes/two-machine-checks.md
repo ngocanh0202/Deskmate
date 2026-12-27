@@ -51,6 +51,12 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 49 | Đang điều khiển qua Internet thì rút mạng laptop 10 giây | Cửa sổ báo mất kết nối rồi tự nối lại | |
 | 50 | Chọn ngrok, làm theo docs/ngrok.md | Cài được, nhận token, link không đổi sau khi khởi động lại laptop | |
 | 51 | Tắt Deskmate trên laptop bằng Task Manager khi đang bật "Qua Internet" | cloudflared cũng tắt | |
+| 57 | Chép một file rồi một thư mục ở laptop, dán ở PC; rồi ngược lại | File Explorer hiện tiến độ, dán đủ, file gốc còn nguyên | |
+| 58 | Dán một file 5 GB, trong lúc đó dùng chuột sang laptop và nghe nhạc | Chuột không khựng, tiếng không ngắt. Ghi lại tốc độ | |
+| 59 | Bấm hủy khi đang dán | Dừng ngay, không còn file dở | |
+| 60 | Tắt Wi-Fi laptop khi đang dán | Windows báo lỗi, sau khi bấm hủy không còn file dở; bật lại Wi-Fi rồi dán lại được | |
+| 61 | Dán khi đã có file trùng tên, để hộp thoại đó vài phút rồi chọn thay thế | Dán đúng | |
+| 62 | Bật "Chạy với quyền admin" trên cả hai máy rồi chép và dán file | Vẫn dán được vào File Explorer | |
 
 Cần ba máy:
 

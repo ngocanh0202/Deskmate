@@ -67,6 +67,8 @@ public sealed class AppHost
     public RemoteTunnel? Tunnel { get; private set; }
     /// <summary>Somebody at the PC began or stopped controlling this machine. Raised on any thread.</summary>
     public event Action? ControlledChanged;
+    /// <summary>Files copied on another machine could not be pasted here. A sentence for the user. Raised on any thread.</summary>
+    public event Action<string>? PasteFailed;
     /// <summary>The session is about to end, and with it whatever uses it.</summary>
     public event Action? Stopping;
     LaptopInput? _laptopInput;
@@ -191,6 +193,7 @@ public sealed class AppHost
             Sender.Silencing += StartWatchdog;
             Player = new(session, Sender.OtherStarts, (port, key, from) => new AudioReceiver(port, key, from), Pc2);
             _clipboard = new(session, new WindowsClipboard(), Pc2);
+            _clipboard.FilesFailed += t => PasteFailed?.Invoke(t);
             MicrophoneOut = new(session);
             MicrophoneIn = new(session, Pc2);
             MicrophoneIn.Taking += StartWatchdog;

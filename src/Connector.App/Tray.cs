@@ -57,6 +57,13 @@ public sealed class Tray : IDisposable
         }
     }
 
+    /// <summary>A message from Windows by the clock. UI thread only.</summary>
+    public void Tell(string text)
+    {
+        try { _icon.ShowNotification("Deskmate", text, NotificationIcon.Warning); }
+        catch (InvalidOperationException) { } // the icon is not there yet
+    }
+
     /// <summary>UI thread only.</summary>
     public void Refresh()
     {
