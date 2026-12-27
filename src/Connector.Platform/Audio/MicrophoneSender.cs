@@ -48,6 +48,8 @@ public sealed class MicrophoneSender : IDisposable
     public MicrophoneState State { get; private set; }
     /// <summary>How loud the microphone was since the last look, 0 to 100.</summary>
     public double Level => State == MicrophoneState.On ? _sender?.Level.Take() ?? 0 : 0;
+    /// <summary>The microphone that is open, as Windows calls it.</summary>
+    public string? DeviceName { get; private set; }
     public event Action? Changed;
 
     void Got(ControlMessage m) { if (m is MicrophoneReady r) { _answer = r.Ok; Wake(); } }
@@ -87,7 +89,7 @@ public sealed class MicrophoneSender : IDisposable
 
         var device = _microphone.DefaultDevice();
         if (device is null) { _microphone.Stop(); return MicrophoneState.NoMicrophone; }
-        if (!_microphone.Running || device != _device) { _device = device; _microphone.Start(device, _sender); }
+        if (!_microphone.Running || device != _device) { _device = device; DeviceName = _microphone.Name(device); _microphone.Start(device, _sender); Task.Run(() => Changed?.Invoke()); }
         return _microphone.Running ? MicrophoneState.On : MicrophoneState.NoMicrophone;
     }
 

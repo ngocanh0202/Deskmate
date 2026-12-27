@@ -4,25 +4,27 @@
   <StackPanel Style="{StaticResource Card}">
     <TextBlock Text="Âm thanh" Style="{StaticResource CardTitle}"/>
     <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" TextWrapping="Wrap"/>
-    <RadioButtons Header="Phát tiếng của máy này ra" MaxColumns="3" SelectedIndex="{x:Bind Vm.TargetIndex, Mode=TwoWay}">
+    <RadioButtons Header="Nghe tiếng của máy này ở đâu?" MaxColumns="3" SelectedIndex="{x:Bind Vm.TargetIndex, Mode=TwoWay}">
       <RadioButton Content="Máy này" IsEnabled="{x:Bind Vm.HasSpeaker, Mode=OneWay}"/>
-      <RadioButton Content="Máy kia" IsEnabled="{x:Bind Vm.OtherHasSpeaker, Mode=OneWay}"/>
-      <RadioButton Content="Cả hai" IsEnabled="{x:Bind Vm.CanUseBoth, Mode=OneWay}"/>
+      <RadioButton Content="{x:Bind Vm.OtherName, Mode=OneWay}" IsEnabled="{x:Bind Vm.OtherHasSpeaker, Mode=OneWay}"/>
+      <RadioButton Content="Cả hai máy" IsEnabled="{x:Bind Vm.CanUseBoth, Mode=OneWay}"/>
     </RadioButtons>
-    <RadioButtons Header="Máy kia là" MaxColumns="2" Visibility="{x:Bind Vm.CanPick, Mode=OneWay}" SelectedIndex="{x:Bind Vm.PickIndex, Mode=TwoWay}">
+    <RadioButtons Header="Gửi sang máy phụ nào?" MaxColumns="2" Visibility="{x:Bind Vm.CanPick, Mode=OneWay}" SelectedIndex="{x:Bind Vm.PickIndex, Mode=TwoWay}">
       <RadioButton Content="{x:Bind Vm.FirstName, Mode=OneWay}"/>
       <RadioButton Content="{x:Bind Vm.SecondName, Mode=OneWay}"/>
     </RadioButtons>
     <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" TextWrapping="Wrap"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="Máy này không có loa, nên Windows không phát tiếng nào để gửi sang máy kia. Hãy cài loa ảo để máy kia phát giùm."/>
+    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="Máy này không có loa, nên Windows không phát tiếng nào để gửi đi. Hãy cài loa ảo để nghe tiếng của máy này ở máy khác."/>
+    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NoSpeakerThere, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="{x:Bind Vm.NoSpeakerThereTitle, Mode=OneWay}" Message="{x:Bind Vm.NoSpeakerThereText, Mode=OneWay}"/>
+    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NoSpeakerHere, Mode=OneWay}" IsClosable="False" Severity="Informational" Title="Máy này chưa có loa hoặc tai nghe" Message="{x:Bind Vm.NoSpeakerText, Mode=OneWay}"/>
     <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.Note, Mode=OneWay}"/>
-    <Slider Header="Âm lượng trên máy kia" IsEnabled="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
-    <RadioButtons Header="Khi máy này phát giùm máy kia" MaxColumns="2" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" SelectedIndex="{x:Bind Vm.DelayIndex, Mode=TwoWay}">
+    <Slider Header="{x:Bind Vm.VolumeHeader, Mode=OneWay}" Visibility="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
+    <RadioButtons Header="{x:Bind Vm.DelayHeader, Mode=OneWay}" MaxColumns="2" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" SelectedIndex="{x:Bind Vm.DelayIndex, Mode=TwoWay}">
       <x:String>Ưu tiên mượt</x:String>
       <x:String>Ưu tiên ít trễ</x:String>
     </RadioButtons>
     <TextBlock Text="Chọn ít trễ khi xem phim, chơi game. Nếu nghe bị rè thì chọn lại mượt." Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
-    <TextBlock Text="Máy chính và máy phụ không gửi tiếng cho nhau cùng lúc: máy nào chọn sau thì máy đó gửi. Hai máy phụ thì cùng gửi về máy chính được." Style="{StaticResource Hint}"/>
+    <TextBlock Text="{x:Bind Vm.BackHint, Mode=OneWay}" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
     <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowVirtual, Mode=OneWay}">
       <TextBlock Text="{x:Bind Vm.VirtualText, Mode=OneWay}" Style="{StaticResource Hint}"/>
       <StackPanel Orientation="Horizontal" Spacing="8">

@@ -19,7 +19,9 @@ public enum MicrophoneVerdict
 public static class MicrophoneTest
 {
     const int PerLevel = 9600; // samples in a tenth of a second
-    const double Speech = 35, Something = 20; // on the scale of LevelMeter
+    const double Speech = 35; // on the scale of LevelMeter
+    /// <summary>Less than this is a quiet room, or a microphone that is off.</summary>
+    internal const double Something = 20;
 
     sealed class CableEnd : Recorder { protected override WasapiRecorderBuilder Source(WasapiRecorderBuilder b) => b; }
 

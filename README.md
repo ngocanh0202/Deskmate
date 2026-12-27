@@ -29,12 +29,12 @@ Mặc định là hai máy. Muốn dùng ba máy thì trên máy chính bấm **
 
 ## Nhờ máy kia phát tiếng
 
-Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Máy chính và máy phụ không gửi tiếng cho nhau cùng lúc: máy nào chọn sau thì máy đó gửi. Nếu có hai máy phụ thì cả hai cùng gửi về máy chính được.
+Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **tên máy kia** hoặc **Cả hai máy**. Máy kia cần có loa hoặc tai nghe đang kết nối. Khi chọn tên máy kia, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Máy chính và máy phụ không gửi tiếng cho nhau cùng lúc: máy nào chọn sau thì máy đó gửi. Nếu có hai máy phụ thì cả hai cùng gửi về máy chính được.
 
 ### Nghe mọi máy bằng một tai nghe
 
 1. Kết nối tai nghe (Bluetooth hay có dây) với máy chính, và chọn nó làm thiết bị phát trong Windows.
-2. Trên từng máy phụ, ở mục **Âm thanh**, chọn **Máy kia**. Deskmate nhớ lựa chọn này.
+2. Trên từng máy phụ, ở mục **Âm thanh**, chọn **tên máy chính**. Deskmate nhớ lựa chọn này.
 
 Tai nghe phát tiếng của máy chính cùng tiếng các máy phụ, còn loa máy phụ im. Khi ngắt tai nghe, tiếng chuyển sang thiết bị phát tiếp theo mà Windows chọn trên máy chính. Tai nghe Bluetooth làm tiếng trễ hơn. Điện thoại Android chỉ làm loa, không gửi tiếng.
 
@@ -58,7 +58,7 @@ Cần Android 10 trở lên, và điện thoại dùng chung mạng với PC.
 1. Trên điện thoại, tải `Deskmate.apk` ở mục **Releases** rồi mở nó. Android sẽ hỏi có cho cài ứng dụng từ nguồn này không, vì app không ở trên Google Play.
 2. Mở Deskmate trên điện thoại. Trên PC, chọn **Máy chính**, hoặc bấm **Thêm máy phụ** nếu đã ghép với laptop, rồi chọn tên điện thoại.
 3. So mã 6 số rồi bấm **Khớp** trên cả hai.
-4. Trên PC, ở mục **Âm thanh**, chọn **Máy kia**. Nếu có hai máy phụ thì chọn điện thoại.
+4. Trên PC, ở mục **Âm thanh**, chọn **tên điện thoại**. Nếu có hai máy phụ thì chọn điện thoại ở dòng **Gửi sang máy phụ nào?**
 
 Tắt màn hình điện thoại vẫn nghe được. Khi có cuộc gọi hoặc bạn mở nhạc trên điện thoại, tiếng PC tự nhường. Muốn dừng thì bấm **Dừng** trong thông báo của Deskmate.
 
@@ -72,11 +72,11 @@ Tắt màn hình điện thoại vẫn nghe được. Khi có cuộc gọi hoặ
 
 Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord trên PC.
 
-1. Trên laptop, ở mục **Micro**, bật **Cho máy kia dùng micro của máy này**.
+1. Trên laptop, ở mục **Micro**, bật **Cho … dùng micro của máy này** (chỗ … là tên PC).
 2. Nếu PC cần cáp ảo thì Deskmate trên PC sẽ hỏi để cài. Chỉ phải cài một lần.
 3. Trong Discord trên PC, để thiết bị đầu vào là **Default**. Deskmate tự đặt micro của laptop làm micro mặc định của Windows, và trả lại như cũ khi bạn tắt hoặc mất kết nối.
 
-Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy.
+Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy. Nếu sau vài giây chưa nghe thấy tiếng nói nào, Deskmate báo **Chưa nghe thấy tiếng nói**: thường là micro của laptop đang bị tắt tiếng bằng phím trên bàn phím, hoặc Windows đang chọn nhầm micro.
 
 Nút **Thử micro** thu 5 giây rồi phát lại, và cho biết tiếng bị kẹt ở đâu. Bấm ở PC thì thử cả đường đi từ laptop sang, đúng như Discord nhận được. Bấm ở laptop thì thử riêng micro của laptop.
 

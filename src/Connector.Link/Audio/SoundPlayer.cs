@@ -31,7 +31,8 @@ public sealed class SoundPlayer : IDisposable
 
     /// <summary>Started or stopped. Raised on any thread.</summary>
     public event Action? Changed;
-    /// <summary>How many machines are being played.</summary>
+    /// <summary>The machines that are being played.</summary>
+    public IReadOnlyList<Session> Playing { get { lock (_gate) return [.. _receivers.Keys]; } }
     public int Receiving { get { lock (_gate) return _receivers.Count; } }
     public bool IsReceiving => Receiving > 0;
     /// <summary>The longest one. Null when no sound is coming in.</summary>

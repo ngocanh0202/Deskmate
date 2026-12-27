@@ -22,6 +22,8 @@ public interface IMicrophone
 {
     /// <summary>The microphone Windows uses for calls. Null when there is none, apart from virtual ones.</summary>
     string? DefaultDevice();
+    /// <summary>What Windows calls it.</summary>
+    string? Name(string device) => null;
     bool Running { get; }
     void Start(string device, AudioFrameSender to);
     void Stop();
@@ -31,6 +33,17 @@ public interface IMicrophone
 public sealed class WindowsMicrophone : Recorder, IMicrophone
 {
     protected override WasapiRecorderBuilder Source(WasapiRecorderBuilder b) => b.WithCommunicationsMode();
+
+    public string? Name(string device)
+    {
+        try
+        {
+            using var e = new MMDeviceEnumerator();
+            using var d = e.GetDevice(device);
+            return d.FriendlyName;
+        }
+        catch (Exception x) when (x is COMException or ArgumentException) { return null; } // unplugged
+    }
 
     public string? DefaultDevice()
     {

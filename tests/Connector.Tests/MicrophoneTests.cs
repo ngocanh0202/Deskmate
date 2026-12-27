@@ -19,6 +19,31 @@ public class VirtualCableTests
     [Fact] public void Both_kinds_are_virtual_speakers() => Assert.True(VirtualSpeaker.IsVirtual(Line) && VirtualSpeaker.IsVirtual(CableIn) && !VirtualSpeaker.IsVirtual(Real));
 }
 
+public sealed class VoiceWatchTests
+{
+    readonly VoiceWatch _watch = new();
+
+    [Fact]
+    public void A_microphone_that_stays_silent_is_noticed_after_a_while()
+    {
+        Assert.False(_watch.Look(true, 0, 1000));
+        Assert.False(_watch.Look(true, 12, 8900));
+        Assert.True(_watch.Look(true, 0, 9000));
+        Assert.False(_watch.Look(true, 50, 9100)); // now the user speaks
+        Assert.False(_watch.Look(true, 0, 90_000)); // and then listens
+    }
+
+    [Fact]
+    public void Each_time_it_opens_counts_anew()
+    {
+        _watch.Look(true, 50, 0);
+        Assert.False(_watch.Look(false, 0, 100));
+        Assert.False(_watch.Look(true, 0, 20_000));
+        Assert.True(_watch.Look(true, 0, 28_000));
+        Assert.False(_watch.Look(false, 0, 28_100));
+    }
+}
+
 public sealed class MicrophoneTests : SessionTestBase
 {
     sealed class FakeMicrophone : IMicrophone

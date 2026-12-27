@@ -49,6 +49,8 @@ public sealed class MicrophoneReceiver : IDisposable
     public string? MicrophoneId { get { lock (_gate) if (_receiver is null) return null; return _cable()?.MicrophoneId; } }
     /// <summary>Another machine offers its microphone, but there is no free virtual cable here.</summary>
     public bool NeedsCable { get { lock (_gate) return _refused is not null; } }
+    /// <summary>The machine whose microphone is coming in, or waits for a cable here.</summary>
+    public Session? From { get { lock (_gate) return _from ?? _refused; } }
     internal Core.Audio.JitterBuffer? Buffer { get { lock (_gate) return _receiver?.Buffer; } }
 
     /// <summary>Takes or gives back the default microphone, as needed now.</summary>
