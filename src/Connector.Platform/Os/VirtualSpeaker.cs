@@ -48,7 +48,7 @@ public sealed class VirtualSpeaker(HttpMessageHandler http, string directory, Ca
     readonly HttpClient _client = new(http) { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "Deskmate" } } };
 
     /// <summary>Whether a speaker with this name is a virtual one, which nobody can hear.</summary>
-    public static bool IsVirtual(string speakerName) => Makers.Any(m => speakerName.Contains(m, StringComparison.OrdinalIgnoreCase));
+    public static bool IsVirtual(string speakerName) => Makers.Append("Steam Streaming").Any(m => speakerName.Contains(m, StringComparison.OrdinalIgnoreCase));
     /// <summary>What the device names of VB-CABLE and of Virtual Audio Cable have in common.</summary>
     internal static readonly string[] Makers = ["VB-Audio Virtual Cable", "Virtual Audio Cable"];
 

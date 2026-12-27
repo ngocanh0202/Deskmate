@@ -27,10 +27,11 @@ public static class MicrophoneTest
 
     /// <param name="cable">The end of the cable the other machine's microphone comes out of. Null to use this machine's own microphone.</param>
     /// <param name="level">Told how loud it is, 0 to 100, ten times a second.</param>
+    /// <param name="settings">See <see cref="WindowsMicrophone"/>.</param>
     /// <returns>48 kHz stereo, or null if the microphone does not open.</returns>
-    public static async Task<short[]?> RecordAsync(string? cable, TimeSpan time, Action<double> level, CancellationToken ct = default)
+    public static async Task<short[]?> RecordAsync(string? cable, TimeSpan time, Action<double> level, CancellationToken ct = default, Sessions.SettingsService? settings = null)
     {
-        var own = new WindowsMicrophone();
+        var own = new WindowsMicrophone(settings);
         if ((cable ?? await Task.Run(own.DefaultDevice, ct).ConfigureAwait(false)) is not { } device) return null;
         Recorder recorder = cable is null ? own : new CableEnd();
         var heard = new List<short>();

@@ -100,7 +100,7 @@ public sealed class MicrophoneViewModel : INotifyPropertyChanged, IDisposable
             {
                 TestLevel = Math.Max(level, TestLevel - 8);
                 PropertyChanged?.Invoke(this, new(nameof(TestLevel)));
-            }));
+            }), settings: App.Host.Settings);
             TestLevel = 0;
             var verdict = MicrophoneTest.Judge(heard, cable is null ? null : _arrived);
             var text = verdict switch

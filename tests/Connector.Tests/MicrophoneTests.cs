@@ -19,6 +19,17 @@ public class VirtualCableTests
     [Fact] public void Both_kinds_are_virtual_speakers() => Assert.True(VirtualSpeaker.IsVirtual(Line) && VirtualSpeaker.IsVirtual(CableIn) && !VirtualSpeaker.IsVirtual(Real));
 }
 
+public class MicrophoneChoiceTests
+{
+    static readonly (string, string)[] All = [("steam", "Microphone (Steam Streaming Microphone)"), ("cable", "CABLE Output (VB-Audio Virtual Cable)"), ("usb", "Microphone (USB)"), ("array", "Microphone Array (Realtek(R) Audio)")];
+
+    [Fact] public void The_one_for_calls_is_used() => Assert.Equal("array", WindowsMicrophone.Choose(All, ["array", "usb"]));
+    /// <summary>The other machine's microphone is the default here meanwhile, so what was the default before counts.</summary>
+    [Fact] public void Behind_a_cable_it_is_the_one_from_before() => Assert.Equal("array", WindowsMicrophone.Choose(All, ["cable", "array", "cable"]));
+    [Fact] public void One_that_only_programs_speak_into_is_never_used() => Assert.Equal("usb", WindowsMicrophone.Choose(All, ["steam", null, "gone"]));
+    [Fact] public void Without_a_real_one_there_is_none() => Assert.Null(WindowsMicrophone.Choose(All[..2], ["steam", "cable"]));
+}
+
 public sealed class VoiceWatchTests
 {
     readonly VoiceWatch _watch = new();
@@ -147,6 +158,23 @@ public sealed class MicrophoneTests : SessionTestBase
             _mic.Device = null; await Until(() => laptop.State == MicrophoneState.NoMicrophone && !_mic.Running);
         }
         await Until(() => pc.Microphone is null);
+    }
+
+    [Fact]
+    public async Task A_machine_without_a_microphone_leaves_the_others_default_alone()
+    {
+        PairDirectly(); _mic.Device = null;
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = Sender();
+        int taking = 0; pc.Taking += () => Interlocked.Increment(ref taking);
+        _laptop.Start(); _pc.Start();
+        await Until(() => BothConnected && laptop.State == MicrophoneState.NoMicrophone);
+        await Task.Delay(700, Ct);
+        Assert.Equal((0, null, MicrophoneState.NoMicrophone), (taking, pc.Microphone, laptop.State));
+        _mic.Device = "mic"; // plugged in
+        await Until(() => laptop.State == MicrophoneState.On && pc.IsDefault);
+        _mic.Device = null; // and out
+        await Until(() => laptop.State == MicrophoneState.NoMicrophone && pc.Microphone is null && _defaults.Microphones.All(m => m == "mic"));
     }
 
     [Fact]

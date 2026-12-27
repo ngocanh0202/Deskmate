@@ -29,7 +29,7 @@ public sealed class VirtualSpeakerTests : IDisposable
 
     [Theory]
     [InlineData("CABLE Input (VB-Audio Virtual Cable)", true), InlineData("CABLE In 16ch (VB-Audio Virtual Cable)", true)]
-    [InlineData("Speakers (Senary Audio)", false), InlineData("LG TV (HD Audio)", false)]
+    [InlineData("Speakers (Senary Audio)", false), InlineData("LG TV (HD Audio)", false), InlineData("Speakers (Steam Streaming Speakers)", true)]
     public void Knows_speakers_nobody_can_hear(string name, bool isVirtual) => Assert.Equal(isVirtual, VirtualSpeaker.IsVirtual(name));
 
     public static TheoryData<CableDriver> Drivers => [CableDriver.VbCable, CableDriver.VacLite];

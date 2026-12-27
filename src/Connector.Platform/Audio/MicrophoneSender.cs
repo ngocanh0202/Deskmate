@@ -32,7 +32,7 @@ public sealed class MicrophoneSender : IDisposable
     string? _device;
     long _askedAt;
 
-    public MicrophoneSender(Session session) : this(session, new WindowsMicrophone()) { }
+    public MicrophoneSender(Session session) : this(session, new WindowsMicrophone(session.Settings)) { }
     internal MicrophoneSender(Session session, IMicrophone microphone)
     {
         (_session, _settings, _microphone) = (session, session.Settings, microphone);
@@ -74,6 +74,9 @@ public sealed class MicrophoneSender : IDisposable
         if (!_settings.Current.ShareMicrophone) { End(); return MicrophoneState.Off; }
         if (_session.State != LinkState.Connected || _session.PeerAddress is not { } address) { End(); return MicrophoneState.NotConnected; }
 
+        // Offering what is not there would only put silence in the place of the other machine's own microphone.
+        if (_microphone.DefaultDevice() is not { } device) { End(); return MicrophoneState.NoMicrophone; }
+
         bool refused = _answer is false, late = Environment.TickCount64 - _askedAt > AskAgain.TotalMilliseconds;
         if (_sender is null || !address.Equals(_address) || _linkChanged || (_answer is not true && late))
         {
@@ -87,8 +90,6 @@ public sealed class MicrophoneSender : IDisposable
         }
         if (_answer is not true) { _microphone.Stop(); return refused ? MicrophoneState.Refused : State == MicrophoneState.Refused ? State : MicrophoneState.Asking; }
 
-        var device = _microphone.DefaultDevice();
-        if (device is null) { _microphone.Stop(); return MicrophoneState.NoMicrophone; }
         if (!_microphone.Running || device != _device) { _device = device; DeviceName = _microphone.Name(device); _microphone.Start(device, _sender); Task.Run(() => Changed?.Invoke()); }
         return _microphone.Running ? MicrophoneState.On : MicrophoneState.NoMicrophone;
     }

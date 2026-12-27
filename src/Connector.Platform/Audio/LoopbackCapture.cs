@@ -30,9 +30,18 @@ public interface IMicrophone
 }
 
 /// <summary>Records like a program for calls does, so that Windows takes out noise and what this machine's own speakers play.</summary>
-public sealed class WindowsMicrophone : Recorder, IMicrophone
+/// <param name="settings">Knows which microphone was the default before another machine's took its place.</param>
+public sealed class WindowsMicrophone(Sessions.SettingsService? settings = null) : Recorder, IMicrophone
 {
     protected override WasapiRecorderBuilder Source(WasapiRecorderBuilder b) => b.WithCommunicationsMode();
+
+    /// <param name="wanted">Device ids, the best first.</param>
+    /// <returns>The first that is there and that a person can speak into, or else any such one.</returns>
+    internal static string? Choose((string Id, string Name)[] active, IEnumerable<string?> wanted)
+    {
+        var real = active.Where(m => !Os.VirtualSpeaker.IsVirtual(m.Name)).Select(m => m.Id).ToArray();
+        return wanted.FirstOrDefault(real.Contains) ?? real.FirstOrDefault();
+    }
 
     public string? Name(string device)
     {
@@ -50,15 +59,15 @@ public sealed class WindowsMicrophone : Recorder, IMicrophone
         try
         {
             using var e = new MMDeviceEnumerator();
-            if (e.HasDefaultAudioEndpoint(DataFlow.Capture, Role.Communications))
+            string? Default(Role role)
             {
-                using var usual = e.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-                if (!Os.VirtualSpeaker.IsVirtual(usual.FriendlyName)) return usual.ID;
+                if (!e.HasDefaultAudioEndpoint(DataFlow.Capture, role)) return null;
+                using var d = e.GetDefaultAudioEndpoint(DataFlow.Capture, role);
+                return d.ID;
             }
-            string? real = null;
-            foreach (var d in e.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
-                using (d) if (real is null && !Os.VirtualSpeaker.IsVirtual(d.FriendlyName)) real = d.ID;
-            return real;
+            var before = settings?.Current.PendingMicrophones.OrderByDescending(p => p.Use == (int)Role.Communications).Select(p => p.Was) ?? [];
+            return Choose([.. e.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active).Select(d => { using (d) return (d.ID, d.FriendlyName); })],
+                [Default(Role.Communications), .. before, Default(Role.Console)]);
         }
         catch (COMException) { return null; }
     }
