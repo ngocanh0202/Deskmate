@@ -14,7 +14,7 @@ internal sealed record Link(SslStream Stream, string PeerName, string PeerCertSh
 /// <summary>TLS setup shared by both ends.</summary>
 internal static class Handshake
 {
-    public static readonly SslApplicationProtocol Control = new("deskmate-control"), Pair = new("deskmate-pair"), Remote = new("deskmate-remote");
+    public static readonly SslApplicationProtocol Control = new("deskmate-control"), Pair = new("deskmate-pair"), Remote = new("deskmate-remote"), Files = new("deskmate-files");
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     /// <summary>For pairing, once the machine was reached: an old phone that has only just started the app is slow the first time.</summary>
     public static readonly TimeSpan PairTimeout = TimeSpan.FromSeconds(15);
@@ -29,7 +29,7 @@ internal static class Handshake
             // Trust comes from pairing, not from a certificate authority. Callers check the hash.
             RemoteCertificateValidationCallback = (_, c, _, _) => c is not null,
             EnabledSslProtocols = SslProtocols.Tls13,
-            ApplicationProtocols = [Control, Pair, Remote],
+            ApplicationProtocols = [Control, Pair, Remote, Files],
             AllowTlsResume = false,
         }, ct).ConfigureAwait(false);
         return ssl;

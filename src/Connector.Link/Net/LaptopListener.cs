@@ -29,6 +29,8 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
 
     /// <summary>The paired PC wants to see this machine's screen. Only while <see cref="RemoteAllowed"/>.</summary>
     public event Action<RemoteLink>? RemoteConnected;
+    /// <summary>The paired PC opened a connection for copied files. Without a listener it is closed.</summary>
+    public event Action<FilesHello, FileLink>? FilesConnected;
     public event Action<ControlChannel>? Connected;
     public event Action<PairingSession>? PairingStarted;
     /// <summary>A known PC was turned away. "version" is the only reason today.</summary>
@@ -86,7 +88,7 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
     Task Handle(TcpClient tcp, IPAddress from)
     {
         Stream stream;
-        try { tcp.NoDelay = true; stream = tcp.GetStream(); }
+        try { tcp.NoDelay = true; FileLink.KeepAlive(tcp.Client); stream = tcp.GetStream(); }
         catch (Exception e) when (e is SocketException or InvalidOperationException) { Leave(from); tcp.Dispose(); return Task.CompletedTask; } // gone already
         return Handle(stream, from, direct: true);
     }
@@ -118,6 +120,16 @@ public sealed class LaptopListener(X509Certificate2 cert, string machineName, in
                 var link = await Handshake.HelloAsync(ssl, from!, Version, machineName, limit.Token).ConfigureAwait(false);
                 handedOver = true;
                 Connected?.Invoke(new ControlChannel(link));
+            }
+            else if (ssl.NegotiatedApplicationProtocol == Handshake.Files)
+            {
+                known = PairedCert is { } p && p == Handshake.PeerHash(ssl);
+                if (!known) return;
+                var link = await Handshake.HelloAsync(ssl, from!, Version, machineName, limit.Token).ConfigureAwait(false);
+                var hello = await Handshake.ExpectAsync<FilesHello>(ssl, limit.Token).ConfigureAwait(false);
+                if (FilesConnected is not { } h) return;
+                handedOver = true;
+                h(hello, new(link));
             }
             else if (ssl.NegotiatedApplicationProtocol == Handshake.Pair && PairingOpen && Interlocked.CompareExchange(ref _pairing, 1, 0) == 0)
             {

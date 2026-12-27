@@ -184,10 +184,26 @@ public sealed class PcSession(SettingsService settings, X509Certificate2 cert, s
 
     protected override void OnLinkUp() => RemoteAllowed = false; // until it says so
 
+    public override Task<FileLink> OpenFilesAsync(long offer, CancellationToken ct) => DialFilesAsync(new(offer, 0), ct);
+
+    internal async Task<FileLink> DialFilesAsync(FilesHello hello, CancellationToken ct)
+    {
+        if (Peer is not { } peer || PeerAddress is not { } there) throw new IOException("The laptop is not connected.");
+        return Track(await _connector.OpenFilesAsync(new(there, Ports.Control), peer.CertSha256Hex, hello, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>The laptop cannot open a connection to here, so it asks for one.</summary>
+    async Task AnswerWanted(FilesWanted w)
+    {
+        try { RequestFiles(w.Offer, await DialFilesAsync(new(w.Offer, w.Token), Stop.Token).ConfigureAwait(false)); }
+        catch (Exception e) when (e is IOException or OperationCanceledException) { Trace.TraceWarning("Files for the laptop: " + e.Message); }
+    }
+
     protected override bool Handle(ControlMessage m)
     {
         switch (m)
         {
+            case FilesWanted w: _ = Task.Run(() => AnswerWanted(w)); return true;
             case LayoutMsg l: LaptopLayout = new(l.Monitors); break;
             case ControlAllowed c: LaptopAllowsControl = c.Allowed; break;
             case RemoteInfo r:

@@ -75,6 +75,34 @@ public abstract class Session : IAsyncDisposable
     /// <summary>For something large: see <see cref="ControlChannel.SendBulk"/>.</summary>
     public void SendBulk(IEnumerable<ControlMessage> messages) { lock (_gate) _channel?.SendBulk(messages); }
 
+    readonly HashSet<FileLink> _files = [];
+
+    /// <summary>Opens a connection for reading the files that the other machine offered under this number.</summary>
+    /// <exception cref="IOException">It is not connected, or does not answer.</exception>
+    public abstract Task<FileLink> OpenFilesAsync(long offer, CancellationToken ct);
+    /// <summary>The other machine wants to read the files offered under this number. The handler must return at once; the link is then its own to serve and close.</summary>
+    public event Action<long, FileLink>? FilesRequested;
+    protected void RequestFiles(long offer, FileLink link)
+    {
+        if (FilesRequested is { } h) h(offer, Track(link)); else link.Dispose();
+    }
+
+    /// <summary>Ends with the pairing, or with the session. A new control connection to the same machine does not disturb it.</summary>
+    protected FileLink Track(FileLink link)
+    {
+        lock (_files) _files.Add(link);
+        link.Closed += () => { lock (_files) _files.Remove(link); };
+        if (link.IsClosed) lock (_files) _files.Remove(link); // before it could be heard
+        if (Stop.IsCancellationRequested) link.Dispose();
+        return link;
+    }
+    protected void CloseFiles()
+    {
+        FileLink[] all;
+        lock (_files) all = [.. _files];
+        foreach (var l in all) l.Dispose();
+    }
+
     protected void RaiseChanged() => Changed?.Invoke();
     protected virtual void OnLinkUp() { }
     protected virtual void OnPeerDevices(DeviceSnapshot d) { }
@@ -140,6 +168,7 @@ public abstract class Session : IAsyncDisposable
     {
         Settings.Update(s => WithPeer(s, null) with { ShareMicrophone = false, SecondScreen = false });
         CloseChannel();
+        CloseFiles();
         State = LinkState.Disconnected;
     }
 
@@ -157,6 +186,7 @@ public abstract class Session : IAsyncDisposable
         _devices.Changed -= SendDevices;
         Stop.Cancel();
         CloseChannel();
+        CloseFiles();
         return ValueTask.CompletedTask;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography.X509Certificates;
 using Connector.Core;
 using Connector.Platform.Net;
@@ -20,6 +21,7 @@ public sealed class LaptopSession : Session
         _listener = new(cert, machineName, ports.Control);
         _listener.Connected += c => _ = Adopt(c);
         _listener.RemoteConnected += l => { if (RemoteConnected is { } h) h(l); else l.Dispose(); };
+        _listener.FilesConnected += OnFiles;
         _listener.PairingStarted += p => { if (PairingStarted is { } h) h(p); else p.Dispose(); };
         _listener.Refused += _ => { if (State != LinkState.Connected) State = LinkState.VersionMismatch; };
     }
@@ -49,6 +51,36 @@ public sealed class LaptopSession : Session
     /// <summary>For a connection that came through a tunnel.</summary>
     public void AcceptRemote(Stream stream) => _listener.AcceptRemote(stream);
 
+    static readonly TimeSpan FilesLimit = TimeSpan.FromSeconds(10);
+    readonly ConcurrentDictionary<long, TaskCompletionSource<FileLink>> _wanted = new();
+
+    /// <summary>Only the PC can open connections, so it is asked to.</summary>
+    public override async Task<FileLink> OpenFilesAsync(long offer, CancellationToken ct)
+    {
+        if (State != LinkState.Connected) throw new IOException("The PC is not connected.");
+        long token;
+        do token = Random.Shared.NextInt64(); while (token == 0);
+        var answer = _wanted[token] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            Send(new FilesWanted(offer, token));
+            return await answer.Task.WaitAsync(FilesLimit, ct).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            if (!answer.TrySetCanceled(CancellationToken.None) && answer.Task.IsCompletedSuccessfully) answer.Task.Result.Dispose(); // it came just too late
+            if (e is TimeoutException) throw new IOException("The PC does not answer.", e);
+            throw;
+        }
+        finally { _wanted.TryRemove(token, out _); }
+    }
+
+    void OnFiles(FilesHello hello, FileLink link)
+    {
+        if (hello.Token == 0) RequestFiles(hello.Offer, link);
+        else if (!_wanted.TryRemove(hello.Token, out var t) || !t.TrySetResult(Track(link))) link.Dispose();
+    }
+
     protected override void OnLinkUp() { SendLayout(); Send(_remote); }
     void SendLayout() => Send(new LayoutMsg(_layout.Current.Monitors));
 
@@ -57,7 +89,7 @@ public sealed class LaptopSession : Session
         var earlier = Settings.Current.Peer?.CertSha256Hex;
         if (!await ConfirmAsync(pairing, accept, null, ct).ConfigureAwait(false)) return false;
         if (pairing.PeerCertSha256Hex != earlier) Settings.Update(WithoutRemote);
-        CloseChannel(); // an earlier PC loses access at once
+        CloseChannel(); CloseFiles(); // an earlier PC loses access at once
         _listener.PairedCert = pairing.PeerCertSha256Hex;
         State = LinkState.Searching;
         return true;

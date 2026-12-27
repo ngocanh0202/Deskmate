@@ -30,13 +30,21 @@ public sealed class PcConnector(X509Certificate2 cert, string machineName)
         OpenAsync(async t => (await WebLink.ConnectAsync(web, t).ConfigureAwait(false), IPAddress.None), WebTimeout, Handshake.Remote, pairedCert,
             (link, _) => Task.FromResult(new RemoteLink(link, direct: false)), ct);
 
+    /// <summary>For reading copied files, in the direction <paramref name="hello"/> says.</summary>
+    public Task<FileLink> OpenFilesAsync(IPEndPoint ep, string pairedCert, FilesHello hello, CancellationToken ct) =>
+        OpenAsync(ep, Handshake.Files, pairedCert, async (link, t) =>
+        {
+            await link.Stream.WriteAsync(MessageCodec.Encode(hello), t).ConfigureAwait(false);
+            return new FileLink(link);
+        }, ct);
+
     async Task<T> OpenAsync<T>(IPEndPoint ep, SslApplicationProtocol purpose, string? expectedCert,
         Func<Link, CancellationToken, Task<T>> finish, CancellationToken ct)
     {
         var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
         try
         {
-            return await OpenAsync(async t => { await tcp.ConnectAsync(ep, t).ConfigureAwait(false); return (tcp.GetStream(), ep.Address); }, Handshake.Timeout, purpose, expectedCert, finish, ct).ConfigureAwait(false);
+            return await OpenAsync(async t => { await tcp.ConnectAsync(ep, t).ConfigureAwait(false); if (purpose == Handshake.Files) FileLink.KeepAlive(tcp.Client); return (tcp.GetStream(), ep.Address); }, Handshake.Timeout, purpose, expectedCert, finish, ct).ConfigureAwait(false);
         }
         catch { tcp.Dispose(); throw; }
     }
