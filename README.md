@@ -23,9 +23,17 @@ Máy cắm chuột và bàn phím bạn muốn dùng chung là **máy chính**, 
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
 
+### Chọn chỗ của từng máy
+
+Trên máy chính, mục **Chuột và bàn phím** có một sơ đồ các máy. Kéo ô của máy phụ tới đúng phía nó đứng trên bàn: trái, phải, trên hoặc dưới. Cũng có thể chọn ô rồi bấm phím mũi tên. Rê chuột qua mép nào thì sang máy ở phía đó.
+
+- Ở mép trên và mép dưới, đẩy giữ thêm một chút mới sang, để không sang nhầm khi bấm tab hay thanh tác vụ.
+- Mỗi phía một máy. Kéo vào chỗ đã có máy thì hai máy đổi chỗ.
+- Từ máy phụ này sang máy phụ kia thì đi qua máy chính.
+
 ### Thêm máy phụ thứ hai
 
-Mặc định là hai máy. Muốn dùng ba máy thì trên máy chính bấm **Thêm máy phụ** rồi ghép đôi như trên. Một máy phụ ở bên trái, một máy ở bên phải: rê chuột qua mép nào thì sang máy bên đó. Ở mục **Âm thanh**, bạn chọn máy phụ nào phát giùm. Hai máy phụ không điều khiển hay phát tiếng cho nhau.
+Mặc định là hai máy. Muốn dùng ba máy thì trên máy chính bấm **Thêm máy phụ** rồi ghép đôi như trên. Ở mục **Âm thanh**, bạn chọn máy phụ nào phát giùm. Hai máy phụ không điều khiển hay phát tiếng cho nhau.
 
 ## Nhờ máy kia phát tiếng
 
@@ -92,7 +100,7 @@ Kéo cửa sổ của máy chính sang máy phụ như sang một màn hình g�
 
 1. Trên máy chính, ở mục **Màn hình thứ hai**, chọn **Màn hình thứ hai**.
 2. Lần đầu, Deskmate hỏi để cài trình điều khiển màn hình ảo, rồi Windows hỏi quyền admin. Chỉ phải cài một lần, không cần khởi động lại.
-3. Máy phụ hiện màn hình mới, toàn màn hình. Nó nằm ở bên bạn đã chọn cho máy phụ.
+3. Máy phụ hiện màn hình mới, toàn màn hình. Nó nằm ở phía bạn đã đặt máy phụ trong sơ đồ.
 
 Muốn dùng lại máy phụ như một máy riêng, bấm `Esc` trên bàn phím của nó, hoặc chọn **Máy riêng** trên máy chính. Các cửa sổ đang ở đó tự về máy chính. Mất kết nối vài giây cũng vậy.
 

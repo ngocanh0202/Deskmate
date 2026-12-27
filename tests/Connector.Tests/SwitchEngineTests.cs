@@ -7,7 +7,7 @@ public class SwitchEngineTests
     static readonly ScreenLayout Pc = new([new(0, 0, 1920, 1080)]);
     static readonly ScreenLayout Laptop = new([new(0, 0, 1600, 900)]);
 
-    static SwitchEngine New(Side side = Side.Left) => new(Pc) { LaptopSide = side, LaptopLayout = Laptop, Enabled = true };
+    static SwitchEngine New(Side side = Side.Left) => new(Pc) { LaptopSide = side, SecondSide = side.Opposite(), LaptopLayout = Laptop, Enabled = true };
     static SwitchEngine Crossed() { var e = New(); e.MouseMove(-1, 540); Assert.Equal(Owner.Laptop, e.Owner); return e; }
 
     [Fact]
@@ -318,6 +318,114 @@ public class SwitchEngineTests
         Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
         e = Dragging(); e.Enabled = false;
         Assert.Equal(EngineResult.Pass, e.MouseMove(-500, 540));
+    }
+
+    // ---- Above and below
+    long _now = 1000;
+    SwitchEngine At(Side side) { var e = New(side); e.Clock = () => _now; return e; }
+    /// <summary>Moves by the same distance every 10 ms, the way Windows tells it: from the pixel at the edge.</summary>
+    EngineResult Push(SwitchEngine e, int dx, int dy, int ms, PointI? from = null)
+    {
+        EngineResult r = EngineResult.Pass;
+        for (int t = 0; t < ms; t += 10)
+        {
+            var owner = e.Owner; var start = from ?? e.Park;
+            _now += 10;
+            r = e.MouseMove(start.X + dx, start.Y + dy, start);
+            if (e.Owner != owner) break;
+        }
+        return r;
+    }
+
+    [Theory, InlineData(Side.Top, 0, -3, 899, 0), InlineData(Side.Bottom, 1079, 3, 0, 1079)]
+    public void Above_and_below_take_a_short_push_both_ways(Side side, int edge, int dy, int entryY, int backY)
+    {
+        var e = At(side); PointI at = new(480, edge);
+        Push(e, 0, dy, 200, at);
+        Assert.Equal(Owner.Pc, e.Owner);
+        var r = Push(e, 0, dy, 200, at);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        Assert.Equal(new MouseMoveTo(400, entryY), Assert.Single(r.ToLaptop));
+        Push(e, 0, -dy, 200);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        r = Push(e, 0, -dy, 200);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.Equal(new PointI(480, backY), r.SetPcCursor);
+    }
+
+    [Fact]
+    public void A_flick_to_the_top_stays_here_however_hard()
+    {
+        var e = At(Side.Top);
+        for (int i = 0; i < 5; i++) { Push(e, 0, -400, 100, new(480, 0)); _now += 400; }
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void Leaving_the_edge_starts_the_push_again()
+    {
+        var e = At(Side.Top);
+        Push(e, 0, -3, 200, new(480, 0));
+        _now += 10; e.MouseMove(480, 20, new(480, 0));
+        Push(e, 0, -3, 200, new(480, 0));
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void Sliding_along_the_top_stays_here()
+    {
+        var e = At(Side.Top);
+        for (int i = 0; i < 100; i++) { Push(e, 6, -2, 20, new(480, 0)); Push(e, 0, -1, 10, new(480, 0)); }
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void A_shaky_push_still_crosses()
+    {
+        var e = At(Side.Top);
+        for (int i = 0; i < 20 && e.Owner == Owner.Pc; i++) { Push(e, 1, -3, 30, new(480, 0)); _now += 2; e.MouseMove(480, 1, new(480, 0)); }
+        Assert.Equal(Owner.Laptop, e.Owner);
+    }
+
+    [Fact]
+    public void A_push_does_not_count_while_a_button_is_down()
+    {
+        var e = At(Side.Top);
+        e.Button(MouseButton.Left, true);
+        Push(e, 0, -3, 1000, new(480, 0));
+        e.Button(MouseButton.Left, false);
+        Push(e, 0, -3, 50, new(480, 0));
+        Assert.Equal(Owner.Pc, e.Owner);
+    }
+
+    [Fact]
+    public void The_sides_do_not_wait_when_another_machine_is_above()
+    {
+        var e = At(Side.Top); e.SecondLayout = Second; e.SecondSide = Side.Left;
+        var r = Push(e, -5, -5, 10, new(0, 0)); // both edges at once
+        Assert.True(r.ToSecond); Assert.Equal(Owner.Laptop, e.Owner);
+    }
+
+    [Fact]
+    public void Two_machines_above_and_below()
+    {
+        var e = At(Side.Top); e.SecondLayout = Second; e.SecondSide = Side.Bottom;
+        Assert.True(Push(e, 0, 3, 400, new(960, 1079)).ToSecond);
+        Assert.Equal(Owner.Laptop, e.Owner);
+        Push(e, 0, -3, 400);
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.False(Push(e, 0, -3, 400, new(960, 0)).ToSecond);
+        Assert.Equal(Owner.Laptop, e.Owner);
+    }
+
+    [Fact]
+    public void A_tab_is_dragged_up_after_a_firm_and_lasting_push()
+    {
+        var e = At(Side.Top);
+        e.Button(MouseButton.Left, true); e.TabHeld();
+        Push(e, 0, -100, 100, new(480, 0));
+        Assert.Equal(Owner.Pc, e.Owner);
+        Assert.True(Push(e, 0, -100, 300, new(480, 0)).Carried);
     }
 }
 

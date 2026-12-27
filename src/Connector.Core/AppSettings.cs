@@ -57,8 +57,20 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; } = AppTheme.Windows;
     public bool AutoCheckUpdates { get; init; } = true;
     public PairedMachine? Peer { get; init; }
-    /// <summary>A second machine beside the PC, on the side opposite <see cref="LaptopSide"/>. Only on the PC, and only with a <see cref="Peer"/>.</summary>
+    /// <summary>A second machine beside the PC, at <see cref="SecondSide"/>. Only on the PC, and only with a <see cref="Peer"/>.</summary>
     public PairedMachine? Peer2 { get; init; }
+    /// <summary>The side the user chose for the second machine. Null in settings from before there was a choice. Read <see cref="SecondSide"/>.</summary>
+    public Side? SecondPlace { get; init; }
+    [JsonIgnore] public Side SecondSide => SecondPlace is { } s && s != LaptopSide ? s : LaptopSide.Opposite();
+
+    /// <summary>The settings with one machine at this side. A machine that was there takes the place it leaves.</summary>
+    public AppSettings Placed(bool second, Side side)
+    {
+        var (first, other) = (LaptopSide, SecondSide);
+        if (second) (first, other) = (side == first ? other : first, side);
+        else (first, other) = (side, side == other ? first : other);
+        return this with { LaptopSide = first, SecondPlace = other };
+    }
     /// <summary>The PC's sound goes to the second machine rather than the first.</summary>
     public bool SoundToSecond { get; init; }
 
@@ -66,14 +78,14 @@ public sealed record AppSettings
     public AppSettings Without(bool second)
     {
         var s = SoundToSecond == second ? this with { SoundTarget = SoundTarget.Here } : this;
-        s = s with { SoundToSecond = false, ShareMicrophone = false, SecondScreen = false, Peer2 = null };
+        s = s with { SoundToSecond = false, ShareMicrophone = false, SecondScreen = false, Peer2 = null, SecondPlace = null };
         if (second) return s;
-        return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = LaptopSide.Opposite() };
+        return Peer2 is null ? s with { Peer = null } : s with { Peer = Peer2, LaptopSide = SecondSide };
     }
     /// <summary>The settings with the two machines in each other's place. Each stays on its side, and the sound goes where it went.
     /// Only the first machine can be a second screen or get the microphone.</summary>
     public AppSettings Swapped() => Peer is null || Peer2 is null ? this
-        : this with { Peer = Peer2, Peer2 = Peer, LaptopSide = LaptopSide.Opposite(), SoundToSecond = !SoundToSecond };
+        : this with { Peer = Peer2, Peer2 = Peer, LaptopSide = SecondSide, SecondPlace = LaptopSide, SoundToSecond = !SoundToSecond };
 
     /// <summary>Usually none or one. A device unplugged while muted stays here until it is back.</summary>
     public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];

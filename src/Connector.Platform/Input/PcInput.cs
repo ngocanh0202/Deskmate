@@ -67,6 +67,8 @@ public sealed class PcInput : IDisposable
 
     public IInputHook Hook { get; }
     public Owner Owner => _engine.Owner;
+    /// <summary>While <see cref="Owner"/> is the laptop: it is the second machine.</summary>
+    public bool OnSecond => _engine.OnSecond;
     public bool Locked => _engine.Locked;
     /// <summary>The owner or the lock changed. Raised on the hook thread: return quickly.</summary>
     public event Action? Changed;
@@ -86,8 +88,8 @@ public sealed class PcInput : IDisposable
         bool share = s.InputEnabled && !_adminWindow && !_remote, enabled = share && _session.LaptopAllowsControl;
         var second = share && _second is { State: LinkState.Connected, LaptopAllowsControl: true } ? _second.LaptopLayout : null;
         bool lost = _engine.OnSecond ? second is null : laptop is null || !enabled;
-        if (lost || s.LaptopSide != _engine.LaptopSide) Hook.Apply(_engine.ForceReturn());
-        _engine.LaptopSide = s.LaptopSide;
+        if (lost || (_engine.OnSecond ? s.SecondSide != _engine.SecondSide : s.LaptopSide != _engine.LaptopSide)) Hook.Apply(_engine.ForceReturn());
+        (_engine.LaptopSide, _engine.SecondSide) = (s.LaptopSide, s.SecondSide);
         _engine.PcLayout = _layout.Current;
         _engine.LaptopLayout = laptop;
         _engine.SecondLayout = second;

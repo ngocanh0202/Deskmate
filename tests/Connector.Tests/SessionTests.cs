@@ -407,6 +407,21 @@ public sealed class SharedInputTests : SessionTestBase
         Assert.Equal(Owner.Laptop, _hook.Engine.Owner);
     }
 
+    [Fact]
+    public async Task Moving_a_machine_takes_the_mouse_back_and_the_new_edge_counts()
+    {
+        var (pc, laptop) = await Connect(); using var a = pc; using var b = laptop;
+        Push(-1, 540);
+        Assert.True(pc is { Owner: Owner.Laptop, OnSecond: false });
+        _pcSettings.Update(s => s.Placed(second: false, Side.Top));
+        Assert.Equal(Owner.Pc, pc.Owner);
+        Push(-1, 540);
+        Assert.Equal(Owner.Pc, pc.Owner);
+        long now = Environment.TickCount64; _hook.Engine.Clock = () => now;
+        for (int i = 0; i < 40; i++) { now += 10; Push(960, -3); }
+        Assert.Equal(Owner.Laptop, pc.Owner);
+    }
+
     static bool IsHiding(INPUT i) => i.Type == INPUT_MOUSE && i.Mouse.Dx > 65500; // the last column of pixels
 
     [Fact]

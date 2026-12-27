@@ -24,6 +24,11 @@ public sealed class SwitchEngine(ScreenLayout pc)
 {
     /// <summary>How far, in pixels, a dragged tab is pushed past the edge before it crosses. Windows uses the edge itself to arrange windows.</summary>
     const int TabPush = 200;
+    /// <summary>How long, in milliseconds, the mouse is pushed against the top or bottom before it crosses. Tabs, close buttons and the taskbar are there,
+    /// and a quick move to them goes hundreds of pixels past the edge, so only time tells the two apart.</summary>
+    const int EdgePush = 250;
+    /// <summary>A rest this long, in milliseconds, ends a push.</summary>
+    const int PushRest = 300;
     const ushort ScanEsc = 0x01, ScanCtrl = 0x1D, ScanAlt = 0x38, ScanF11 = 0x57, ScanF12 = 0x58;
 
     /// <summary>Tracks which machine saw each press, so the release goes to the same one.</summary>
@@ -40,15 +45,41 @@ public sealed class SwitchEngine(ScreenLayout pc)
     readonly Held<(ushort Scan, bool Extended)> _keys = new();
     readonly Held<MouseButton> _buttons = new();
     readonly HashSet<(ushort Scan, bool Extended)> _modifiers = [];
+    readonly Push _toFirst = new(), _toSecond = new();
     PointI _laptopPos;
     bool _tabHeld;
-    int _pushed;
 
+    /// <summary>The mouse pushing against the edge between here and one machine.</summary>
+    sealed class Push
+    {
+        int _distance;
+        long _time, _last;
+        public void Clear() => (_distance, _time) = (0, 0);
+
+        /// <param name="along">How far this move went along a top or bottom edge.</param>
+        /// <returns>The move is enough to cross.</returns>
+        public bool Crosses(ScreenLayout from, Side side, PointI to, int along, bool carry, long now)
+        {
+            int past = from.Past(side, to);
+            long passed = now - _last;
+            _last = now;
+            _distance = past > 0 ? _distance + past : 0;
+            if (past < -3 || passed > PushRest) _time = 0; // a hand is never quite still
+            else if (past > along) _time += Math.Min(passed, 50);
+            else if (along > 0) _time = Math.Max(0, _time - passed);
+            return past > 0 && (!carry || _distance >= TabPush) && (side.IsUpright() || _time >= EdgePush);
+        }
+    }
+
+    /// <summary>Milliseconds, for telling a push from a quick move.</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
     public Side LaptopSide { get; set; }
+    /// <summary>Never the same as <see cref="LaptopSide"/>.</summary>
+    public Side SecondSide { get; set; } = Side.Right;
     public ScreenLayout PcLayout { get; set; } = pc;
     /// <summary>Null while disconnected. Call <see cref="ForceReturn"/> before clearing it or <see cref="SecondLayout"/>.</summary>
     public ScreenLayout? LaptopLayout { get; set; }
-    /// <summary>The second machine, always on the side opposite <see cref="LaptopSide"/>. Null while input may not go there.</summary>
+    /// <summary>The second machine, at <see cref="SecondSide"/>. Null while input may not go there.</summary>
     public ScreenLayout? SecondLayout { get; set; }
     /// <summary>While <see cref="Owner"/> is the laptop: it is the second machine that has input.</summary>
     public bool OnSecond { get; private set; }
@@ -60,7 +91,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
     public event Action? Changed;
 
     /// <summary>The machine that has input: where it stands, and its monitors.</summary>
-    Side ThereSide => OnSecond ? LaptopSide.Opposite() : LaptopSide;
+    Side ThereSide => OnSecond ? SecondSide : LaptopSide;
     ScreenLayout There => (OnSecond ? SecondLayout : LaptopLayout)!;
     EngineResult Send(InputMessage m) => EngineResult.Send(m) with { ToSecond = OnSecond };
 
@@ -68,15 +99,17 @@ public sealed class SwitchEngine(ScreenLayout pc)
     public EngineResult MouseMove(int x, int y, PointI? cursor = null)
     {
         bool carry = MayCarry, maySwitch = !Locked && (_buttons.Pc.Count + _buttons.Laptop.Count == 0 || carry);
+        long now = Clock();
+        if (!maySwitch) StopPushing();
         if (Owner == Owner.Pc)
         {
-            bool first = Enabled && LaptopLayout is not null && PcLayout.IsBeyond(LaptopSide, x);
-            bool second = SecondLayout is not null && PcLayout.IsBeyond(LaptopSide.Opposite(), x);
-            if (!(first || second)) _pushed = 0;
-            if (!maySwitch || !(first || second)) return EngineResult.Pass;
-            if (carry && !Pushed(PcLayout, x)) return EngineResult.Pass;
+            var to = new PointI(x, y);
+            int along = cursor is { } was ? Math.Abs(x - was.X) : 0;
+            bool first = maySwitch && Enabled && LaptopLayout is not null && _toFirst.Crosses(PcLayout, LaptopSide, to, along, carry, now);
+            bool second = maySwitch && SecondLayout is not null && _toSecond.Crosses(PcLayout, SecondSide, to, along, carry, now) && !first;
+            if (!(first || second)) return EngineResult.Pass;
             OnSecond = second;
-            _laptopPos = There.Entry(ThereSide.Opposite(), PcLayout.FractionY(y));
+            _laptopPos = There.Entry(ThereSide.Opposite(), PcLayout.Fraction(ThereSide, to));
             InputMessage[] release = carry ? [.. LetGo, new MouseButtonMsg(MouseButton.Left, false)]
                 : [.. _keys.Pc.Select(k => new KeyMsg(k.Scan, k.Extended, false))];
             _keys.Orphan(_keys.Pc);
@@ -92,9 +125,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
         int dx = x - from.X, dy = y - from.Y;
         if (dx == 0 && dy == 0) return EngineResult.Drop with { SetPcCursor = putBack };
         var target = new PointI(_laptopPos.X + dx, _laptopPos.Y + dy);
-        bool leaving = There.IsBeyond(ThereSide.Opposite(), target.X);
-        if (!leaving) _pushed = 0;
-        bool back = maySwitch && leaving && (!carry || Pushed(There, target.X));
+        bool back = maySwitch && (OnSecond ? _toSecond : _toFirst).Crosses(There, ThereSide.Opposite(), target, Math.Abs(dx), carry, now);
         _laptopPos = There.Clamp(target);
         if (back)
         {
@@ -110,17 +141,13 @@ public sealed class SwitchEngine(ScreenLayout pc)
     /// <summary>Nothing but the left button is held. With a key, letting go would mean something else, such as Ctrl+Esc.</summary>
     bool MayCarry => _tabHeld && !_keys.Any && _buttons.Orphans.Count == 0 && _buttons.Pc.Count + _buttons.Laptop.Count == 1;
 
-    bool Pushed(ScreenLayout from, int x)
-    {
-        _pushed += Math.Abs(x - Math.Clamp(x, from.Bounds.Left, from.Bounds.Right - 1));
-        return _pushed >= TabPush;
-    }
+    void StopPushing() { _toFirst.Clear(); _toSecond.Clear(); }
 
     public EngineResult Button(MouseButton b, bool down)
     {
         // A button cannot go down twice, so its release was missed. A browser that is being dragged can keep that from us.
         if (down) _buttons.Orphans.Remove(b);
-        if (b == MouseButton.Left) (_tabHeld, _pushed) = (false, 0);
+        if (b == MouseButton.Left) { _tabHeld = false; StopPushing(); }
         return Press(_buttons, b, down, new MouseButtonMsg(b, down));
     }
 
@@ -160,7 +187,7 @@ public sealed class SwitchEngine(ScreenLayout pc)
         _keys.Orphan(_keys.Laptop);
         _buttons.Orphan(_buttons.Laptop);
         _tabHeld = false;
-        var cursor = PcLayout.Entry(ThereSide, There.FractionY(_laptopPos.Y));
+        var cursor = PcLayout.Entry(ThereSide, There.Fraction(ThereSide.Opposite(), _laptopPos));
         var result = new EngineResult(true, [new ReleaseAll()], [], cursor) { ToSecond = OnSecond };
         OnSecond = false;
         SetOwner(Owner.Pc);
@@ -196,5 +223,5 @@ public sealed class SwitchEngine(ScreenLayout pc)
 
     public void ToggleLock() { Locked = !Locked; Changed?.Invoke(); }
 
-    void SetOwner(Owner o) { Owner = o; Changed?.Invoke(); }
+    void SetOwner(Owner o) { Owner = o; StopPushing(); Changed?.Invoke(); }
 }

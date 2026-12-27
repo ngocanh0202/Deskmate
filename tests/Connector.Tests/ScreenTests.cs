@@ -14,6 +14,7 @@ public class ScreenModeTests
 
     static readonly ScreenLayout Two = new([new(0, 0, 1920, 1080), new(1920, 300, 3200, 1324)]);
     [Fact] public void Goes_beside_the_monitor_at_that_edge() => Assert.Equal((new RectI(-1366, 0, 0, 768), new RectI(3200, 300, 4566, 1068)), (Two.Beside(Side.Left, 1366, 768), Two.Beside(Side.Right, 1366, 768)));
+    [Fact] public void Goes_above_or_below_it_too() => Assert.Equal((new RectI(0, -768, 1366, 0), new RectI(1920, 1324, 3286, 2092)), (Two.Beside(Side.Top, 1366, 768), Two.Beside(Side.Bottom, 1366, 768)));
 }
 
 public class ScreenRecordTests

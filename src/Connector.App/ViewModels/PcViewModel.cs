@@ -4,6 +4,10 @@ using Connector.Platform.Sessions;
 
 namespace Connector.App.ViewModels;
 
+/// <summary>A secondary machine in the drawing of where the machines stand.</summary>
+/// <param name="Layout">Its monitors. Null until it has connected once.</param>
+public sealed record PlacedMachine(bool Second, string Name, Side Side, ScreenLayout? Layout, bool Connected, bool HasMouse);
+
 public sealed class PcViewModel : SessionViewModel
 {
     readonly PcSession _session;
@@ -15,12 +19,14 @@ public sealed class PcViewModel : SessionViewModel
         _session = s;
         _second.Changed += Refresh;
         if (_input is not null) _input.Changed += Refresh;
+        App.Host.Monitors.Changed += Refresh;
     }
 
     public override void Dispose()
     {
         _second.Changed -= Refresh;
         if (_input is not null) _input.Changed -= Refresh;
+        App.Host.Monitors.Changed -= Refresh;
         base.Dispose();
     }
 
@@ -43,9 +49,7 @@ public sealed class PcViewModel : SessionViewModel
     public DeviceLine[] SecondDevices => DevicesOf(_second);
     public bool HasSecondDevices => _second.PeerDevices is not null;
     public string FirstLabel => HasSecond ? PeerName : "Máy phụ";
-    public string SideHeader => HasSecond ? $"{PeerName} nằm bên nào của máy này?" : "Máy phụ nằm bên nào của máy này?";
     public string ForgetText => HasSecond ? $"Quên {PeerName}" : "Quên máy phụ";
-    public string SideNote => $"{SecondName} nằm ở bên còn lại.";
     public void AddSecond() => App.Host.AddSecond(true);
 
     /// <summary>The first machine's trouble comes first; the second one's shows when the first is fine.</summary>
@@ -56,8 +60,22 @@ public sealed class PcViewModel : SessionViewModel
     public void ToggleLink() { if (IsPaused) _session.Start(); else _session.Pause(); }
 
     public bool InputEnabled { get => S.InputEnabled; set => Settings.Update(s => s with { InputEnabled = value }); }
-    // RadioButtons reports -1 while it loads.
-    public int SideIndex { get => (int)S.LaptopSide; set { if (value >= 0) Settings.Update(s => s with { LaptopSide = (Side)value }); } }
+
+    public bool MouseIsHere => _input?.Owner != Owner.Laptop;
+    /// <summary>This machine's monitors. Null while one of them is really the first machine.</summary>
+    public ScreenLayout? OwnLayout => _input?.FirstIsScreen == true ? null : App.Host.Monitors.Current;
+    /// <summary>The machines the mouse can go to. A phone has no place for it.</summary>
+    public PlacedMachine[] PlacedMachines =>
+    [
+        .. (S.Peer is { IsSpeakerOnly: false } ? [Placed(false, PeerName, S.LaptopSide, _session)] : (PlacedMachine[])[]),
+        .. (S.Peer2 is { IsSpeakerOnly: false } ? [Placed(true, SecondName, S.SecondSide, _second)] : (PlacedMachine[])[]),
+    ];
+    PlacedMachine Placed(bool second, string name, Side side, PcSession s) =>
+        new(second, name, side, s.LaptopLayout, s.State == LinkState.Connected, !MouseIsHere && _input!.OnSecond == second);
+    public bool HasPlaces => PlacedMachines.Length > 0;
+    public string PlacesText => string.Join(", ", PlacedMachines.Select(m => $"{m.Name} {PlaceName(m.Side)}")) + ".";
+    public static string PlaceName(Side s) => s switch { Side.Left => "ở bên trái", Side.Right => "ở bên phải", Side.Top => "ở phía trên", _ => "ở phía dưới" };
+    public void Place(bool second, Side side) => Settings.Update(s => s.Placed(second, side));
 
     protected override bool SharesOwnInput => S.InputEnabled && ((Connected && _session.LaptopAllowsControl) || (SecondConnected && _second.LaptopAllowsControl));
 }

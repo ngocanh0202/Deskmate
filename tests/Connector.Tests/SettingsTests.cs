@@ -100,6 +100,53 @@ public class LivenessTimerTests
 
 }
 
+public class PlaceTests
+{
+    static readonly PairedMachine A = new("A", "AA", null), B = new("B", "BB", null);
+    static readonly AppSettings Both = new() { Peer = A, Peer2 = B, LaptopSide = Side.Left };
+
+    [Fact] public void Settings_from_before_there_was_a_choice_keep_the_second_machine_opposite() => Assert.Equal(Side.Right, Both.SecondSide);
+    [Fact] public void Two_machines_are_never_on_one_side() => Assert.Equal(Side.Bottom, (Both with { LaptopSide = Side.Top, SecondPlace = Side.Top }).SecondSide);
+
+    [Fact]
+    public void Moving_one_machine_leaves_the_other_where_it_is()
+    {
+        var s = Both.Placed(second: false, Side.Top);
+        Assert.Equal((Side.Top, Side.Right), (s.LaptopSide, s.SecondSide));
+        s = s.Placed(second: true, Side.Bottom);
+        Assert.Equal((Side.Top, Side.Bottom), (s.LaptopSide, s.SecondSide));
+    }
+
+    [Theory, InlineData(false, Side.Right), InlineData(true, Side.Left)]
+    public void Moving_onto_the_other_machine_swaps_them(bool second, Side to)
+    {
+        var s = Both.Placed(second, to);
+        Assert.Equal((Side.Right, Side.Left), (s.LaptopSide, s.SecondSide));
+    }
+
+    [Fact]
+    public void Each_machine_keeps_its_place_when_one_is_forgotten_or_they_change_roles()
+    {
+        var s = Both.Placed(false, Side.Top).Placed(true, Side.Left);
+        Assert.Equal((Side.Left, Side.Top), (s.Swapped().LaptopSide, s.Swapped().SecondSide));
+        Assert.Equal(Side.Left, s.Without(second: false).LaptopSide);
+        Assert.Equal(Side.Top, s.Without(second: true).LaptopSide);
+    }
+
+    [Fact]
+    public void A_place_is_kept_in_the_file()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            new SettingsStore(dir).Save(Both.Placed(false, Side.Top).Placed(true, Side.Left));
+            var s = new SettingsStore(dir).Load();
+            Assert.Equal((Side.Top, Side.Left), (s.LaptopSide, s.SecondSide));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
+
 public class ForgettingTests
 {
     static readonly PairedMachine A = new("A", "AA", null), B = new("B", "BB", null);

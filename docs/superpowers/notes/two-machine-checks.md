@@ -57,6 +57,10 @@ Cài cùng một bản trên cả hai máy. Ghi kết quả vào cột cuối.
 | 60 | Tắt Wi-Fi laptop khi đang dán | Windows báo lỗi, sau khi bấm hủy không còn file dở; bật lại Wi-Fi rồi dán lại được | |
 | 61 | Dán khi đã có file trùng tên, để hộp thoại đó vài phút rồi chọn thay thế | Dán đúng | |
 | 62 | Bật "Chạy với quyền admin" trên cả hai máy rồi chép và dán file | Vẫn dán được vào File Explorer | |
+| 63 | Kéo ô laptop lên trên trong sơ đồ, đẩy giữ chuột vào mép trên của PC, rồi đẩy xuống ở laptop để về | Sang và về đúng chỗ theo chiều ngang | |
+| 64 | Tiếp theo, hất nhanh chuột lên trên để bấm tab và nút đóng, rê dọc theo mép trên, vài chục lần | Không lần nào sang laptop | |
+| 65 | Đặt laptop ở dưới rồi dùng thanh tác vụ của PC như thường | Không sang nhầm; đẩy giữ thì sang | |
+| 66 | Đặt laptop ở trên rồi chọn "Màn hình thứ hai" | Màn hình thêm nằm phía trên màn hình PC | |
 
 Cần ba máy:
 
@@ -70,4 +74,5 @@ Cần ba máy:
 | 54 | Đang nghe cả ba máy thì tắt tai nghe rồi bật lại | Tiếng chuyển sang loa máy chính rồi về lại tai nghe, không phải bấm gì | |
 | 55 | Trên laptop, đặt âm lượng micro là 28 rồi bật chia sẻ micro, sau đó tắt | Âm lượng lên 80 khi chia sẻ, về lại 28 khi tắt | |
 | 56 | Trên laptop, đặt một micro ảo hỏng làm mặc định cho liên lạc rồi bật chia sẻ micro | Micro thật được gửi, thẻ Micro ghi tên nó | |
+| 67 | Đặt một máy phụ ở trên, một máy ở bên trái, rồi kéo máy này vào chỗ máy kia | Hai máy đổi chỗ, chuột sang đúng máy theo sơ đồ | |
 | 24 | Quên máy phụ thứ nhất | Máy còn lại vẫn ở đúng bên cũ và tự kết nối lại | |
