@@ -116,6 +116,16 @@ public sealed class FileLinkTests : SessionTestBase
     }
 
     [Fact]
+    public async Task A_connection_that_was_being_made_while_the_machine_was_forgotten_is_closed()
+    {
+        await Connect();
+        FileLink? theirs = null; _laptop.FilesRequested += (id, l) => theirs = l;
+        _laptopSettings.Update(s => s with { Peer = null }); // the listener has let it in already
+        using var link = await _pc.OpenFilesAsync(1, Ct);
+        await Until(() => theirs is { IsClosed: true });
+    }
+
+    [Fact]
     public async Task Reading_goes_on_while_the_machines_change_to_another_connection()
     {
         await Connect();

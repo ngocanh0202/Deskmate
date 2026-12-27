@@ -61,7 +61,7 @@ public sealed unsafe class FileDataObject : IDataObject, IDataObjectAsyncCapabil
     RemoteFiles Files(bool listing)
     {
         lock (_gate)
-            if (_files is { } f && (!listing || (_operations > 0 && _listedInOperation) || Environment.TickCount64 - f.LastUsed < Fresh.TotalMilliseconds)) return f;
+            if (_files is { } f && (!listing || (!f.IsLost && ((_operations > 0 && _listedInOperation) || Environment.TickCount64 - f.LastUsed < Fresh.TotalMilliseconds)))) return f;
         RemoteFiles made;
         try { made = Elsewhere(_open); }
         catch (Exception e)

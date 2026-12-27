@@ -23,6 +23,8 @@ public sealed class RemoteFiles : IDisposable
     }
 
     public IReadOnlyList<FileEntry> Files { get; }
+    /// <summary>The connection is gone, so nothing more can be read.</summary>
+    public bool IsLost => _link.IsClosed;
     /// <summary>When something was last read, in terms of <see cref="Environment.TickCount64"/>.</summary>
     public long LastUsed => Interlocked.Read(ref _lastUsed);
 

@@ -93,7 +93,8 @@ public abstract class Session : IAsyncDisposable
         lock (_files) _files.Add(link);
         link.Closed += () => { lock (_files) _files.Remove(link); };
         if (link.IsClosed) lock (_files) _files.Remove(link); // before it could be heard
-        if (Stop.IsCancellationRequested) link.Dispose();
+        // The machine may have been forgotten while this was being opened, after the others were closed.
+        if (Stop.IsCancellationRequested || Peer?.CertSha256Hex != link.PeerCertSha256Hex) link.Dispose();
         return link;
     }
     protected void CloseFiles()

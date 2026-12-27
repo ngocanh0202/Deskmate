@@ -133,6 +133,18 @@ public sealed class FileDataObjectTests : SessionTestBase
     }
 
     [Fact]
+    public void After_a_lost_connection_the_next_paste_works_at_once()
+    {
+        var o = New(); o.StartOperation(0); // of a paste whose error is still on the screen
+        nint s = Contents(o, 3); Assert.Equal((0, 10), Read(s, new byte[10]));
+        lock (_served) foreach (var l in _served) l.Dispose();
+        Assert.NotEqual(0, Read(s, new byte[500_000]).Result);
+        o.StartOperation(0); Bytes(o, "FileGroupDescriptorW");
+        Assert.Equal(2, _lists);
+        Assert.Equal((0, 600_000), Read(Contents(o, 3), new byte[600_000]));
+    }
+
+    [Fact]
     public async Task When_something_else_is_copied_the_connection_goes_once_nobody_uses_it()
     {
         var o = New(); Bytes(o, "FileGroupDescriptorW");

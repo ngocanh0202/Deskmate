@@ -24,6 +24,7 @@ public sealed class FileLink : IDisposable
 
     internal TimeSpan ListLimit { get; set; } = TimeSpan.FromSeconds(60);
     internal TimeSpan BlockLimit { get; set; } = TimeSpan.FromSeconds(15);
+    internal string PeerCertSha256Hex => _link.PeerCertSha256Hex;
     internal bool IsClosed => Volatile.Read(ref _closed) != 0;
     /// <summary>Raised once.</summary>
     internal event Action? Closed;
