@@ -94,7 +94,11 @@ internal static unsafe partial class Native
     public static partial bool CreateProcessWithTokenW(SafeAccessTokenHandle token, uint logon, char* application, char* commandLine, uint flags, nint environment, char* directory, in STARTUPINFO startup, out PROCESS_INFORMATION process);
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseHandle(nint handle);
 
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindowVisible(nint window);
     // ---- Clipboard ----
+    [LibraryImport("ole32.dll")] public static partial int OleInitialize(nint reserved);
+    [LibraryImport("ole32.dll")] public static partial void OleUninitialize();
+    [LibraryImport("shell32.dll", EntryPoint = "DragQueryFileW")] public static partial uint DragQueryFile(nint drop, uint index, char* name, uint length);
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial nint CreateWindowEx(uint exStyle, string className, string? name, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DestroyWindow(nint window);
