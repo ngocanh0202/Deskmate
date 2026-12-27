@@ -59,4 +59,7 @@ Cần ba máy:
 | 21 | Bấm "Thêm máy phụ", ghép đôi, rồi rê chuột qua cả hai mép màn hình | Mỗi mép sang đúng một máy, phím gõ vào đúng máy đang có chuột | |
 | 22 | Đang dùng một máy phụ thì tắt máy phụ kia | Không ảnh hưởng gì | |
 | 23 | Chọn máy phát giùm lần lượt là từng máy phụ | Tiếng chuyển theo, mỗi lúc chỉ một máy phát | |
+| 52 | Nối tai nghe Bluetooth với máy chính, chọn "Máy kia" trên cả hai máy phụ, mở nhạc ở cả ba máy | Tai nghe phát tiếng cả ba máy, loa máy phụ im | |
+| 53 | Tiếp theo, chọn "Máy này" trên một máy phụ | Máy kia vẫn nghe được, không ngắt | |
+| 54 | Đang nghe cả ba máy thì tắt tai nghe rồi bật lại | Tiếng chuyển sang loa máy chính rồi về lại tai nghe, không phải bấm gì | |
 | 24 | Quên máy phụ thứ nhất | Máy còn lại vẫn ở đúng bên cũ và tự kết nối lại | |

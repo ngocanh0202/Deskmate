@@ -83,7 +83,7 @@ public sealed class SpeakerService : Service
         Session.LinkUp += () => Session.Send(new ControlAllowed(false)); // there is nothing here to control
         Session.Message += Decline;
         Session.PairingStarted += OnPairing;
-        Player = new(Session, (_, _) => true, (port, key, from) => _speaker = new PhoneSpeaker(this, _focus, port, key, from));
+        Player = new(Session, _ => true, (port, key, from) => _speaker = new PhoneSpeaker(this, _focus, port, key, from));
         Session.Changed += Refresh;
         Player.Changed += Refresh;
         Settings.Changed += Refresh;

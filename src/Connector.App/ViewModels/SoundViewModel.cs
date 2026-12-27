@@ -68,7 +68,7 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     public bool HasNote => Note.Length > 0;
 
     public bool IsReceiving => _player?.IsReceiving == true;
-    public string ReceivingText => _player?.LatencyMs is { } ms ? $"Đang phát giùm tiếng của máy kia, trễ khoảng {ms:F0} ms." : "";
+    public string ReceivingText => _player?.LatencyMs is { } ms ? $"Đang phát giùm tiếng của {(_player.Receiving > 1 ? "cả hai máy phụ" : "máy kia")}, trễ khoảng {ms:F0} ms." : "";
 
     public bool ShowVirtual => Virtual.Installed || NeedsVirtual || Virtual.HasMessage;
     public string VirtualText => Virtual.Installed ? "Máy này có loa ảo VB-CABLE của VB-Audio." : "Loa ảo là VB-CABLE của VB-Audio, miễn phí cho cá nhân.";

@@ -81,7 +81,7 @@ public abstract class SessionTestBase : IAsyncLifetime
         var cert = MachineCertificate.LoadOrCreate(Path.Combine(_dir, "third"));
         var pc = MachineCertificate.LoadOrCreate(Path.Combine(_dir, "pc"));
         _third = new(_thirdSettings, cert, "Third", _thirdDevices, new FakeLayout(LaptopScreen), _ports2 with { Audio = FreeUdp() });
-        _pc2 = new(_pcSettings, pc, "PC", new FakeDevices("Loa PC"), _ports2) { Second = true };
+        _pc2 = new(_pcSettings, pc, "PC", new FakeDevices("Loa PC"), _ports2 with { Audio = _ports.Audio }) { Second = true };
         if (!pair) return;
         _pcSettings.Update(s => s with { Peer2 = new("Third", MachineCertificate.Sha256Hex(cert), "127.0.0.1") });
         _thirdSettings.Update(s => s with { Peer = new("PC", MachineCertificate.Sha256Hex(pc), null) });

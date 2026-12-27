@@ -22,7 +22,7 @@
       <x:String>Ưu tiên ít trễ</x:String>
     </RadioButtons>
     <TextBlock Text="Chọn ít trễ khi xem phim, chơi game. Nếu nghe bị rè thì chọn lại mượt." Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
-    <TextBlock Text="Mỗi lúc chỉ một máy gửi tiếng. Máy nào chọn sau thì máy đó gửi." Style="{StaticResource Hint}"/>
+    <TextBlock Text="Máy chính và máy phụ không gửi tiếng cho nhau cùng lúc: máy nào chọn sau thì máy đó gửi. Hai máy phụ thì cùng gửi về máy chính được." Style="{StaticResource Hint}"/>
     <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowVirtual, Mode=OneWay}">
       <TextBlock Text="{x:Bind Vm.VirtualText, Mode=OneWay}" Style="{StaticResource Hint}"/>
       <StackPanel Orientation="Horizontal" Spacing="8">

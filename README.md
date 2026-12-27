@@ -29,7 +29,16 @@ Mặc định là hai máy. Muốn dùng ba máy thì trên máy chính bấm **
 
 ## Nhờ máy kia phát tiếng
 
-Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Mỗi lúc chỉ một máy gửi tiếng.
+Hai máy như nhau: ở mục **Âm thanh** trên máy đang phát nhạc, chọn **Máy kia** hoặc **Cả hai**. Máy kia chỉ cần có loa. Khi chọn **Máy kia**, loa máy này im. Trên máy chính, phím âm lượng chỉnh luôn tiếng ở máy kia. Mất kết nối hoặc thoát Deskmate thì tiếng tự về lại máy này. Máy chính và máy phụ không gửi tiếng cho nhau cùng lúc: máy nào chọn sau thì máy đó gửi. Nếu có hai máy phụ thì cả hai cùng gửi về máy chính được.
+
+### Nghe mọi máy bằng một tai nghe
+
+1. Kết nối tai nghe (Bluetooth hay có dây) với máy chính, và chọn nó làm thiết bị phát trong Windows.
+2. Trên từng máy phụ, ở mục **Âm thanh**, chọn **Máy kia**. Deskmate nhớ lựa chọn này.
+
+Tai nghe phát tiếng của máy chính cùng tiếng các máy phụ, còn loa máy phụ im. Khi ngắt tai nghe, tiếng chuyển sang thiết bị phát tiếp theo mà Windows chọn trên máy chính. Tai nghe Bluetooth làm tiếng trễ hơn. Điện thoại Android chỉ làm loa, không gửi tiếng.
+
+### Bớt trễ
 
 Tiếng tới trễ một chút, nên nghe nhạc thì hợp hơn xem phim hay chơi game. Muốn bớt trễ:
 

@@ -74,26 +74,23 @@ public sealed class SoundSender : IDisposable
 
     /// <summary>The other machine wants to play its sound here. The later choice wins, so this machine stops sending its own.
     /// When both start at once, because both were set while apart, the PC goes on and the laptop stops.</summary>
-    /// <param name="playing">The machine whose sound is being played here now.</param>
     /// <returns>False when its sound must not be played.</returns>
-    public bool OtherStarts(Session from, Session? playing)
+    public bool OtherStarts(Session from)
     {
         bool together;
         lock (_linkUpAt) together = Environment.TickCount64 - _linkUpAt.GetValueOrDefault(from) < TogetherMs;
         var target = Target;
         bool sending = _settings.Current.SoundTarget != SoundTarget.Here;
-        bool mayGoOn = from is PcSession && (sending
-            ? target.PeerDevices is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null
-            : playing is not null && playing != from);
+        if (!sending) return true; // others may be playing here too
+        bool mayGoOn = from is PcSession && target.PeerDevices is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null;
         if (together && mayGoOn)
         {
-            if (!sending || from != target) Silence(from); // the target hears our own AudioStart
+            if (from != target) Silence(from); // the target hears our own AudioStart
             return false;
         }
         // Our own sound waits for a machine that is not here yet. Until then this one may play; its start must not undo the user's choice.
-        if (together && sending && from != target && target.PeerDevices is null) return true;
-        foreach (var s in _sessions) if (s != from) Silence(s);
-        if (sending) _settings.Update(s => s with { SoundTarget = SoundTarget.Here });
+        if (together && from != target && target.PeerDevices is null) return true;
+        _settings.Update(s => s with { SoundTarget = SoundTarget.Here });
         return true;
     }
 

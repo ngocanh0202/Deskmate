@@ -147,6 +147,57 @@ public sealed class AudioPipelineTests
     [Fact] public async Task Half_volume_is_quieter() => Assert.InRange(await Rms(Key, IPAddress.Loopback, volume: 50), 1650, 1900);
     [Fact] public async Task Muted_is_silent() => Assert.Equal(0, await Rms(Key, IPAddress.Loopback, muted: true));
     [Fact] public async Task Wrong_key_is_ignored() => Assert.Equal(0, await Rms(new byte[32], IPAddress.Loopback));
+    static double Heard(SoundReceiver r)
+    {
+        var o = new short[48 * 2 * 40];
+        r.Buffer.Read(o);
+        return Math.Sqrt(o.Skip(480).Average(s => (double)s * s));
+    }
+
+    [Fact]
+    public async Task Two_machines_share_a_port_and_one_can_leave()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        int port = FreePort();
+        byte[] key2 = [.. Key.Reverse()];
+        using (var a = new SoundReceiver(port, Key, IPAddress.Loopback))
+        {
+            using var b = new SoundReceiver(port, key2, IPAddress.Loopback);
+            using var toA = new AudioFrameSender(new(IPAddress.Loopback, port), Key);
+            using var toB = new AudioFrameSender(new(IPAddress.Loopback, port), key2) { VolumePercent = 50 };
+            toA.Feed(Sine(100, 10000)); toB.Feed(Sine(100, 10000));
+            await Task.Delay(200, ct);
+            Assert.InRange(Heard(a), 6900, 7250);
+            Assert.InRange(Heard(b), 1650, 1900);
+            b.Dispose(); b.Dispose(); // the second time changes nothing
+            a.Buffer.Read(new short[48 * 2 * 200]); // play the rest
+            toA.Feed(Sine(100, 10000));
+            await Task.Delay(200, ct);
+            Assert.True(Heard(a) > 1000);
+        }
+        using var free = new UdpClient(port);
+        Assert.Throws<SocketException>(() => new SoundReceiver(port, Key, IPAddress.Loopback)); // now another program has it
+    }
+
+    [Fact]
+    public async Task Sound_may_end_while_packets_still_arrive()
+    {
+        int port = FreePort();
+        using var stop = new CancellationTokenSource();
+        var sending = Task.Run(() =>
+        {
+            using var s = new AudioFrameSender(new(IPAddress.Loopback, port), Key);
+            while (!stop.IsCancellationRequested) s.Feed(Sine(5, 10000));
+        }, TestContext.Current.CancellationToken);
+        for (int i = 0; i < 2000; i++) // an error on the receiving thread would end the whole process
+        {
+            using var r = new SoundReceiver(port, Key, IPAddress.Loopback);
+            Thread.SpinWait(i * 10);
+        }
+        stop.Cancel();
+        await sending;
+    }
+
     [Fact] public async Task Another_address_is_ignored() => Assert.Equal(0, await Rms(Key, IPAddress.Parse("192.0.2.1")));
 }
 
@@ -169,7 +220,7 @@ public sealed class SharedAudioTests : SessionTestBase
     public async Task Follows_the_setting_and_gives_sound_back_when_the_laptop_goes()
     {
         PairDirectly();
-        using var laptop = new SoundPlayer(_laptop, (_, _) => true, (p, k, a) => new(p, k, a));
+        using var laptop = new SoundPlayer(_laptop, _ => true, (p, k, a) => new(p, k, a));
         using var pc = new SoundSender(_pc, _mute, _capture);
         _laptop.Start(); _pc.Start();
         await Until(() => BothConnected && _pc.PeerDevices is not null);
@@ -318,19 +369,39 @@ public sealed class SharedAudioTests : SessionTestBase
     });
 
     [Fact]
-    public Task Only_one_of_three_machines_sends_and_the_later_choice_wins() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    public Task Both_side_machines_can_send_until_the_pc_does() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
     {
         await Task.Delay(3100, Ct);
         _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
-        await Until(() => aOut.IsSending && pcIn.IsReceiving);
+        await Until(() => aOut.IsSending && pcIn.Receiving == 1);
         _thirdSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
-        await Until(() => bOut.IsSending && !aOut.IsSending && pcIn.IsReceiving);
+        await Until(() => bOut.IsSending && pcIn.Receiving == 2);
         await Task.Delay(700, Ct);
-        Assert.True(bOut.IsSending && pcIn.IsReceiving && !aOut.IsSending && !aIn.IsReceiving);
+        Assert.True(aOut.IsSending && bOut.IsSending && pcIn.Receiving == 2 && !aIn.IsReceiving && !bIn.IsReceiving);
+        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other }); // to the laptop, while both send
+        await Until(() => pcOut.IsSending && aIn.IsReceiving && !aOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving);
         Assert.Equal(SoundTarget.Here, _laptopSettings.Current.SoundTarget);
-        _pcSettings.Update(s => s with { SoundTarget = SoundTarget.Other }); // to the laptop, while the third one sends
-        await Until(() => pcOut.IsSending && aIn.IsReceiving && !bOut.IsSending && !pcIn.IsReceiving);
         Assert.Equal(SoundTarget.Here, _thirdSettings.Current.SoundTarget);
+        _thirdSettings.Update(s => s with { SoundTarget = SoundTarget.Other }); // not the one the PC sends to
+        await Until(() => bOut.IsSending && pcIn.Receiving == 1 && !pcOut.IsSending && !aIn.IsReceiving);
+        Assert.Equal(SoundTarget.Here, _pcSettings.Current.SoundTarget);
+    });
+
+    [Fact]
+    public Task One_side_machine_stops_or_starts_again_and_the_other_goes_on() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    {
+        foreach (var s in new[] { _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other });
+        await Until(() => pcIn.Receiving == 2);
+        _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Here });
+        await Until(() => pcIn.Receiving == 1 && !aOut.IsSending);
+        Assert.True(bOut.IsSending);
+        _laptopSettings.Update(s => s with { SoundTarget = SoundTarget.Other });
+        await Until(() => pcIn.Receiving == 2 && aOut.IsSending);
+        await _laptop.DisposeAsync(); // it drops off the network
+        await Until(() => pcIn.Receiving == 1);
+        await Task.Delay(700, Ct);
+        Assert.True(bOut.IsSending && pcIn.Receiving == 1);
+        Assert.Equal(SoundTarget.Other, _thirdSettings.Current.SoundTarget);
     });
 
     [Fact]
@@ -342,11 +413,11 @@ public sealed class SharedAudioTests : SessionTestBase
     }, () => { foreach (var s in new[] { _pcSettings, _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
 
     [Fact]
-    public Task When_both_side_machines_were_set_to_send_one_of_them_does() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
+    public Task When_both_side_machines_were_set_to_send_both_do() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
     {
-        await Until(() => pcIn.IsReceiving && aOut.IsSending != bOut.IsSending);
+        await Until(() => pcIn.Receiving == 2 && aOut.IsSending && bOut.IsSending);
         await Task.Delay(1000, Ct);
-        Assert.True(pcIn.IsReceiving && aOut.IsSending != bOut.IsSending);
+        Assert.True(pcIn.Receiving == 2 && aOut.IsSending && bOut.IsSending);
     }, () => { foreach (var s in new[] { _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
 
     [Fact]

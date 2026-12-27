@@ -4,22 +4,19 @@ using Connector.Platform.Sessions;
 
 namespace Connector.Platform.Audio;
 
-/// <summary>Plays another machine's sound when it asks for that.</summary>
+/// <summary>Plays the sound of other machines when they ask for that, of several at once if need be. Each has a player of its own, which the system mixes.</summary>
 public sealed class SoundPlayer : IDisposable
 {
     readonly SettingsService _settings;
     readonly List<Action> _unsubscribe = [];
-    readonly Func<Session, Session?, bool> _otherStarts;
+    readonly Func<Session, bool> _otherStarts;
     readonly Func<int, byte[], System.Net.IPAddress, SoundReceiver> _receive;
-    /// <summary>Two machines may ask at the same moment, on two threads. One must be playing before the other is judged.</summary>
-    readonly Lock _deciding = new();
     readonly Lock _gate = new();
-    SoundReceiver? _receiver;
-    Session? _from;
+    readonly Dictionary<Session, SoundReceiver> _receivers = [];
 
-    /// <param name="otherStarts">Whether the first machine's sound may be played here now, while the second's, if any, is.</param>
+    /// <param name="otherStarts">Whether this machine's sound may be played here now.</param>
     /// <param name="receive">Makes what plays it, from a port, a key and the sender's address.</param>
-    public SoundPlayer(Session session, Func<Session, Session?, bool> otherStarts, Func<int, byte[], System.Net.IPAddress, SoundReceiver> receive, Session? second = null)
+    public SoundPlayer(Session session, Func<Session, bool> otherStarts, Func<int, byte[], System.Net.IPAddress, SoundReceiver> receive, Session? second = null)
     {
         (_settings, _otherStarts, _receive) = (session.Settings, otherStarts, receive);
         foreach (var s in second is null ? (Session[])[session] : [session, second])
@@ -34,43 +31,44 @@ public sealed class SoundPlayer : IDisposable
 
     /// <summary>Started or stopped. Raised on any thread.</summary>
     public event Action? Changed;
-    public bool IsReceiving { get { lock (_gate) return _receiver is not null; } }
-    /// <summary>Null when no sound is coming in.</summary>
-    public double? LatencyMs { get { lock (_gate) return _receiver?.LatencyMs; } }
+    /// <summary>How many machines are being played.</summary>
+    public int Receiving { get { lock (_gate) return _receivers.Count; } }
+    public bool IsReceiving => Receiving > 0;
+    /// <summary>The longest one. Null when no sound is coming in.</summary>
+    public double? LatencyMs { get { lock (_gate) return _receivers.Count == 0 ? null : _receivers.Values.Max(r => r.LatencyMs); } }
 
     void OnMessage(Session session, ControlMessage m)
     {
         if (m is AudioStop) Stop(session);
         if (m is not AudioStart start || session.PeerAddress is not { } from) return;
-        lock (_deciding) if (!Begin(session, start, from)) return;
+        if (!_otherStarts(session)) return;
+        Begin(session, start, from);
         Changed?.Invoke();
     }
 
-    bool Begin(Session session, AudioStart start, System.Net.IPAddress from)
+    void Begin(Session session, AudioStart start, System.Net.IPAddress from)
     {
-        Session? playing;
-        lock (_gate) playing = _from;
-        if (!_otherStarts(session, playing)) return false;
         lock (_gate)
         {
-            _receiver?.Dispose();
-            (_receiver, _from) = (null, null);
-            try { _receiver = _receive(session.Ports.Audio, start.Key, from); _receiver.LowDelay = _settings.Current.LowDelay; _from = session; }
+            if (_receivers.Remove(session, out var old)) old.Dispose();
+            try
+            {
+                var r = _receive(session.Ports.Audio, start.Key, from);
+                r.LowDelay = _settings.Current.LowDelay;
+                _receivers[session] = r;
+            }
             catch (SocketException) { } // another program has the port
         }
-        return true;
     }
 
-    void OnSettings() { lock (_gate) if (_receiver is not null) _receiver.LowDelay = _settings.Current.LowDelay; }
+    void OnSettings() { lock (_gate) foreach (var r in _receivers.Values) r.LowDelay = _settings.Current.LowDelay; }
 
-    /// <param name="from">Only if this one is being played. Null for any.</param>
-    void Stop(Session? from)
+    void Stop(Session from)
     {
         lock (_gate)
         {
-            if (_receiver is null || (from is not null && from != _from)) return;
-            _receiver.Dispose();
-            (_receiver, _from) = (null, null);
+            if (!_receivers.Remove(from, out var r)) return;
+            r.Dispose();
         }
         Changed?.Invoke();
     }
@@ -79,6 +77,8 @@ public sealed class SoundPlayer : IDisposable
     {
         foreach (var u in _unsubscribe) u();
         _settings.Changed -= OnSettings;
-        Stop(null);
+        Session[] playing;
+        lock (_gate) playing = [.. _receivers.Keys];
+        foreach (var s in playing) Stop(s);
     }
 }

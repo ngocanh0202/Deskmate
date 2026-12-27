@@ -5,17 +5,22 @@ using Connector.Core.Audio;
 
 namespace Connector.Platform.Audio;
 
-/// <summary>Receives another machine's sound into <see cref="Buffer"/>. Playing it is up to each system's own kind.</summary>
+/// <summary>Receives another machine's sound into <see cref="Buffer"/>. Playing it is up to each system's own kind.
+/// Several can listen on one port, each to its own machine.</summary>
 public class SoundReceiver : IDisposable
 {
-    readonly UdpClient _udp;
+    readonly IPAddress _from;
+    readonly AudioPacketCodec _codec;
+    readonly byte[] _pcm = new byte[AudioPacketCodec.FrameBytes];
+    readonly SoundPort _port;
 
-    /// <exception cref="SocketException">The port is in use.</exception>
+    /// <exception cref="SocketException">The port is in use by another program.</exception>
     public SoundReceiver(int port, byte[] key, IPAddress from)
     {
-        _udp = new(new IPEndPoint(IPAddress.Any, port));
-        _udp.Client.ReceiveBufferSize = 1 << 20;
-        new Thread(() => Receive(key, from)) { IsBackground = true, Name = "Audio receive", Priority = ThreadPriority.AboveNormal }.Start();
+        _from = from;
+        _codec = new(key);
+        try { _port = SoundPort.Join(port, this); }
+        catch { _codec.Dispose(); throw; }
     }
 
     protected CancellationTokenSource Stop { get; } = new();
@@ -28,32 +33,22 @@ public class SoundReceiver : IDisposable
     /// <summary>About how long sound takes from leaving the other machine to being heard, without the network itself.</summary>
     public double LatencyMs => Buffer.BufferedMs + PlayerMs;
 
-    void Receive(byte[] key, IPAddress from)
+    /// <summary>Only from the port's thread.</summary>
+    /// <returns>False when the packet is not from this one's machine.</returns>
+    internal bool Take(IPAddress from, ReadOnlySpan<byte> packet)
     {
-        using var codec = new AudioPacketCodec(key);
-        var packet = new byte[2048];
-        var pcm = new byte[AudioPacketCodec.FrameBytes];
-        EndPoint sender = new IPEndPoint(IPAddress.Any, 0);
-        while (!Stop.IsCancellationRequested)
-        {
-            try
-            {
-                int n = _udp.Client.ReceiveFrom(packet, ref sender);
-                if (((IPEndPoint)sender).Address.Equals(from) && codec.TryOpen(packet.AsSpan(0, n), pcm, out uint seq))
-                {
-                    Buffer.Push(seq, MemoryMarshal.Cast<byte, short>(pcm.AsSpan()));
-                    Level.Feed(MemoryMarshal.Cast<byte, short>(pcm.AsSpan()));
-                }
-            }
-            catch (SocketException) { } // too large, or closing
-            catch (ObjectDisposedException) { return; }
-        }
+        if (!from.Equals(_from) || !_codec.TryOpen(packet, _pcm, out uint seq)) return false;
+        var pcm = MemoryMarshal.Cast<byte, short>(_pcm.AsSpan());
+        Buffer.Push(seq, pcm);
+        Level.Feed(pcm);
+        return true;
     }
 
     public virtual void Dispose()
     {
         Stop.Cancel();
-        _udp.Dispose();
+        _port.Leave(this);
+        _codec.Dispose();
         GC.SuppressFinalize(this);
     }
 }
