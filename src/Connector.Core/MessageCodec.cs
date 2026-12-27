@@ -6,7 +6,7 @@ namespace Connector.Core;
 /// <summary>Frame: u16 LE body length, u8 type, body. The type byte is not counted in the length.</summary>
 public static class MessageCodec
 {
-    public const int ProtocolVersion = 5;
+    public const int ProtocolVersion = 6;
     public const int MaxFrame = 16 * 1024;
     const int MaxMonitors = 64, MaxCoordinate = 1_000_000;
 
@@ -20,6 +20,7 @@ public static class MessageCodec
         MicrophoneStart, MicrophoneStop, MicrophoneReady,
         ScreenStart, ScreenReady, ScreenStop,
         RemoteInfo, RemoteScreen,
+        FilesOffer, FilesWanted, FilesHello,
     }
 
     public static byte[] Encode(ControlMessage m)
@@ -73,6 +74,9 @@ public static class MessageCodec
             case ScreenStop: return T.ScreenStop;
             case RemoteInfo a: w.Write(a.Allowed); Str(w, a.Link); return T.RemoteInfo;
             case RemoteScreen a: w.Write(a.Width); w.Write(a.Height); return T.RemoteScreen;
+            case FilesOffer a: w.Write(a.Id); return T.FilesOffer;
+            case FilesWanted a: w.Write(a.Offer); w.Write(a.Token); return T.FilesWanted;
+            case FilesHello a: w.Write(a.Offer); w.Write(a.Token); return T.FilesHello;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
     }
@@ -121,6 +125,9 @@ public static class MessageCodec
             T.ScreenStop => new ScreenStop(),
             T.RemoteInfo => new RemoteInfo(r.Bool(), r.Str()),
             T.RemoteScreen => new RemoteScreen(r.I32(), r.I32()) is var s && IsScreen(s.Width, s.Height) ? s : throw new InvalidDataException("Bad screen size."),
+            T.FilesOffer => new FilesOffer(r.I64()),
+            T.FilesWanted => new FilesWanted(r.I64(), r.I64()),
+            T.FilesHello => new FilesHello(r.I64(), r.I64()),
             _ => throw new InvalidDataException("Unknown message type."),
         };
         r.End();
@@ -191,6 +198,7 @@ public static class MessageCodec
         public byte U8() => Bytes(1)[0];
         public ushort U16() => BinaryPrimitives.ReadUInt16LittleEndian(Bytes(2));
         public int I32() => BinaryPrimitives.ReadInt32LittleEndian(Bytes(4));
+        public long I64() => BinaryPrimitives.ReadInt64LittleEndian(Bytes(8));
         public bool Bool() => U8() switch { 0 => false, 1 => true, _ => throw new InvalidDataException("Bad boolean.") };
         public string Str()
         {

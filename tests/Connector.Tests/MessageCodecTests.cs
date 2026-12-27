@@ -14,6 +14,7 @@ public class MessageCodecTests
         new MouseMoveTo(-5, 70000), new MouseButtonMsg(MouseButton.X2, true), new MouseWheel(-120, true),
         new KeyMsg(0x1D, true, false), new ReleaseAll(),
         new ClipboardStart(ClipboardKind.Image, 123456), new ClipboardPart([1, 2, 3]),
+        new FilesOffer(long.MinValue + 5), new FilesWanted(7, -8), new FilesHello(9, 0),
         new MicrophoneStart(B32), new MicrophoneStop(), new MicrophoneReady(true),
         new ScreenStart(B32, 1920, 1200), new ScreenReady(false), new ScreenStop(),
         new TabGrabbed(), new TabCarry(), new TabOpen("msedge", "https://example.com/tìm?a=1"), new TabOpened(true),

@@ -22,6 +22,14 @@ public sealed record Ping : ControlMessage;
 /// <summary>Something was copied: this many packed bytes follow in <see cref="ClipboardPart"/>s. It replaces one that is not complete yet.</summary>
 public sealed record ClipboardStart(ClipboardKind Kind, int Length) : ControlMessage;
 public sealed record ClipboardPart(byte[] Data) : ControlMessage;
+/// <summary>Files were copied here. The other machine can ask for them by this number, over a connection of its own.</summary>
+public sealed record FilesOffer(long Id) : ControlMessage;
+/// <summary>Laptop to PC: open a connection for files, so that I can read what you offered.</summary>
+/// <param name="Token">Comes back in <see cref="FilesHello"/>.</param>
+public sealed record FilesWanted(long Offer, long Token) : ControlMessage;
+/// <summary>From the PC, first on a connection for files.</summary>
+/// <param name="Token">Zero when the PC wants to read, otherwise from the <see cref="FilesWanted"/> it answers.</param>
+public sealed record FilesHello(long Offer, long Token) : ControlMessage;
 /// <summary>The sender's microphone is on offer. The answer is <see cref="MicrophoneReady"/>.</summary>
 public sealed record MicrophoneStart(byte[] Key) : ControlMessage;
 public sealed record MicrophoneStop : ControlMessage;
