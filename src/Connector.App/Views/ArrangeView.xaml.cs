@@ -59,7 +59,8 @@ public sealed partial class ArrangeView : UserControl
         if (_vm is null || Area.ActualWidth < 100) return;
         _machines = _vm.PlacedMachines;
         Places.Text = _vm.PlacesText;
-        First.Visibility = Second.Visibility = Visibility.Collapsed;
+        // Never hidden for a moment: a hidden box loses the keyboard focus.
+        foreach (var box in new[] { First, Second }) box.Visibility = _machines.Any(m => BoxOf(m) == box) ? Visibility.Visible : Visibility.Collapsed;
         if (_machines.Length == 0) return;
         _map = new(Area.ActualWidth, Area.ActualHeight, _vm.OwnLayout, _machines.Select(m => m.Layout).ToArray());
         Put(Here, _map.Center);
@@ -67,7 +68,6 @@ public sealed partial class ArrangeView : UserControl
         for (int i = 0; i < _machines.Length; i++)
         {
             var (m, box) = (_machines[i], BoxOf(_machines[i]));
-            box.Visibility = Visibility.Visible;
             box.Show(m.Name, $"{m.Name} {PcViewModel.PlaceName(m.Side)}. Bấm phím mũi tên để dời.", m.Connected, m.HasMouse);
             if (box != _dragged) Put(box, _map.Place(i, m.Side));
         }
