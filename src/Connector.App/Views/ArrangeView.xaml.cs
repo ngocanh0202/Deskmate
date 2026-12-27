@@ -61,7 +61,7 @@ public sealed partial class ArrangeView : UserControl
         Places.Text = _vm.PlacesText;
         First.Visibility = Second.Visibility = Visibility.Collapsed;
         if (_machines.Length == 0) return;
-        _map = new(Area.ActualWidth, Area.ActualHeight, _vm.OwnLayout, [.. _machines.Select(m => m.Layout)]);
+        _map = new(Area.ActualWidth, Area.ActualHeight, _vm.OwnLayout, _machines.Select(m => m.Layout).ToArray());
         Put(Here, _map.Center);
         Here.Show("Máy này", "Máy này", connected: true, _vm.MouseIsHere);
         for (int i = 0; i < _machines.Length; i++)
