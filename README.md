@@ -76,7 +76,9 @@ Ví dụ: PC không có micro, bạn muốn nói vào laptop khi gọi Discord t
 2. Nếu PC cần cáp ảo thì Deskmate trên PC sẽ hỏi để cài. Chỉ phải cài một lần.
 3. Trong Discord trên PC, để thiết bị đầu vào là **Default**. Deskmate tự đặt micro của laptop làm micro mặc định của Windows, và trả lại như cũ khi bạn tắt hoặc mất kết nối.
 
-Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy. Nếu sau vài giây chưa nghe thấy tiếng nói nào, Deskmate báo **Chưa nghe thấy tiếng nói**: thường là micro của laptop đang bị tắt tiếng bằng phím trên bàn phím, hoặc Windows đang chọn nhầm micro.
+Khi nói vào laptop, vạch âm lượng ở mục **Micro** phải nhảy ở cả hai máy. Nếu có gì cần xử lý, góc trên của mục ghi **Cần xử lý**, kèm một nút mở đúng chỗ để sửa.
+
+Deskmate tự chọn micro: nó dùng micro bạn đã chọn trong Windows, bỏ qua micro ảo, và chuyển sang micro khác nếu micro đó không mở được. Muốn tự chọn thì mở **Nâng cao**. Micro để âm lượng dưới 50 được tăng lên 80 trong lúc chia sẻ, rồi trả lại như cũ khi tắt. Nếu bạn tự chỉnh âm lượng trong lúc đó, Deskmate giữ mức của bạn và không chỉnh micro đó nữa. Máy không có micro thì không bật chia sẻ được.
 
 Nút **Thử micro** thu 5 giây rồi phát lại, và cho biết tiếng bị kẹt ở đâu. Bấm ở PC thì thử cả đường đi từ laptop sang, đúng như Discord nhận được. Bấm ở laptop thì thử riêng micro của laptop.
 

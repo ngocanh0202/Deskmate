@@ -23,11 +23,11 @@ public class MicrophoneChoiceTests
 {
     static readonly (string, string)[] All = [("steam", "Microphone (Steam Streaming Microphone)"), ("cable", "CABLE Output (VB-Audio Virtual Cable)"), ("usb", "Microphone (USB)"), ("array", "Microphone Array (Realtek(R) Audio)")];
 
-    [Fact] public void The_one_for_calls_is_used() => Assert.Equal("array", WindowsMicrophone.Choose(All, ["array", "usb"]));
+    [Fact] public void The_one_for_calls_is_used() => Assert.Equal(["array", "usb"], WindowsMicrophone.Choose(All, ["array", "usb"]));
     /// <summary>The other machine's microphone is the default here meanwhile, so what was the default before counts.</summary>
-    [Fact] public void Behind_a_cable_it_is_the_one_from_before() => Assert.Equal("array", WindowsMicrophone.Choose(All, ["cable", "array", "cable"]));
-    [Fact] public void One_that_only_programs_speak_into_is_never_used() => Assert.Equal("usb", WindowsMicrophone.Choose(All, ["steam", null, "gone"]));
-    [Fact] public void Without_a_real_one_there_is_none() => Assert.Null(WindowsMicrophone.Choose(All[..2], ["steam", "cable"]));
+    [Fact] public void Behind_a_cable_it_is_the_one_from_before() => Assert.Equal(["array", "usb"], WindowsMicrophone.Choose(All, ["cable", "array", "cable", "array"]));
+    [Fact] public void One_that_only_programs_speak_into_is_never_used() => Assert.Equal(["usb", "array"], WindowsMicrophone.Choose(All, ["steam", null, "gone"]));
+    [Fact] public void Without_a_real_one_there_is_none() => Assert.Empty(WindowsMicrophone.Choose(All[..2], ["steam", "cable"]));
 }
 
 public sealed class VoiceWatchTests
@@ -62,9 +62,12 @@ public sealed class MicrophoneTests : SessionTestBase
         volatile AudioFrameSender? _to;
         public volatile string? Device = "mic";
         public int Starts;
-        public string? DefaultDevice() => Device;
+        /// <summary>Come before Device, but do not open.</summary>
+        public volatile string[] Broken = [];
+        public volatile string? Opened;
+        public string[] Devices() => [.. Broken, .. Device is { } d ? [d] : Array.Empty<string>()];
         public bool Running => _to is not null;
-        public void Start(string device, AudioFrameSender to) { _to = to; Interlocked.Increment(ref Starts); }
+        public void Start(string device, AudioFrameSender to) { Interlocked.Increment(ref Starts); if (Broken.Contains(device)) { _to = null; return; } (_to, Opened) = (to, device); }
         public void Stop() => _to = null;
         public void Speak() { var pcm = new byte[AudioFrame * 20]; for (int i = 0; i < pcm.Length; i += 2) pcm[i + 1] = 0x10; _to?.Feed(pcm); }
         const int AudioFrame = Core.Audio.AudioPacketCodec.FrameBytes;
@@ -175,6 +178,70 @@ public sealed class MicrophoneTests : SessionTestBase
         await Until(() => laptop.State == MicrophoneState.On && pc.IsDefault);
         _mic.Device = null; // and out
         await Until(() => laptop.State == MicrophoneState.NoMicrophone && pc.Microphone is null && _defaults.Microphones.All(m => m == "mic"));
+    }
+
+    /// <summary>Such as "Line 1", left behind by a removed virtual cable, while Windows still has it as the default for calls.</summary>
+    [Fact]
+    public async Task One_that_does_not_open_makes_way_for_the_next()
+    {
+        PairDirectly(); _mic.Broken = ["Line 1", "Line 2"];
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = Sender();
+        _laptop.Start(); _pc.Start();
+        await Until(() => laptop.State == MicrophoneState.On);
+        Assert.Equal("mic", _mic.Opened);
+        await Until(() => { _mic.Speak(); return Heard(pc); });
+        int starts = _mic.Starts;
+        await Task.Delay(1500, Ct);
+        Assert.Equal((starts, MicrophoneState.On), (_mic.Starts, laptop.State)); // the broken ones do not interrupt it again
+    }
+
+    [Fact]
+    public async Task When_none_opens_the_other_machine_keeps_its_own()
+    {
+        PairDirectly(); (_mic.Broken, _mic.Device) = (["Line 1"], null);
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = Sender();
+        int taking = 0; pc.Taking += () => Interlocked.Increment(ref taking);
+        _laptop.Start(); _pc.Start();
+        await Until(() => laptop.State == MicrophoneState.NoMicrophone && _mic.Starts > 0 && pc.Microphone is null && _defaults.Microphones.All(m => m == "mic"));
+        int before = taking;
+        await Task.Delay(1500, Ct);
+        Assert.Equal((before, null, MicrophoneState.NoMicrophone), (taking, pc.Microphone, laptop.State)); // no flicker
+        _mic.Device = "mic"; // plugged in
+        await Until(() => laptop.State == MicrophoneState.On && pc.IsDefault);
+    }
+
+    [Fact]
+    public async Task A_low_microphone_is_raised_only_while_it_is_sent()
+    {
+        PairDirectly();
+        var volumes = new FakeVolumes { ["mic"] = 0.28 };
+        using var pc = Receiver(); using var laptop = new MicrophoneSender(_laptop, _mic, volumes);
+        _laptop.Start(); _pc.Start(); await Until(() => BothConnected);
+        Assert.Equal(0.28, volumes["mic"]);
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        await Until(() => laptop.State == MicrophoneState.On);
+        Assert.Equal(0.8, volumes["mic"]);
+        _laptopSettings.Update(s => s with { ShareMicrophone = false });
+        await Until(() => laptop.State == MicrophoneState.Off);
+        Assert.Equal(0.28, volumes["mic"]);
+    }
+
+    [Fact]
+    public async Task What_did_not_open_is_tried_again_later_and_when_the_user_asks()
+    {
+        PairDirectly(); (_mic.Broken, _mic.Device) = (["mic"], null);
+        _laptopSettings.Update(s => s with { ShareMicrophone = true });
+        using var pc = Receiver(); using var laptop = new MicrophoneSender(_laptop, _mic) { AskAgain = TimeSpan.FromMilliseconds(300), OpenAgain = TimeSpan.FromSeconds(2) };
+        _laptop.Start(); _pc.Start();
+        await Until(() => laptop.State == MicrophoneState.NoMicrophone && _mic.Starts > 0);
+        int starts = _mic.Starts;
+        await Until(() => _mic.Starts > starts); // by itself
+        await Until(() => laptop.State == MicrophoneState.NoMicrophone);
+        starts = _mic.Starts;
+        _laptopSettings.Update(s => s with { ShareMicrophone = false }); await Until(() => laptop.State == MicrophoneState.Off);
+        _laptopSettings.Update(s => s with { ShareMicrophone = true }); await Until(() => _mic.Starts > starts);
     }
 
     [Fact]

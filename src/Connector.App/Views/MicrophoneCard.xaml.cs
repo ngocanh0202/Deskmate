@@ -30,6 +30,12 @@ public sealed partial class MicrophoneCard : UserControl
 
     async void OnTest(object s, RoutedEventArgs e) => await Vm.TestAsync();
 
+    async void OnFix(object s, RoutedEventArgs e)
+    {
+        if (Vm.FixPage is { } page) CardState.OpenSettings(page);
+        else await Ask();
+    }
+
     async void OnCable(object s, RoutedEventArgs e) => await Ask();
 
     async Task<bool> Ask()

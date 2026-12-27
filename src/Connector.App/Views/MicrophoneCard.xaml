@@ -1,31 +1,43 @@
 <UserControl x:Class="Connector.App.Views.MicrophoneCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Connector.App.Views">
   <StackPanel Style="{StaticResource Card}">
-    <TextBlock Text="Micro" Style="{StaticResource CardTitle}"/>
-    <TextBlock Text="{x:Bind Vm.InHeader, Mode=OneWay}" TextWrapping="Wrap"/>
-    <TextBlock Text="{x:Bind Vm.IdleText, Mode=OneWay}" Visibility="{x:Bind Vm.IsIdle, Mode=OneWay}" Style="{StaticResource Hint}"/>
-    <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-    <ProgressBar Value="{x:Bind Vm.ReceivingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của tiếng đang nhận"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.InQuiet, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="{x:Bind Vm.InQuietTitle, Mode=OneWay}" Message="{x:Bind Vm.InQuietText, Mode=OneWay}"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsCable, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Vm.NeedsText, Mode=OneWay}"/>
-    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-    <ToggleSwitch Header="{x:Bind Vm.OutHeader, Mode=OneWay}" OnContent="Bật" OffContent="Tắt" IsOn="{x:Bind Vm.Share, Mode=TwoWay}"/>
-    <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" TextWrapping="Wrap"/>
+    <views:CardState Title="Micro" State="{x:Bind Vm.StateText, Mode=OneWay}" IsRunning="{x:Bind Vm.IsRunning, Mode=OneWay}" IsTrouble="{x:Bind Vm.HasTrouble, Mode=OneWay}"/>
+    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasTrouble, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="{x:Bind Vm.TroubleTitle, Mode=OneWay}" Message="{x:Bind Vm.TroubleText, Mode=OneWay}">
+      <InfoBar.ActionButton>
+        <Button Content="{x:Bind Vm.FixText, Mode=OneWay}" Visibility="{x:Bind Vm.HasFix, Mode=OneWay}" IsEnabled="{x:Bind Vm.CanFix, Mode=OneWay}" Click="OnFix"/>
+      </InfoBar.ActionButton>
+    </InfoBar>
+    <TextBlock Text="{x:Bind Vm.Cable.Message, Mode=OneWay}" Visibility="{x:Bind Vm.Cable.HasMessage, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+
+    <ToggleSwitch Header="{x:Bind Vm.OutHeader, Mode=OneWay}" OnContent="Bật" OffContent="Tắt" IsEnabled="{x:Bind Vm.CanShare, Mode=OneWay}" IsOn="{x:Bind Vm.Share, Mode=TwoWay}"/>
+    <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" Style="{StaticResource Hint}"/>
     <ProgressBar Value="{x:Bind Vm.SendingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsSending, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của micro máy này"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.OutQuiet, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="Chưa nghe thấy bạn nói" Message="{x:Bind Vm.OutQuietText, Mode=OneWay}"/>
+
     <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-    <Button Content="Thử micro" IsEnabled="{x:Bind Vm.CanTest, Mode=OneWay}" Click="OnTest"/>
+    <TextBlock Text="{x:Bind Vm.InHeader, Mode=OneWay}" TextWrapping="Wrap"/>
+    <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Style="{StaticResource Hint}" IsTextSelectionEnabled="True"/>
+    <ProgressBar Value="{x:Bind Vm.ReceivingLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của tiếng đang nhận"/>
+
+    <Button Content="{x:Bind Vm.TestHeader, Mode=OneWay}" Visibility="{x:Bind Vm.ShowTest, Mode=OneWay}" IsEnabled="{x:Bind Vm.CanTest, Mode=OneWay}" Click="OnTest"/>
     <ProgressBar Value="{x:Bind Vm.TestLevel, Mode=OneWay}" Visibility="{x:Bind Vm.IsRecording, Mode=OneWay}" Maximum="100" AutomationProperties.Name="Độ lớn của tiếng đang thu"/>
     <TextBlock Text="{x:Bind Vm.TestText, Mode=OneWay}" Visibility="{x:Bind Vm.HasTestText, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    <TextBlock Text="Hãy bật công tắc ở máy có micro. Khi bạn nói, thanh âm lượng phải nhảy ở cả hai máy." Style="{StaticResource Hint}"/>
-    <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowCable, Mode=OneWay}">
-      <TextBlock Text="{x:Bind Vm.CableText, Mode=OneWay}" Style="{StaticResource Hint}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{x:Bind Vm.Cable.ButtonText, Mode=OneWay}" IsEnabled="{x:Bind Vm.Cable.CanStart, Mode=OneWay}" Click="OnCable"/>
-        <HyperlinkButton Content="Trang của hãng" NavigateUri="{x:Bind Vm.CableSite, Mode=OneWay}"/>
+
+    <Expander Header="Nâng cao" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Visibility="{x:Bind Vm.HasAdvanced, Mode=OneWay}">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="8" Visibility="{x:Bind Vm.HasMicrophone, Mode=OneWay}">
+          <ComboBox Header="Micro của máy này" HorizontalAlignment="Stretch" ItemsSource="{x:Bind Vm.Choices, Mode=OneWay}" SelectedIndex="{x:Bind Vm.ChoiceIndex, Mode=TwoWay}"/>
+          <TextBlock Text="Tự động dùng micro bạn đã chọn trong Windows, và chuyển sang micro khác nếu nó không mở được. Micro để quá nhỏ được tăng lên trong lúc chia sẻ, rồi trả lại như cũ." Style="{StaticResource Hint}"/>
+        </StackPanel>
+        <StackPanel Spacing="8" Visibility="{x:Bind Vm.HasSecondCable, Mode=OneWay}">
+          <TextBlock Text="Cáp ảo thứ hai là Virtual Audio Cable Lite của Eugene Muzychenko, miễn phí khi dùng ở nhà." Style="{StaticResource Hint}"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{x:Bind Vm.Cable.ButtonText, Mode=OneWay}" IsEnabled="{x:Bind Vm.Cable.CanStart, Mode=OneWay}" Click="OnCable"/>
+            <HyperlinkButton Content="Trang của hãng" NavigateUri="https://vac.muzychenko.net/en/"/>
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
-      <TextBlock Text="{x:Bind Vm.Cable.Message, Mode=OneWay}" Visibility="{x:Bind Vm.Cable.HasMessage, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    </StackPanel>
+    </Expander>
   </StackPanel>
 </UserControl>

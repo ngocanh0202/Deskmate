@@ -32,18 +32,19 @@ public static class MicrophoneTest
     public static async Task<short[]?> RecordAsync(string? cable, TimeSpan time, Action<double> level, CancellationToken ct = default, Sessions.SettingsService? settings = null)
     {
         var own = new WindowsMicrophone(settings);
-        if ((cable ?? await Task.Run(own.DefaultDevice, ct).ConfigureAwait(false)) is not { } device) return null;
+        string[] devices = cable is not null ? [cable] : await Task.Run(own.Devices, ct).ConfigureAwait(false);
         Recorder recorder = cable is null ? own : new CableEnd();
         var heard = new List<short>();
         var meter = new LevelMeter();
         try
         {
-            await Task.Run(() => recorder.Start(device, pcm =>
+            void Heard(ReadOnlySpan<byte> pcm)
             {
                 var samples = MemoryMarshal.Cast<byte, short>(pcm);
                 meter.Feed(samples);
                 lock (heard) heard.AddRange(samples);
-            }), ct).ConfigureAwait(false);
+            }
+            await Task.Run(() => { foreach (var d in devices) { recorder.Start(d, Heard); if (recorder.Running) break; } }, ct).ConfigureAwait(false);
             if (!recorder.Running) return null;
             for (var end = DateTime.UtcNow + time; DateTime.UtcNow < end && recorder.Running;)
             {

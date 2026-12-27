@@ -19,6 +19,8 @@ public sealed partial class SoundCard : UserControl
         if (yes) Vm.Virtual.OpenSetup();
     }
 
+    void OnBluetooth(object s, RoutedEventArgs e) => CardState.OpenSettings("bluetooth");
+
     /// <summary>Explains whose driver this is before installing or removing it.</summary>
     internal static Task<bool> AskFirstCable(FrameworkElement on, bool installed) => installed
             ? Dialogs.ConfirmAsync(on, "Gỡ loa ảo VB-CABLE?", "Phần mềm khác đang dùng VB-CABLE cũng sẽ mất nó. Deskmate sẽ mở cửa sổ của VB-Audio và Windows sẽ hỏi quyền admin. Bạn bấm Remove Driver, rồi khởi động lại máy.", "Tiếp tục")

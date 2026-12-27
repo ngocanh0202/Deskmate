@@ -20,8 +20,8 @@ public sealed class LoopbackCapture : Recorder, ILoopbackCapture
 
 public interface IMicrophone
 {
-    /// <summary>The microphone Windows uses for calls. Null when there is none, apart from virtual ones.</summary>
-    string? DefaultDevice();
+    /// <summary>The microphones a person can speak into, first the one Windows uses for calls. Not every one needs to open.</summary>
+    string[] Devices();
     /// <summary>What Windows calls it.</summary>
     string? Name(string device) => null;
     bool Running { get; }
@@ -36,11 +36,11 @@ public sealed class WindowsMicrophone(Sessions.SettingsService? settings = null)
     protected override WasapiRecorderBuilder Source(WasapiRecorderBuilder b) => b.WithCommunicationsMode();
 
     /// <param name="wanted">Device ids, the best first.</param>
-    /// <returns>The first that is there and that a person can speak into, or else any such one.</returns>
-    internal static string? Choose((string Id, string Name)[] active, IEnumerable<string?> wanted)
+    /// <returns>Those that are there and that a person can speak into, and then all other such ones.</returns>
+    internal static string[] Choose((string Id, string Name)[] active, IEnumerable<string?> wanted)
     {
         var real = active.Where(m => !Os.VirtualSpeaker.IsVirtual(m.Name)).Select(m => m.Id).ToArray();
-        return wanted.FirstOrDefault(real.Contains) ?? real.FirstOrDefault();
+        return [.. wanted.OfType<string>().Where(real.Contains).Concat(real).Distinct()];
     }
 
     public string? Name(string device)
@@ -54,7 +54,10 @@ public sealed class WindowsMicrophone(Sessions.SettingsService? settings = null)
         catch (Exception x) when (x is COMException or ArgumentException) { return null; } // unplugged
     }
 
-    public string? DefaultDevice()
+    public string[] Devices() => [.. List().Select(m => m.Id)];
+
+    /// <summary>The same with the names Windows gives them.</summary>
+    public (string Id, string Name)[] List()
     {
         try
         {
@@ -66,10 +69,10 @@ public sealed class WindowsMicrophone(Sessions.SettingsService? settings = null)
                 return d.ID;
             }
             var before = settings?.Current.PendingMicrophones.OrderByDescending(p => p.Use == (int)Role.Communications).Select(p => p.Was) ?? [];
-            return Choose([.. e.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active).Select(d => { using (d) return (d.ID, d.FriendlyName); })],
-                [Default(Role.Communications), .. before, Default(Role.Console)]);
+            (string Id, string Name)[] active = [.. e.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active).Select(d => { using (d) return (d.ID, d.FriendlyName); })];
+            return [.. Choose(active, [settings?.Current.Microphone, Default(Role.Communications), .. before, Default(Role.Console)]).Select(id => active.First(m => m.Id == id))];
         }
-        catch (COMException) { return null; }
+        catch (COMException) { return []; }
     }
 }
 

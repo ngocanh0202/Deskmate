@@ -17,6 +17,9 @@ public sealed record MuteState(string DeviceId, bool WasMuted);
 /// <summary>The default microphone to put back, for one of the uses Windows tells apart, if it is still ours.</summary>
 public sealed record PreviousMicrophone(int Use, string Was, string Ours);
 
+/// <summary>The volume of a microphone, 0 to 1, to put back if it is still ours.</summary>
+public sealed record PreviousVolume(string Device, double Was, double Ours);
+
 public sealed record AppSettings
 {
     public Role Role { get; init; } = Role.Unset;
@@ -33,6 +36,10 @@ public sealed record AppSettings
     public bool ShareTabs { get; init; } = true;
     /// <summary>The other machine may use this one's microphone. Off until the user asks for it, and again after any machine is forgotten. The PC sends it to the first machine only.</summary>
     public bool ShareMicrophone { get; init; }
+    /// <summary>The device id of the microphone the user picked. Null to let Deskmate choose.</summary>
+    public string? Microphone { get; init; }
+    /// <summary>A microphone whose volume the user changed after Deskmate had raised it, so it is left alone.</summary>
+    public string? OwnVolume { get; init; }
     /// <summary>On the PC: the first machine shows an extra monitor of this one instead of its own desktop.</summary>
     public bool SecondScreen { get; init; }
     /// <summary>The PC may see this machine's screen and control it from a window. Off until the user asks for it, and again after the PC is forgotten.</summary>
@@ -72,6 +79,7 @@ public sealed record AppSettings
     public IReadOnlyList<MuteState> PendingMutes { get; init; } = [];
     /// <summary>The default microphones to put back when the other machine's microphone stops.</summary>
     public IReadOnlyList<PreviousMicrophone> PendingMicrophones { get; init; } = [];
+    public PreviousVolume? PendingVolume { get; init; }
     /// <summary>The user said no to a virtual cable, so it is not offered by itself again.</summary>
     public bool CableDeclined { get; init; }
 }

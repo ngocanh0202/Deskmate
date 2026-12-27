@@ -39,8 +39,6 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     string Others => CanPick ? "các máy phụ" : OtherName;
     public string VolumeHeader => $"Âm lượng trên {OtherName}";
     public string DelayHeader => $"Khi máy này phát tiếng của {Others}";
-    public string BackHint => $"Muốn nghe tiếng của {Others} ở máy này: mở Deskmate trên {(CanPick ? "từng máy đó" : OtherName)}, vào Âm thanh và chọn {Environment.MachineName}. Hai chiều không chạy cùng lúc: chọn sau thì được dùng.";
-
     public bool HasSpeaker => App.Host.Devices.Current.Speakers.Count > 0;
     /// <summary>Unknown while disconnected, so the choice stays open then.</summary>
     public bool OtherHasSpeaker => Other?.PeerDevices is not { Speakers.Count: 0 };
@@ -61,29 +59,45 @@ public sealed class SoundViewModel : INotifyPropertyChanged, IDisposable
     public bool NeedsVirtual => !Virtual.HasOutput && !Virtual.Installed;
     /// <summary>Sound can still be sent from here, but nothing can be heard here.</summary>
     public bool NoSpeakerHere => !HasSpeaker && !NeedsVirtual;
-    public string NoSpeakerText => $"{(CanPick ? "Các máy phụ" : OtherName)} chưa gửi tiếng sang đây được. Hãy cắm loa hoặc tai nghe. Nếu là tai nghe Bluetooth, mở Cài đặt Windows > Bluetooth và thiết bị, rồi bấm Kết nối.";
-    public bool NoSpeakerThere => !OtherHasSpeaker;
-    public string NoSpeakerThereTitle => $"{OtherName} chưa có loa hoặc tai nghe";
-    public string NoSpeakerThereText => $"Nên chưa nghe tiếng của máy này ở đó được. Hãy cắm loa hoặc tai nghe vào {OtherName}. Nếu là tai nghe Bluetooth, trên {OtherName} hãy mở Cài đặt Windows > Bluetooth và thiết bị, rồi bấm Kết nối.";
-    public string Note =>
-        !Virtual.HasOutput && Virtual.Installed ? "Loa ảo đã cài nhưng chưa chạy. Hãy khởi động lại máy này."
-        : _sender?.Muted == true && S.SoundTarget != SoundTarget.Here ? $"Tiếng trên {OtherName} đang tắt. Bấm phím tắt tiếng hoặc tăng âm lượng để bật lại."
+    bool Sends => S.SoundTarget != SoundTarget.Here;
+    bool NeedsRestart => !Virtual.HasOutput && Virtual.Installed;
+    bool Muted => _sender?.Muted == true && Sends;
+
+    // At most one problem at a time, the first to solve.
+    public string TroubleTitle => NeedsVirtual ? "Máy này không có loa"
+        : NeedsRestart ? "Loa ảo chưa chạy"
+        : Sends && !OtherHasSpeaker ? $"{OtherName} chưa có loa hoặc tai nghe"
+        : Muted ? $"Tiếng trên {OtherName} đang tắt"
         : "";
+    public string TroubleText => NeedsVirtual ? "Windows chưa phát tiếng nào để gửi đi. Hãy cài loa ảo VB-CABLE của VB-Audio, miễn phí cho cá nhân, để nghe tiếng của máy này ở máy khác."
+        : NeedsRestart ? "Loa ảo đã cài xong. Hãy khởi động lại máy này để dùng."
+        : Sends && !OtherHasSpeaker ? $"Hãy cắm loa hoặc tai nghe vào {OtherName}. Nếu là tai nghe Bluetooth, hãy kết nối nó trong Cài đặt Windows của {OtherName}."
+        : Muted ? "Bấm phím tắt tiếng hoặc tăng âm lượng để bật lại."
+        : "";
+    public bool HasTrouble => TroubleTitle.Length > 0;
+    public bool IsRunning => !HasTrouble && (IsReceiving || (_sender?.IsSending == true && _sender.HearsSound));
+    public string StateText => HasTrouble ? "Cần xử lý" : IsRunning ? "Đang chạy"
+        : !Sends ? HasSpeaker ? "Phát ở máy này" : "Chưa có loa" : Other?.State != LinkState.Connected ? "Chưa kết nối" : "Sẵn sàng";
+
+    /// <summary>The way back: the other machines' sound, heard here.</summary>
+    public string BackHeader => $"Nghe tiếng của {Others} ở máy này";
+    public string BackText => IsReceiving ? ReceivingText
+        : NoSpeakerHere || NeedsVirtual ? "Hãy cắm loa hoặc tai nghe vào máy này trước. Nếu là tai nghe Bluetooth, hãy kết nối nó trong cài đặt Bluetooth."
+        : $"Đang tắt. Muốn nghe, hãy mở Deskmate trên {(CanPick ? "từng máy đó" : OtherName)}, vào Âm thanh và chọn {Environment.MachineName}. Hai chiều không chạy cùng lúc: chọn sau thì được dùng.";
     /// <summary>Where the sound is, or why it is not on its way.</summary>
     public string SendingText =>
-        S.SoundTarget == SoundTarget.Here || NeedsVirtual ? ""
-        : Other?.State != LinkState.Connected ? $"Chưa kết nối với {OtherName}, nên chưa gửi được tiếng. Hãy mở Deskmate trên máy đó."
+        !OtherHasSpeaker && !Sends ? !HasSpeaker ? "Cả hai máy đều chưa có loa hoặc tai nghe." : $"{OtherName} chưa có loa hoặc tai nghe, nên chỉ nghe được ở máy này."
+        : !Sends || HasTrouble ? ""
+        : Other?.State != LinkState.Connected ? $"Chưa kết nối với {OtherName}. Hãy mở Deskmate trên máy đó."
         : _sender?.IsSending != true ? ""
         : _sender.HearsSound ? $"Đang gửi tiếng của máy này sang {OtherName}."
-        : $"Đã sẵn sàng gửi sang {OtherName}, nhưng máy này chưa phát tiếng nào ra loa mặc định. Hãy mở nhạc, hoặc xem lại loa đang chọn trong cài đặt âm thanh của Windows.";
+        : $"Đã sẵn sàng gửi sang {OtherName}, nhưng máy này chưa phát tiếng nào. Hãy mở nhạc thử.";
     public bool HasSendingText => SendingText.Length > 0;
-    public bool HasNote => Note.Length > 0;
 
     public bool IsReceiving => _player?.IsReceiving == true;
-    public string ReceivingText => _player?.LatencyMs is { } ms ? $"Đang phát ở máy này: tiếng của {string.Join(" và ", _player.Playing.Select(s => s.PeerName))}, trễ khoảng {ms:F0} ms." : "";
+    string ReceivingText => _player?.LatencyMs is { } ms ? $"Đang phát tiếng của {string.Join(" và ", _player.Playing.Select(s => s.PeerName))}, trễ khoảng {ms:F0} ms." : "Đang phát.";
 
-    public bool ShowVirtual => Virtual.Installed || NeedsVirtual || Virtual.HasMessage;
-    public string VirtualText => Virtual.Installed ? "Máy này có loa ảo VB-CABLE của VB-Audio." : "Loa ảo là VB-CABLE của VB-Audio, miễn phí cho cá nhân.";
+    public bool HasAdvanced => HasSpeaker || Virtual.Installed;
 
     public void Dispose()
     {

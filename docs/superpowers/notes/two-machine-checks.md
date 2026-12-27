@@ -62,4 +62,6 @@ Cần ba máy:
 | 52 | Nối tai nghe Bluetooth với máy chính, chọn "Máy kia" trên cả hai máy phụ, mở nhạc ở cả ba máy | Tai nghe phát tiếng cả ba máy, loa máy phụ im | |
 | 53 | Tiếp theo, chọn "Máy này" trên một máy phụ | Máy kia vẫn nghe được, không ngắt | |
 | 54 | Đang nghe cả ba máy thì tắt tai nghe rồi bật lại | Tiếng chuyển sang loa máy chính rồi về lại tai nghe, không phải bấm gì | |
+| 55 | Trên laptop, đặt âm lượng micro là 28 rồi bật chia sẻ micro, sau đó tắt | Âm lượng lên 80 khi chia sẻ, về lại 28 khi tắt | |
+| 56 | Trên laptop, đặt một micro ảo hỏng làm mặc định cho liên lạc rồi bật chia sẻ micro | Micro thật được gửi, thẻ Micro ghi tên nó | |
 | 24 | Quên máy phụ thứ nhất | Máy còn lại vẫn ở đúng bên cũ và tự kết nối lại | |

@@ -1,9 +1,16 @@
 <UserControl x:Class="Connector.App.Views.SoundCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Connector.App.Views">
   <StackPanel Style="{StaticResource Card}">
-    <TextBlock Text="Âm thanh" Style="{StaticResource CardTitle}"/>
-    <TextBlock Text="{x:Bind Vm.ReceivingText, Mode=OneWay}" Visibility="{x:Bind Vm.IsReceiving, Mode=OneWay}" TextWrapping="Wrap"/>
+    <views:CardState Title="Âm thanh" State="{x:Bind Vm.StateText, Mode=OneWay}" IsRunning="{x:Bind Vm.IsRunning, Mode=OneWay}" IsTrouble="{x:Bind Vm.HasTrouble, Mode=OneWay}"/>
+    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasTrouble, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="{x:Bind Vm.TroubleTitle, Mode=OneWay}" Message="{x:Bind Vm.TroubleText, Mode=OneWay}">
+      <InfoBar.ActionButton>
+        <Button Content="{x:Bind Vm.Virtual.ButtonText, Mode=OneWay}" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsEnabled="{x:Bind Vm.Virtual.CanStart, Mode=OneWay}" Click="OnVirtual"/>
+      </InfoBar.ActionButton>
+    </InfoBar>
+    <TextBlock Text="{x:Bind Vm.Virtual.Message, Mode=OneWay}" Visibility="{x:Bind Vm.Virtual.HasMessage, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+
     <RadioButtons Header="Nghe tiếng của máy này ở đâu?" MaxColumns="3" SelectedIndex="{x:Bind Vm.TargetIndex, Mode=TwoWay}">
       <RadioButton Content="Máy này" IsEnabled="{x:Bind Vm.HasSpeaker, Mode=OneWay}"/>
       <RadioButton Content="{x:Bind Vm.OtherName, Mode=OneWay}" IsEnabled="{x:Bind Vm.OtherHasSpeaker, Mode=OneWay}"/>
@@ -13,25 +20,31 @@
       <RadioButton Content="{x:Bind Vm.FirstName, Mode=OneWay}"/>
       <RadioButton Content="{x:Bind Vm.SecondName, Mode=OneWay}"/>
     </RadioButtons>
-    <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" TextWrapping="Wrap"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NeedsVirtual, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="Máy này không có loa, nên Windows không phát tiếng nào để gửi đi. Hãy cài loa ảo để nghe tiếng của máy này ở máy khác."/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NoSpeakerThere, Mode=OneWay}" IsClosable="False" Severity="Warning" Title="{x:Bind Vm.NoSpeakerThereTitle, Mode=OneWay}" Message="{x:Bind Vm.NoSpeakerThereText, Mode=OneWay}"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.NoSpeakerHere, Mode=OneWay}" IsClosable="False" Severity="Informational" Title="Máy này chưa có loa hoặc tai nghe" Message="{x:Bind Vm.NoSpeakerText, Mode=OneWay}"/>
-    <InfoBar IsOpen="True" Visibility="{x:Bind Vm.HasNote, Mode=OneWay}" IsClosable="False" Severity="Informational" Message="{x:Bind Vm.Note, Mode=OneWay}"/>
+    <TextBlock Text="{x:Bind Vm.SendingText, Mode=OneWay}" Visibility="{x:Bind Vm.HasSendingText, Mode=OneWay}" Style="{StaticResource Hint}"/>
     <Slider Header="{x:Bind Vm.VolumeHeader, Mode=OneWay}" Visibility="{x:Bind Vm.CanSetVolume, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Volume, Mode=TwoWay}"/>
-    <RadioButtons Header="{x:Bind Vm.DelayHeader, Mode=OneWay}" MaxColumns="2" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" SelectedIndex="{x:Bind Vm.DelayIndex, Mode=TwoWay}">
-      <x:String>Ưu tiên mượt</x:String>
-      <x:String>Ưu tiên ít trễ</x:String>
-    </RadioButtons>
-    <TextBlock Text="Chọn ít trễ khi xem phim, chơi game. Nếu nghe bị rè thì chọn lại mượt." Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
-    <TextBlock Text="{x:Bind Vm.BackHint, Mode=OneWay}" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}" Style="{StaticResource Hint}"/>
-    <StackPanel Spacing="8" Visibility="{x:Bind Vm.ShowVirtual, Mode=OneWay}">
-      <TextBlock Text="{x:Bind Vm.VirtualText, Mode=OneWay}" Style="{StaticResource Hint}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{x:Bind Vm.Virtual.ButtonText, Mode=OneWay}" IsEnabled="{x:Bind Vm.Virtual.CanStart, Mode=OneWay}" Click="OnVirtual"/>
-        <HyperlinkButton Content="Trang của VB-Audio" NavigateUri="https://vb-audio.com/Cable/"/>
+
+    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+    <TextBlock Text="{x:Bind Vm.BackHeader, Mode=OneWay}" TextWrapping="Wrap"/>
+    <TextBlock Text="{x:Bind Vm.BackText, Mode=OneWay}" Style="{StaticResource Hint}"/>
+    <Button Content="Mở cài đặt Bluetooth" Visibility="{x:Bind Vm.NoSpeakerHere, Mode=OneWay}" Click="OnBluetooth"/>
+
+    <Expander Header="Nâng cao" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Visibility="{x:Bind Vm.HasAdvanced, Mode=OneWay}">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="8" Visibility="{x:Bind Vm.HasSpeaker, Mode=OneWay}">
+          <RadioButtons Header="{x:Bind Vm.DelayHeader, Mode=OneWay}" MaxColumns="2" SelectedIndex="{x:Bind Vm.DelayIndex, Mode=TwoWay}">
+            <x:String>Ưu tiên mượt</x:String>
+            <x:String>Ưu tiên ít trễ</x:String>
+          </RadioButtons>
+          <TextBlock Text="Chọn ít trễ khi xem phim, chơi game. Nếu nghe bị rè thì chọn lại mượt." Style="{StaticResource Hint}"/>
+        </StackPanel>
+        <StackPanel Spacing="8" Visibility="{x:Bind Vm.Virtual.Installed, Mode=OneWay}">
+          <TextBlock Text="Máy này có loa ảo VB-CABLE của VB-Audio." Style="{StaticResource Hint}"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{x:Bind Vm.Virtual.ButtonText, Mode=OneWay}" IsEnabled="{x:Bind Vm.Virtual.CanStart, Mode=OneWay}" Click="OnVirtual"/>
+            <HyperlinkButton Content="Trang của VB-Audio" NavigateUri="https://vb-audio.com/Cable/"/>
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
-      <TextBlock Text="{x:Bind Vm.Virtual.Message, Mode=OneWay}" Visibility="{x:Bind Vm.Virtual.HasMessage, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    </StackPanel>
+    </Expander>
   </StackPanel>
 </UserControl>
