@@ -82,14 +82,15 @@ public sealed class SoundSender : IDisposable
         var target = Target;
         bool sending = _settings.Current.SoundTarget != SoundTarget.Here;
         if (!sending) return true; // others may be playing here too
-        bool mayGoOn = from is PcSession && target.PeerDevices is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null;
+        var there = target.PeerDevices; // once: it may arrive at any moment, and both questions below must get the same answer
+        bool mayGoOn = from is PcSession && there is { Speakers.Count: > 0 } && _speakers.DefaultDeviceId() is not null;
         if (together && mayGoOn)
         {
             if (from != target) Silence(from); // the target hears our own AudioStart
             return false;
         }
         // Our own sound waits for a machine that is not here yet. Until then this one may play; its start must not undo the user's choice.
-        if (together && from != target && target.PeerDevices is null) return true;
+        if (together && from != target && there is null) return true;
         _settings.Update(s => s with { SoundTarget = SoundTarget.Here });
         return true;
     }

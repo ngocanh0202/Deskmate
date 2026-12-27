@@ -407,9 +407,13 @@ public sealed class SharedAudioTests : SessionTestBase
     [Fact]
     public Task When_all_were_set_to_send_only_the_pc_does() => Three(async (pcOut, aOut, bOut, pcIn, aIn, bIn) =>
     {
-        await Until(() => pcOut.IsSending && aIn.IsReceiving && !aOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving);
+        // The settings show that each machine has decided. Without them, one that has not begun yet looks like one that gave way.
+        string Now() => $"{_pcSettings.Current.SoundTarget} {_laptopSettings.Current.SoundTarget} {_thirdSettings.Current.SoundTarget}, "
+            + $"sending {pcOut.IsSending} {aOut.IsSending} {bOut.IsSending}, playing {pcIn.IsReceiving} {aIn.IsReceiving} {bIn.IsReceiving}";
+        const string Right = "Other Here Here, sending True False False, playing False True False";
+        await Until(() => Now() == Right);
         await Task.Delay(700, Ct);
-        Assert.True(pcOut.IsSending && aIn.IsReceiving && !aOut.IsSending && !bOut.IsSending && !pcIn.IsReceiving && !bIn.IsReceiving);
+        Assert.Equal(Right, Now());
     }, () => { foreach (var s in new[] { _pcSettings, _laptopSettings, _thirdSettings }) s.Update(x => x with { SoundTarget = SoundTarget.Other }); });
 
     [Fact]
