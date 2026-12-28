@@ -1,6 +1,7 @@
 using Connector.Platform.Os;
 using Connector.Platform.Screen;
 using Connector.Platform.Sessions;
+using H.NotifyIcon.Core;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -11,6 +12,8 @@ public partial class App : Application
     static MainWindow? _window;
     static DispatcherQueue? _ui;
     static ElevationWindow? _elevation;
+    static QuitWindow? _quit;
+    static bool _toldHidden;
     static Tray? _tray;
     static ScreenWindow? _screen;
     static RemoteWindow? _remote;
@@ -104,6 +107,27 @@ public partial class App : Application
         Host.Settings.Update(s => s with { RunElevated = true });
         Quit();
         return true;
+    }
+
+    /// <summary>The user closed the window. Says, once each time the app runs, that it has not ended.</summary>
+    public static void TellHidden()
+    {
+        if (_toldHidden || _tray is null) return;
+        bool connected = Host.Session?.State == LinkState.Connected || Host.Pc2?.State == LinkState.Connected;
+        _toldHidden = _tray.Tell((connected ? "Deskmate vẫn chạy ở khay, cạnh đồng hồ, và vẫn giữ kết nối." : "Deskmate vẫn chạy ở khay, cạnh đồng hồ.")
+            + " Muốn tắt hẳn, bấm chuột phải vào biểu tượng rồi chọn Thoát.", NotificationIcon.Info);
+    }
+
+    /// <summary>For the user's own wish to quit. Asks first if another machine depends on this one.</summary>
+    public static void AskQuit()
+    {
+        if (Host.Settings.Current.Peer is null) { Quit(); return; }
+        if (_quit is null)
+        {
+            _quit = new QuitWindow();
+            _quit.Closed += (_, _) => _quit = null;
+        }
+        _quit.Activate();
     }
 
     /// <summary>Gives input back, disconnects and ends the app.</summary>

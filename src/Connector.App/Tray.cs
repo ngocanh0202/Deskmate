@@ -25,7 +25,7 @@ public sealed class Tray : IDisposable
         menu.Items.Add(_status);
         menu.Items.Add(_lock);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(new MenuFlyoutItem { Text = "Thoát", Command = new RelayCommand(App.Quit) });
+        menu.Items.Add(new MenuFlyoutItem { Text = "Thoát", Command = new RelayCommand(App.AskQuit) });
         _icon = new TaskbarIcon
         {
             Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "Deskmate.ico")),
@@ -58,10 +58,11 @@ public sealed class Tray : IDisposable
     }
 
     /// <summary>A message from Windows by the clock. UI thread only.</summary>
-    public void Tell(string text)
+    /// <returns>False while the icon is not there yet.</returns>
+    public bool Tell(string text, NotificationIcon kind = NotificationIcon.Warning)
     {
-        try { _icon.ShowNotification("Deskmate", text, NotificationIcon.Warning); }
-        catch (InvalidOperationException) { } // the icon is not there yet
+        try { _icon.ShowNotification("Deskmate", text, kind); return true; }
+        catch (InvalidOperationException) { return false; }
     }
 
     /// <summary>UI thread only.</summary>

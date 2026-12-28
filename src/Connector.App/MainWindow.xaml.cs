@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32((int)(520 * scale), Math.Min((int)(860 * scale), workHeight - 40)));
         Theme.Follow(this);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Deskmate.ico"));
-        AppWindow.Closing += (window, e) => { e.Cancel = true; window.Hide(); }; // it stays in the tray
+        AppWindow.Closing += (window, e) => { e.Cancel = true; window.Hide(); App.TellHidden(); }; // it stays in the tray
         App.Host.RouteChanged += () => App.OnUi(Navigate);
     }
 

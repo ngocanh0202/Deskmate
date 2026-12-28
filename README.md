@@ -23,6 +23,8 @@ Máy cắm chuột và bàn phím bạn muốn dùng chung là **máy chính**, 
 
 Chỉ cần làm một lần. Những lần sau hai máy tự kết nối khi cùng mở Deskmate.
 
+Đóng cửa sổ bằng nút **X** thì Deskmate vẫn chạy ở khay, cạnh đồng hồ, và vẫn giữ kết nối. Muốn tắt hẳn, bấm chuột phải vào biểu tượng ở khay rồi chọn **Thoát**: hai máy ngắt kết nối cho tới khi mở lại. Bật **Khởi động cùng Windows** trên cả hai máy thì không phải tự mở nữa.
+
 ### Chọn chỗ của từng máy
 
 Trên máy chính, mục **Chuột và bàn phím** có một sơ đồ các máy. Kéo ô của máy phụ tới đúng phía nó đứng trên bàn: trái, phải, trên hoặc dưới. Cũng có thể chọn ô rồi bấm phím mũi tên. Rê chuột qua mép nào thì sang máy ở phía đó.
